@@ -107,12 +107,17 @@ const escape = (s: string) =>
       ]!,
   );
 
+import { elementGuideMarkup } from "./element-guide";
+import type { Roster } from "../api/players";
+import { petArt } from "../board/pet-art";
 export interface PlayerUIOptions {
+  roster?: Roster;
   justCreated?: boolean;
   player: PlayerIdentity | null;
   create: (name: string, avatar: string) => Promise<void>;
   avatar: (key: string) => Promise<PlayerIdentity>;
   account: () => void;
+  signOut: (button: HTMLButtonElement, status: HTMLElement) => Promise<void>;
 }
 const avatarKeys = ["crystal-dragon", "moon", "sun", "leaf", "crystal"];
 export function startPlayerPreview(
@@ -134,7 +139,11 @@ export function startPlayerPreview(
   let hintIndex = 0;
   let disposeCampaign: (() => void) | undefined;
   let disposeHome: (() => void) | undefined;
-  const campaignState: CampaignState = { selected: 3, scrollTop: null };
+  const campaignState: CampaignState = {
+    selected: live?.roster?.openingCleared ?? 3,
+    scrollTop: null,
+    roster: live?.roster,
+  };
 
   function change(next: Screen): void {
     closeDialog?.();
@@ -186,7 +195,7 @@ export function startPlayerPreview(
     return `<main class="g-world g-create g-create-compact">
       <header class="g-top">${brand()}</header>
       <div class="g-onboarding">
-        <div class="g-compact-companion"><p class="g-speech-bubble">Welcome to Gemora!</p><img src="/art/gemora-baby-dragon.webp" alt="Baby crystal dragon waving hello"></div>
+        <div class="g-compact-companion"><p class="g-speech-bubble">Gem is ready to join your team!</p><img src="/art/gemora-baby-dragon.webp" alt="Baby crystal dragon with an orange scarf"></div>
         <section class="g-create-panel" aria-labelledby="create-title">
           <h1 id="create-title">What’s your name?</h1>
           <div class="g-avatar-center">${avatarButton()}</div>
@@ -210,6 +219,7 @@ export function startPlayerPreview(
       ["portal", "Adventure PvE", "Adventure", "PvE"],
       ["pets", "Pets", "Pets", ""],
       ["forge", "Forge", "Forge", ""],
+      ["practice", "Practice", "Practice", ""],
       ["arena", "Arena PvP", "Arena", "PvP · Soon"],
     ];
     const companion = (landmark: string): string => {
@@ -219,8 +229,8 @@ export function startPlayerPreview(
     };
     return `<main class="g-world g-home h-home"><header class="h-header"><button class="h-profile" data-info="Player profile" aria-label="Player profile: ${escape(name)}">${portrait()}<strong>${escape(name)}</strong></button>${brand()}<div class="h-tools"><button data-info="Preview">Preview</button><button data-info="Settings" aria-label="Settings">${svg("settings")}</button><button data-info="Account" aria-label="Account">${svg("heroes")}</button></div></header>
     <section class="h-scene" aria-label="Gem Island"><h1 class="h-location">Gem Island</h1><div class="h-island"><div class="h-landmarks">${landmarks.map(([id, action, label, sub]) => `<div class="h-landmark-slot h-slot-${id}"><button class="h-landmark h-${id}" data-info="${action}" aria-label="${action}"><svg class="h-hit" viewBox="0 0 100 100" aria-hidden="true"><polygon points="15,35 35,10 65,8 85,30 94,80 75,95 22,95 6,80"/></svg><span class="h-building"><img src="/art/home/${id}-v1.webp" srcset="/art/home/${id}-v1-small.webp 384w, /art/home/${id}-v1.webp 768w" sizes="(max-width:699px) 40vw, (max-width:1099px) 38vw, 28vw" width="768" height="768" alt="" draggable="false">${id === "arena" ? '<img class="h-lock" src="/art/campaign/island-lock-v1.webp" alt="" width="64" height="64">' : ""}<span class="h-sign"><strong>${label}</strong>${sub ? `<small>${sub}</small>` : ""}</span></span></button>${companion(id)}</div>`).join("")}</div></div>
-    <button class="h-quest" data-info="First quest" aria-label="First quest">${svg("map")} Quest</button></section>
-    <nav class="h-dock" aria-label="Game navigation">${["Team", "Monsters", "Guide"].map((label, i) => `<button data-info="${label}">${svg((["pack", "monster", "map"] as SymbolName[])[i])}<span>${label}</span></button>`).join("")}<button class="h-bag" data-info="Inventory" aria-label="Bag"><img src="/art/home/bag-v1-small.webp" alt="" width="64" height="64"><span>Bag</span></button></nav></main>`;
+    <button class="h-quest" data-info="First quest" aria-label="First quest">${svg("map")} ${live?.justCreated ? "Gem joined! Start your journey" : "Quest"}</button></section>
+    <nav class="h-dock" aria-label="Game navigation">${["Team", "Monsters", "Guide"].map((label, i) => `<button data-info="${label}">${svg((["pack", "monster", "map"] as SymbolName[])[i])}<span>${label}</span></button>`).join("")}<button data-info="Practice" aria-label="Practice board">${svg("swords")}<span>Practice</span></button><button class="h-bag" data-info="Inventory" aria-label="Bag"><img src="/art/home/bag-v1-small.webp" alt="" width="64" height="64"><span>Bag</span></button></nav></main>`;
   }
 
   function openDialog(
@@ -254,7 +264,7 @@ export function startPlayerPreview(
       if (e.key === "Tab") {
         const buttons = Array.from(
           overlay.querySelectorAll<HTMLElement>(
-            "button:not(:disabled), input:not(:disabled), a[href]",
+            "button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href]",
           ),
         );
         if (e.shiftKey && document.activeElement === buttons[0]) {
@@ -324,10 +334,19 @@ export function startPlayerPreview(
 
   function showInfo(title: string): void {
     if (title === "Home") return;
+    if (title === "Guide") {
+      openDialog(elementGuideMarkup);
+      return;
+    }
+    if (title === "Practice") {
+      location.assign("/practice");
+      return;
+    }
     if (title === "Settings") {
       const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
       openDialog(
-        `<h2 id="g-dialog-title">Settings</h2><label class="h-motion-setting"><span>Creature animations<small>${reduced ? "Reduced motion is enabled on your device." : "Bring your island companions to life."}</small></span><input type="checkbox" data-home-motion ${homeMotionEnabled() ? "checked" : ""} ${reduced ? "disabled" : ""}></label><button class="g-text-button" data-settings-account>Account</button><button class="g-text-button" data-settings-preview>About this preview</button>`,
+        `<h2 id="g-dialog-title">Settings</h2><label class="h-motion-setting"><span>Creature animations<small>${reduced ? "Reduced motion is enabled on your device." : "Bring your island companions to life."}</small></span><input type="checkbox" data-home-motion ${homeMotionEnabled() ? "checked" : ""} ${reduced ? "disabled" : ""}></label><button class="g-text-button" data-settings-account>Account</button><button class="g-text-button" data-settings-preview>About this preview</button>
+        ${live ? '<button class="secondary-button" data-settings-sign-out>Sign out</button><p class="h-sign-out-status" role="status"></p>' : ""}`,
         (overlay, close) => {
           overlay
             .querySelector<HTMLInputElement>("[data-home-motion]")
@@ -346,7 +365,34 @@ export function startPlayerPreview(
               close();
               showInfo("Preview");
             });
+          if (live) {
+            const signOut = overlay.querySelector<HTMLButtonElement>(
+              "[data-settings-sign-out]",
+            )!;
+            const status =
+              overlay.querySelector<HTMLElement>(".h-sign-out-status")!;
+            signOut.addEventListener(
+              "click",
+              () => void live.signOut(signOut, status),
+            );
+          }
         },
+      );
+      return;
+    }
+    if (live && title === "First quest") {
+      change("campaign");
+      return;
+    }
+    if (
+      live &&
+      (title === "Team" || title === "Monsters" || title === "Pets")
+    ) {
+      const pets = (live.roster?.pets ?? []).filter(
+        (p) => title !== "Team" || p.slot !== null,
+      );
+      openDialog(
+        `<h2 id="g-dialog-title">${title}</h2>${pets.map((p) => `<div class="h-owned-pet"><img src="${petArt(p.species)}" alt="" width="76" height="76"><div><strong>${escape(p.name)} · Lv. ${p.level}</strong><p>${p.element === "normal" ? "Normal · Neutral against all elements" : escape(p.element[0].toUpperCase() + p.element.slice(1))}</p></div></div>`).join("")}`,
       );
       return;
     }
@@ -366,7 +412,7 @@ export function startPlayerPreview(
     }
     if (title === "Preview" || title === "First quest") {
       openDialog(
-        `<h2 id="g-dialog-title">${title === "Preview" ? "Preview" : "First light"}</h2><p>${title === "Preview" ? "Progress, pets and items are samples. Battles and upgrades are coming soon." : "Sample quest · Explore Whispering Woods. Quest tracking and rewards are coming soon."}</p>`,
+        `<h2 id="g-dialog-title">${title === "Preview" ? "Preview" : "First light"}</h2><p>${title === "Preview" ? (live ? "Your companions and opening encounters are saved to your account. The forge and later encounters are in preview." : "Progress, pets and items are samples. Battles and upgrades are coming soon.") : "Sample quest · Explore Whispering Woods. Quest tracking and rewards are coming soon."}</p>`,
       );
       return;
     }

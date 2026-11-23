@@ -7,6 +7,7 @@ export interface Realm {
   dragon: string;
   boss: string;
   challenges: string[];
+  enemies?: { name: string; sprite: string }[];
   previewCleared: number;
   x: number;
   y: number;
@@ -20,7 +21,7 @@ export const realms: Realm[] = [
     color: "#6da744",
     description:
       "Follow little footprints into an ancient forest. A crystal guardian sleeps beneath the roots.",
-    dragon: "Leafwing drake",
+    dragon: "Sprout Drake",
     boss: "Elderbloom",
     previewCleared: 3,
     x: 18,
@@ -36,6 +37,18 @@ export const realms: Realm[] = [
       "Keeper of the roots",
       "The ancient hollow",
       "Elderbloom’s nest",
+    ],
+    enemies: [
+      { name: "Sprout Drake", sprite: "sprout-drake" },
+      { name: "Mossback", sprite: "mossback" },
+      { name: "Rootbridge Beetle", sprite: "rootbridge-beetle" },
+      { name: "Groveheart Stag", sprite: "groveheart-stag" },
+      { name: "Brookbell Frog", sprite: "brookbell-frog" },
+      { name: "Lanternwing Moth", sprite: "lanternwing-moth" },
+      { name: "Acorncap", sprite: "acorncap" },
+      { name: "Briartusk Boar", sprite: "briartusk-boar" },
+      { name: "Hollow Owl", sprite: "hollow-owl" },
+      { name: "Elderbloom", sprite: "elderbloom-bound" },
     ],
   },
   {

@@ -30,7 +30,7 @@ Các phần dưới là định hướng và đặc tả đích. Việc cân b�
 
 ## 2. Vì sao bản hiện tại chưa phù hợp
 
-Đối chiếu trực tiếp `docs/previews/home-desktop.png` và `campaign-desktop.png`:
+Đối chiếu ảnh sảnh và bản đồ 8 màn ở commit `f520fdf` (thư mục `docs/previews`).
 
 | Vấn đề quan sát được | Hướng sửa cụ thể |
 | --- | --- |

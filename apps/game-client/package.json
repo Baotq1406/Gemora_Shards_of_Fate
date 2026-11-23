@@ -12,6 +12,7 @@
     "dev": "vite"
   },
   "dependencies": {
+    "@gemora/game-core": "0.0.0",
     "@gemora/shared-types": "0.0.0",
     "pixi.js": "^8.8.1"
   },

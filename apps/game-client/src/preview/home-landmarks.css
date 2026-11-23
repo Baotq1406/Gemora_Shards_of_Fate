@@ -132,6 +132,11 @@
   top: 72%;
   width: min(24%, 40cqh);
 }
+.h-slot-practice {
+  left: 54%;
+  top: 73%;
+  width: min(21%, 31cqh);
+}
 .h-slot-arena {
   left: 80%;
   top: 40%;
@@ -341,6 +346,21 @@
   margin: 20px 0;
   text-align: left;
 }
+.g-dialog [data-settings-sign-out] {
+  display: block;
+  width: 100%;
+  margin: 16px auto 0;
+}
+.g-dialog [data-settings-sign-out]:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.g-dialog > p.h-sign-out-status {
+  margin: 8px 0 0;
+}
+.g-dialog > p.h-sign-out-status:empty {
+  margin: 0;
+}
 .h-motion-setting input {
   width: 24px;
   height: 24px;
@@ -533,6 +553,11 @@
     top: 26%;
     width: min(30%, max(200px, 31cqh));
   }
+  .h-slot-practice {
+    left: 50%;
+    top: 49%;
+    width: min(23%, 22cqh);
+  }
   .h-slot-pets {
     left: 78%;
     top: 26%;
@@ -620,6 +645,11 @@
     top: 26%;
     width: min(40%, 190px);
   }
+  .h-slot-practice {
+    left: 50%;
+    top: 49%;
+    width: min(32%, 150px);
+  }
   .h-slot-pets {
     left: 75%;
     top: 26%;
@@ -642,6 +672,7 @@
   }
   .h-companion-crystal {
     --pet-size: 110px;
+    --pet-x: 60%;
   }
   .h-companion-fire {
     --pet-size: 84px;

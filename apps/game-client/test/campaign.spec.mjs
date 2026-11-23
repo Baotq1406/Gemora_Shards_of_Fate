@@ -14,6 +14,42 @@ async function previewLockedRealm(page, realm) {
   await page.getByRole("button", { name: "View preview", exact: true }).click();
 }
 
+test("Whispering Woods shows each stage's creature on desktop and mobile", async ({
+  browser,
+}, testInfo) => {
+  const names = [
+    "Sprout Drake", "Mossback", "Rootbridge Beetle", "Groveheart Stag",
+    "Brookbell Frog", "Lanternwing Moth", "Acorncap", "Briartusk Boar",
+    "Hollow Owl", "Elderbloom",
+  ];
+  for (const [width, height, dpr] of [[1440, 960, 1], [390, 844, 3]]) {
+    const page = await browser.newPage({
+      viewport: { width, height }, deviceScaleFactor: dpr,
+    });
+    await page.goto("/?preview=campaign&realm=nature");
+    const sprites = new Set();
+    for (const [stage, name] of names.entries()) {
+      await page.locator(`[data-stage="${stage}"]`).click();
+      const portrait = page.getByRole("dialog").getByRole("img", { name, exact: true });
+      await expect(portrait).toBeVisible();
+      await expect(page.locator(".d-encounter-badge")).toContainText(name);
+      const path = await portrait.evaluate(async (image) => {
+        await image.decode();
+        return image.currentSrc;
+      });
+      sprites.add(path);
+      if (stage === 3 || stage === 7) {
+        await page.locator(".d-dialog-top").screenshot({
+          path: testInfo.outputPath(`nature-${stage + 1}-${width}.png`),
+        });
+      }
+      await page.keyboard.press("Escape");
+    }
+    expect(sprites.size).toBe(10);
+    await page.close();
+  }
+});
+
 test("minimal world, five realms and 50 challenges retain safe preview actions", async ({
   page,
 }, testInfo) => {

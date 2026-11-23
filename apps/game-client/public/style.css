@@ -63,7 +63,7 @@ input:focus-visible {
   isolation: isolate;
   background:
     linear-gradient(#64ccdf26, #29654838),
-    url("/art/cute-crystal-island.png") center / cover,
+    url("/art/cute-crystal-island.webp") center / cover,
     #9edfe5;
 }
 .landing-content {
@@ -620,5 +620,21 @@ button:disabled {
     top: auto;
     bottom: 12px;
     width: 180px;
+  }
+}
+
+.auth-modal [hidden] {
+  display: none;
+}
+
+@media (min-width: 721px) {
+  .auth-entry {
+    /* Anchor both forms at the top of the space reserved for registration. */
+    padding-top: max(20px, calc(50dvh - 320px));
+    align-items: start;
+  }
+
+  .auth-entry .auth-modal {
+    max-height: calc(100dvh - max(20px, 50dvh - 320px) - 20px);
   }
 }

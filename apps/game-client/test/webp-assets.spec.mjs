@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 
 test('landing, home and campaign use decodable WebP without missing art', async ({ page }) => {
+  await page.route('**/api/v1/auth/providers', route => route.fulfill({ json: { password: true, google: false } }));
+  await page.route('**/api/v1/auth/me', route => route.fulfill({ status: 401, json: { message: 'Please sign in.' } }));
   const failures = [];
   const legacy = [];
   page.on('response', response => {

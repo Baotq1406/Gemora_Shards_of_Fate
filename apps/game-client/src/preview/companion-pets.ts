@@ -2,8 +2,8 @@
 export const companionPets = [
   {
     id: "crystal",
-    name: "Gemling",
-    element: "Crystal",
+    name: "Gem",
+    element: "Normal",
     image: "/art/gemora-baby-dragon.webp",
     home: { landmark: "pets", width: 640, height: 585 },
   },

@@ -93,7 +93,7 @@
   position: absolute;
   inset: 0;
   z-index: -2;
-  background: url("/art/crystal-sanctuary.webp") center center / cover no-repeat;
+  background: center center / cover no-repeat;
 }
 .g-world::after {
   content: "";
@@ -968,7 +968,7 @@
   z-index: -2;
   position: absolute;
   inset: 0;
-  background: url("/art/crystal-sanctuary.webp") 70% center / auto 110%;
+  background: 70% center / auto 110%;
   filter: hue-rotate(315deg) saturate(0.65);
 }
 .g-pve::after {
@@ -1547,3 +1547,13 @@
     transition: none;
   }
 }
+
+.h-owned-pet {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+.h-owned-pet img { object-fit: contain; }
+.h-element-guide { width: 100%; border-collapse: collapse; text-align: left; }
+.h-element-guide th, .h-element-guide td { padding: 4px 10px; border-bottom: 1px solid #dac5a3; }

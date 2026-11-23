@@ -16,7 +16,18 @@ vẫn chưa kết nối dữ liệu game thật.
 [Kế hoạch đăng ký/đăng nhập email và Google](tasks/prd-player-auth-email-google.md)
 đặt phạm vi auth tiếp theo: hai cách đăng nhập, liên kết tài khoản và phiên độc lập trên Chrome/Brave.
 
-**Cập nhật 02/11/2026:** Đã xoá asset và bản triển khai bàn cờ cũ để thiết kế lại từ đầu.
+**Cập nhật 17/11/2026:** Đã có bộ Ấn Chiến mới và bàn luyện tập 7×7 tại
+`/practice` (hoặc Home → Practice). Kiếm gây sát thương, tim hồi HP, khiên tạo
+giáp hấp thụ, sét nạp mana, vuốt rồng tích Nộ. Có Charge, Burst và Prism.
+UI sân đấu đặt pet bên trái, board giữa, người rơm bên phải. Có chọn 1–3 pet,
+người rơm hạng I–III bất tử và không phản công; luyện tập không giới hạn lượt.
+Pet có animation, hiệu ứng trúng đòn và nút đổi pet ra sân giữ HP/mana riêng.
+UI sân luyện dùng English, giữ nguyên màu khi animation chạy. Thanh skill gọn gồm
+skill thường và Ultimate (100 Rage, mạnh gấp đôi, không tốn mana). Sau đổi pet phải
+chờ 3 lượt ghép hợp lệ; có checkbox bật/tắt cooldown ngay trong phòng tập.
+Chạy `npm.cmd run dev:game`, mở `http://localhost:8080/practice`.
+[Tài liệu bàn cờ và asset](docs/BOARD_ASSETS.md) ghi luật, thông số và cách kiểm tra.
+Đây là trận luyện tập trên client, chưa lưu tiến trình hoặc cấp thưởng server.
 
 Để vừa làm vừa học, đọc [hướng dẫn chi tiết cấu trúc và các file setup](docs/PROJECT_STRUCTURE.md).
 Tài liệu giải thích từng file hiện có, các công cụ của client và ranh giới giữa các workspace.
@@ -47,12 +58,12 @@ là dữ liệu sinh tự động, đã được bỏ qua trong Git. Quy tắc i
 ```text
 Gemora_Shards_of_Fate/
 ├── apps/
-│   ├── game-client/       # Landing game và popup xác thực; giữ PixiJS cho gameplay sau
+│   ├── game-client/       # Landing/auth, Home và bàn luyện tập 7×7
 │   ├── game-server/       # NestJS, Prisma, migration auth và health API
 │   └── admin-dashboard/   # React dashboard với dữ liệu mẫu
 ├── packages/
 │   ├── shared-types/     # Hợp đồng API tài khoản trong src/auth.d.ts
-│   └── game-core/        # src/index.ts trống
+│   └── game-core/        # Luật bàn cờ, chức năng quân, special và trận luyện tập
 ├── docs/
 │   ├── GDD.md            # Thiết kế gameplay và phạm vi trải nghiệm MVP
 │   ├── PRD.md            # Đặc tả sản phẩm và phạm vi MVP
@@ -70,9 +81,9 @@ Gemora_Shards_of_Fate/
 cho gameplay sau; Admin Dashboard dùng React/TypeScript/Vite.
 
 ```powershell
-npm run dev:game
-npm run dev:admin
-npm run build:ui
+npm.cmd run dev:game
+npm.cmd run dev:admin
+npm.cmd run build:ui
 ```
 
 ## Vai trò các thư mục

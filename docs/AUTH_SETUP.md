@@ -35,15 +35,17 @@ GOOGLE_REDIRECT_URI=http://localhost:8080/api/v1/auth/google/callback
 
 ## Chạy và thử
 
-Chạy hai lệnh này trong hai cửa sổ PowerShell tại gốc dự án.
+Nếu đây là lần đầu chạy dự án, làm theo [các bước cài thư viện và chuẩn bị PostgreSQL](RUN_PROJECT.md) trước. Khi đã cài xong, mở hai terminal PowerShell trong thư mục gốc dự án. Dùng `npm.cmd` để chạy npm khi PowerShell chặn `npm.ps1`.
 
 ```powershell
-npm run dev:server
+npm.cmd run dev:server
 ```
 
 ```powershell
-npm run dev:game
+npm.cmd run dev:game
 ```
+
+Mở [game Gemora](http://localhost:8080) và [kiểm tra kết nối database](http://localhost:8080/api/v1/health/ready). Khi sẵn sàng, API trả về `{"status":"ok","database":"ready"}`. Nếu cổng 8080 đã mở đúng game, dùng tiếp tab đó. Nếu backend báo `uv_os_get_passwd returned ENOMEM`, chạy `npm.cmd run build:server`, sau khi thành công chạy `npm.cmd run start:server` trong terminal backend.
 
 Mở [trạng thái phương thức đăng nhập](http://localhost:8080/api/v1/auth/providers). Sau khi cấu hình và khởi động lại backend, giá trị `google` là `true` nếu đã điền đủ thông tin. Để kiểm tra thông tin có thực sự hợp lệ, mở [luồng đăng nhập Google](http://localhost:8080/api/v1/auth/google/start) trong cùng trình duyệt. Sau khi quay về Gemora, mở [thông tin tài khoản hiện tại](http://localhost:8080/api/v1/auth/me). Phản hồi `200` kèm hồ sơ xác nhận phiên đã được tạo.
 
@@ -70,9 +72,9 @@ Cookie phiên mặc định có hạn 7 ngày. Mỗi lần đăng nhập từ tr
 
 ## Kiểm thử của nhóm
 
-Chạy migration vào database riêng có tên kết thúc bằng `_test`, đặt `TEST_DATABASE_URL` trỏ tới database đó, rồi chạy `npm run test:auth` và `npm run test:db`. Bộ test xác minh chữ ký token bằng khóa thử và chạy API Google với kết quả nhà cung cấp mô phỏng. Xác nhận Google thật bằng các bước trên sau khi tạo OAuth client.
+Chạy migration vào database riêng có tên kết thúc bằng `_test`, đặt `TEST_DATABASE_URL` trỏ tới database đó, rồi chạy `npm.cmd run test:auth` và `npm.cmd run test:db`. Bộ test xác minh chữ ký token bằng khóa thử và chạy API Google với kết quả nhà cung cấp mô phỏng. Xác nhận Google thật bằng các bước trên sau khi tạo OAuth client.
 
-Kiểm thử giao diện: `npm run test:browser -w @gemora/game-client`. Mặc định dùng Edge headless và các phản hồi API mô phỏng. Có thể đặt `PLAYWRIGHT_CHANNEL=chrome` nếu dùng Chrome. Muốn dùng Chromium đi kèm Playwright: cài bằng `npx playwright install chromium` rồi đặt `PLAYWRIGHT_CHANNEL=chromium`.
+Kiểm thử giao diện: `npm.cmd run test:browser -w @gemora/game-client`. Mặc định dùng Edge headless và các phản hồi API mô phỏng. Có thể đặt `PLAYWRIGHT_CHANNEL=chrome` nếu dùng Chrome. Muốn dùng Chromium đi kèm Playwright: cài bằng `npx.cmd playwright install chromium` rồi đặt `PLAYWRIGHT_CHANNEL=chromium`.
 
 Để chạy cả luồng trình duyệt với database thật: build server, áp dụng migration vào database test riêng, đặt `TEST_DATABASE_URL` rồi chạy cùng lệnh trên. Bộ test tự chạy Vite ở 8080 và backend ở 3000; dừng server dev đang dùng hai cổng này trước khi chạy. Test từ chối URL không có tên database kết thúc bằng `_test`. Tài khoản test chỉ được tạo trong database test; không dùng `gemora_dev`.
 

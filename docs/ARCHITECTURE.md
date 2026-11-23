@@ -1,5 +1,17 @@
 # Kiến trúc chi tiết dự án — Gemora: Shards of Fate
 
+> **Bàn cờ cập nhật 17/11/2026:** `@gemora/game-core` đã có reducer thuần
+> `createBattle/createPractice/swapTiles/useSkill/useUltimate/switchHero`, RNG theo seed và frame sự kiện để phát lại.
+> Client `/practice` dùng HTML/CSS và Web Animations, tải module riêng;
+> không gọi API mutation hoặc lưu trạng thái trận. Đây là lựa chọn cho bản luyện
+> tập với người rơm bất tử, đội 1–3 pet, Ultimate và cooldown đổi pet
+> (xem [sân luyện v5](TRAINING_ARENA.md)).
+> PixiJS vẫn dành cho renderer chiến đấu sau. Hợp đồng và giới hạn
+> nằm trong [BOARD_ASSETS.md](BOARD_ASSETS.md). Các luồng Resonance, energy theo
+> hệ và auto basic attack bên dưới đã bị thay thế bởi quân chức năng.
+> Server chưa import reducer này; cần bộ chuyển DTO và xử lý server authoritative
+> trước khi sử dụng kết quả trận cho phần thưởng hoặc tiến trình thật.
+
 > Phạm vi auth cập nhật 04/11/2026: [kế hoạch người chơi email + Google](../tasks/prd-player-auth-email-google.md)
 > là đặc tả ưu tiên cho đợt triển khai tiếp theo. Dùng AuthSession/cookie cho cả hai cách,
 > Google có ngay đợt đầu; các mô tả access/refresh token cũ bên dưới cần được thay thế khi triển khai.

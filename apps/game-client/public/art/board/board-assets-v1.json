@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "canvas": [
+    160,
+    160
+  ],
+  "pivot": [
+    0.5,
+    0.5
+  ],
+  "boundsFormat": "[left,top,rightExclusive,bottomExclusive], alpha > 8",
+  "tiles": [
+    {
+      "id": "attack",
+      "actionType": "attack",
+      "texture": "/art/board/tile-attack-v1.webp",
+      "bounds": [
+        10,
+        8,
+        149,
+        153
+      ],
+      "icon": "/art/board/icons/attack.svg"
+    },
+    {
+      "id": "heal",
+      "actionType": "heal",
+      "texture": "/art/board/tile-heal-v1.webp",
+      "bounds": [
+        8,
+        15,
+        151,
+        153
+      ],
+      "icon": "/art/board/icons/heal.svg"
+    },
+    {
+      "id": "guard",
+      "actionType": "guard",
+      "texture": "/art/board/tile-guard-v1.webp",
+      "bounds": [
+        9,
+        6,
+        150,
+        158
+      ],
+      "icon": "/art/board/icons/guard.svg"
+    },
+    {
+      "id": "mana",
+      "actionType": "mana",
+      "texture": "/art/board/tile-mana-v1.webp",
+      "bounds": [
+        11,
+        6,
+        149,
+        159
+      ],
+      "icon": "/art/board/icons/mana.svg"
+    },
+    {
+      "id": "rage",
+      "actionType": "rage",
+      "texture": "/art/board/tile-rage-v1.webp",
+      "bounds": [
+        8,
+        6,
+        150,
+        154
+      ],
+      "icon": "/art/board/icons/rage.svg"
+    },
+    {
+      "id": "prism",
+      "actionType": null,
+      "texture": "/art/board/tile-prism-v1.webp",
+      "bounds": [
+        7,
+        9,
+        152,
+        156
+      ],
+      "icon": null
+    }
+  ],
+  "modifiers": {
+    "row": "/art/board/charge-h.svg",
+    "column": "/art/board/charge-v.svg",
+    "burst": "/art/board/burst.svg"
+  },
+  "frame": {
+    "renderer": "css",
+    "source": "src/board/board-preview.css",
+    "boardSize": 7,
+    "nineSlice": null
+  },
+  "states": [
+    "idle",
+    "selected",
+    "hinted",
+    "clearing"
+  ],
+  "runtimeEncoding": "WebP lossy quality 0.88 with alpha"
+}

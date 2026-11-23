@@ -24,7 +24,14 @@ export const onboardingBody = object({
   playerName: string({ maxLength: 128, example: 'Anh Sao', description: 'Chuẩn hóa NFC, trim và gộp khoảng trắng. Sau chuẩn hóa: 3–16 ký tự, bắt đầu bằng chữ/số, cho phép chữ, số, dấu kết hợp, khoảng trắng và _. Không dùng tên dành riêng. Tên duy nhất không phân biệt hoa/thường, có phân biệt dấu.' }),
   avatarKey: { ...avatarKey, default: 'crystal-dragon' },
 }, ['playerName']);
-export const homeResponse = object({ player: playerSchema, features: object(Object.fromEntries(['adventure', 'arena', 'team', 'heroes', 'inventory'].map(key => [key, string({ enum: ['coming_soon'] })]))) });
+const integer: SchemaObject = { type: 'integer' };
+export const rosterSchema = object({ openingCleared: integer, pets: { type: 'array', items: object({
+  species: string(), name: string(), element: string(), level: integer, slot: { ...integer, nullable: true }
+}) } });
+export const openingBody = object({ stage: integer, moves: { type: 'array', maxItems: 160, items: { type: 'array', items: { oneOf: [string(), integer] } } } });
+export const homeResponse = object({ player: playerSchema, roster: rosterSchema, features: object({
+  adventure: string({ enum: ['opening'] }), arena: string({ enum: ['coming_soon'] }), team: string({ enum: ['available'] }), heroes: string({ enum: ['available'] }), inventory: string({ enum: ['coming_soon'] })
+}) });
 const errorSchema = object({ statusCode: { type: 'integer' }, message: string(), code: string({ description: 'Chỉ có ở một số lỗi nghiệp vụ.' }) }, ['statusCode', 'message']);
 const errors: Record<number, string> = {
   400: 'Dữ liệu không hợp lệ.', 401: 'Chưa đăng nhập, phiên hết hạn hoặc thông tin xác thực không đúng.',

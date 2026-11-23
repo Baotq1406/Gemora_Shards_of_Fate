@@ -1,4 +1,7 @@
 import { Body, Controller, Get, HttpCode, HttpException, Inject, Module, Post, Req, UseGuards } from '@nestjs/common';
+import { OPENING, winsOpening } from '@gemora/game-core/opening';
+import { grantPet, lockProfile, roster } from './roster.js';
+import { openingBody, rosterSchema } from '../api-contracts.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { AuthService, publicUser } from '../auth/auth.service.js';
 import { AuthSecurity, readToken } from '../auth/auth.security.js';
@@ -29,10 +32,40 @@ class PlayersController {
 
   @Get('home')
   @ApiContract('Xem dữ liệu Home', { session: true, response: homeResponse, errors: [401, 403, 429] })
-  home(@Req() req: AuthenticatedRequest) {
+  async home(@Req() req: AuthenticatedRequest) {
     const user = publicUser(req.auth.user);
     if (!user.player) fail(403, 'PROFILE_REQUIRED', 'Create your player first.');
-    return { player: user.player, features: { adventure: 'coming_soon', arena: 'coming_soon', team: 'coming_soon', heroes: 'coming_soon', inventory: 'coming_soon' } };
+    const profileId = user.player.id;
+    const owned = await this.db.$transaction(async tx => {
+      // Covers profiles completed by an older server during a rolling update.
+      if (!await tx.playerGrant.findUnique({ where: { profileId_reward: { profileId, reward: 'starter-gem' } } })) {
+        await lockProfile(tx, profileId);
+        await grantPet(tx, profileId, 'gem');
+      }
+      return roster(tx, profileId);
+    });
+    return { player: user.player, roster: owned, features: { adventure: 'opening', arena: 'coming_soon', team: 'available', heroes: 'available', inventory: 'coming_soon' } };
+  }
+
+  @Post('opening/complete') @HttpCode(200)
+  @ApiContract('Complete an opening encounter', { session: true, body: openingBody, response: rosterSchema, errors: [400, 401, 403, 409] })
+  async completeOpening(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const profile = publicUser(req.auth.user).player;
+    if (!profile) fail(403, 'PROFILE_REQUIRED', 'Create your player first.');
+    const { stage, moves } = objectInput(body, ['stage', 'moves']);
+    if (typeof stage !== 'number' || !Number.isInteger(stage) || stage < 1 || stage > OPENING.length)
+      fail(400, 'INVALID_ENCOUNTER', 'Unknown opening encounter.');
+    return this.db.$transaction(async tx => {
+      await lockProfile(tx, profile.id);
+      const current = await roster(tx, profile.id);
+      if (stage <= current.openingCleared) return current;
+      if (stage !== current.openingCleared + 1) fail(409, 'ENCOUNTER_LOCKED', 'Clear the previous encounter first.');
+      const team = current.pets.filter(p => p.slot !== null).map(p => p.species);
+      if (!team.length || !winsOpening(stage, team, moves)) fail(400, 'INVALID_VICTORY', 'The submitted moves did not win this encounter.');
+      if (stage === 1) await grantPet(tx, profile.id, 'leafwing');
+      await tx.playerProfile.update({ where: { id: profile.id }, data: { openingCleared: stage } });
+      return roster(tx, profile.id);
+    });
   }
 
   @Post('onboarding') @HttpCode(200)
@@ -66,6 +99,8 @@ class PlayersController {
             if (!profile) profile = await tx.playerProfile.create({ data: { userId: current.user.id, displayName: 'Adventurer' } });
             await tx.playerProfile.update({ where: { id: profile.id }, data: { playerName, normalizedPlayerName, avatarKey, onboardingCompletedAt: new Date() } });
           }
+          await lockProfile(tx, profile!.id);
+          await grantPet(tx, profile!.id, 'gem');
         }
         const user = publicUser((await this.auth.current(readToken(req), tx)).user);
         return avatarOnly ? { player: user.player } : { user };

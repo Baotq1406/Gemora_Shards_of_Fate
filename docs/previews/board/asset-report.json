@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "encoding": "lossy WebP quality 0.88; alpha preserved",
+  "assets": [
+    {
+      "kind": "attack",
+      "source": "assets/source/board/tile-attack-v1.png",
+      "runtime": "apps/game-client/public/art/board/tile-attack-v1.webp",
+      "masterBytes": 1165035,
+      "webpBytes": 8424,
+      "sourceSize": [
+        1254,
+        1254
+      ],
+      "runtimeSize": [
+        160,
+        160
+      ],
+      "sameSizePngBytes": 33859,
+      "alphaBounds": [
+        10,
+        8,
+        149,
+        153
+      ],
+      "transparentPixels": 12484,
+      "partialAlphaPixels": 13116,
+      "decodedRgbaBytes": 102400
+    },
+    {
+      "kind": "heal",
+      "source": "assets/source/board/tile-heal-v1.png",
+      "runtime": "apps/game-client/public/art/board/tile-heal-v1.webp",
+      "masterBytes": 1087464,
+      "webpBytes": 6394,
+      "sourceSize": [
+        1254,
+        1254
+      ],
+      "runtimeSize": [
+        160,
+        160
+      ],
+      "sameSizePngBytes": 29635,
+      "alphaBounds": [
+        8,
+        15,
+        151,
+        153
+      ],
+      "transparentPixels": 12560,
+      "partialAlphaPixels": 13040,
+      "decodedRgbaBytes": 102400
+    },
+    {
+      "kind": "guard",
+      "source": "assets/source/board/tile-guard-v1.png",
+      "runtime": "apps/game-client/public/art/board/tile-guard-v1.webp",
+      "masterBytes": 1302500,
+      "webpBytes": 9234,
+      "sourceSize": [
+        1254,
+        1254
+      ],
+      "runtimeSize": [
+        160,
+        160
+      ],
+      "sameSizePngBytes": 38936,
+      "alphaBounds": [
+        9,
+        6,
+        150,
+        158
+      ],
+      "transparentPixels": 10187,
+      "partialAlphaPixels": 15413,
+      "decodedRgbaBytes": 102400
+    },
+    {
+      "kind": "mana",
+      "source": "assets/source/board/tile-mana-v1.png",
+      "runtime": "apps/game-client/public/art/board/tile-mana-v1.webp",
+      "masterBytes": 1333499,
+      "webpBytes": 9000,
+      "sourceSize": [
+        1254,
+        1254
+      ],
+      "runtimeSize": [
+        160,
+        160
+      ],
+      "sameSizePngBytes": 38736,
+      "alphaBounds": [
+        11,
+        6,
+        149,
+        159
+      ],
+      "transparentPixels": 9289,
+      "partialAlphaPixels": 16311,
+      "decodedRgbaBytes": 102400
+    },
+    {
+      "kind": "rage",
+      "source": "assets/source/board/tile-rage-v1.png",
+      "runtime": "apps/game-client/public/art/board/tile-rage-v1.webp",
+      "masterBytes": 1185990,
+      "webpBytes": 8840,
+      "sourceSize": [
+        1254,
+        1254
+      ],
+      "runtimeSize": [
+        160,
+        160
+      ],
+      "sameSizePngBytes": 35194,
+      "alphaBounds": [
+        8,
+        6,
+        150,
+        154
+      ],
+      "transparentPixels": 12585,
+      "partialAlphaPixels": 13015,
+      "decodedRgbaBytes": 102400
+    },
+    {
+      "kind": "prism",
+      "source": "assets/source/board/tile-prism-v1.png",
+      "runtime": "apps/game-client/public/art/board/tile-prism-v1.webp",
+      "masterBytes": 1260407,
+      "webpBytes": 9018,
+      "sourceSize": [
+        1254,
+        1254
+      ],
+      "runtimeSize": [
+        160,
+        160
+      ],
+      "sameSizePngBytes": 37909,
+      "alphaBounds": [
+        7,
+        9,
+        152,
+        156
+      ],
+      "transparentPixels": 10439,
+      "partialAlphaPixels": 15161,
+      "decodedRgbaBytes": 102400
+    }
+  ],
+  "totals": {
+    "masterBytes": 7334895,
+    "sameSizePngBytes": 214269,
+    "webpBytes": 50910,
+    "decodedRgbaBytes": 614400
+  }
+}

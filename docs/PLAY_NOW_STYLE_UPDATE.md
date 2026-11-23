@@ -19,5 +19,5 @@ Ngày 09/11/2026. Đã triển khai.
 - [Play Now desktop](previews/play-now/landing-desktop.png)
 - [Play Now mobile](previews/play-now/landing-mobile.png)
 - [Đăng nhập mobile](previews/play-now/login-mobile.png)
-- [Tạo nhân vật](previews/play-now/create-player-desktop.png)
-- [Sảnh với font mới](previews/play-now/home-desktop.png)
+- [Tạo nhân vật](previews/onboarding/create-player-desktop.png)
+- [Sảnh với font mới](previews/home/home-practice-desktop.png)

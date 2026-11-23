@@ -16,6 +16,6 @@ Ngày 08/11/2026 — đã triển khai trên bản xem trước giao diện game
 - Build bao gồm lint và TypeScript đạt.
 - Chụp lại desktop 1440×960 và mobile 390 px cho hai màn.
 - Kiểm tra `lang=en`, giữ tên khi đổi avatar, chuyển tên sang sảnh, kiểm tra tên sai, đóng popup, không tràn ngang và không gọi API tài khoản từ preview.
-- Ảnh mới: [tạo nhân vật](previews/create-player-desktop.png), [sảnh](previews/home-desktop.png), [tạo nhân vật mobile](previews/create-player-mobile.png).
+- Ảnh mới: [tạo nhân vật](previews/onboarding/create-player-desktop.png), [sảnh](previews/home/home-practice-desktop.png), [tạo nhân vật mobile](previews/onboarding/create-player-mobile.png).
 
 Phạm vi: UI preview; chưa thay đổi schema, dữ liệu người chơi hoặc luồng onboarding trên backend.

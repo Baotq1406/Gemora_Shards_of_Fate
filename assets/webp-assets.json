@@ -1,11 +1,6 @@
 {
   "assets": [
     {
-      "source": "assets/source/runtime/art/crystal-sanctuary.png",
-      "output": "art/crystal-sanctuary.webp",
-      "quality": 0.84
-    },
-    {
       "source": "assets/source/runtime/art/cute-crystal-island.png",
       "output": "art/cute-crystal-island.webp",
       "quality": 0.84
@@ -39,6 +34,34 @@
       "width": 512,
       "quality": 0.9,
       "output": "art/companions/animated/crystal-v1-small.webp"
+    },
+    {
+      "frames": [
+        "assets/source/companions/crystal-frames/00.png",
+        "assets/source/companions/crystal-frames/01.png",
+        "assets/source/companions/crystal-frames/02.png",
+        "assets/source/companions/crystal-frames/03.png",
+        "assets/source/companions/crystal-frames/04.png",
+        "assets/source/companions/crystal-frames/05.png",
+        "assets/source/companions/crystal-frames/06.png",
+        "assets/source/companions/crystal-frames/07.png",
+        "assets/source/companions/crystal-frames/08.png",
+        "assets/source/companions/crystal-frames/09.png",
+        "assets/source/companions/crystal-frames/10.png",
+        "assets/source/companions/crystal-frames/11.png",
+        "assets/source/companions/crystal-frames/12.png",
+        "assets/source/companions/crystal-frames/13.png",
+        "assets/source/companions/crystal-frames/14.png",
+        "assets/source/companions/crystal-frames/15.png"
+      ],
+      "columns": 4,
+      "quality": 0.88,
+      "output": "art/companions/animated/crystal-v1.webp"
+    },
+    {
+      "source": "assets/source/companions/crystal-frames/00.png",
+      "quality": 0.92,
+      "output": "art/companions/animated/crystal-still-v1.webp"
     },
     {
       "frames": [
@@ -111,6 +134,313 @@
       "width": 512,
       "quality": 0.9,
       "output": "art/companions/animated/fire-v1-small.webp"
+    },
+    {
+      "source": "assets/source/board/tile-attack-v1.png",
+      "output": "art/board/tile-attack-v1.webp",
+      "quality": 0.88,
+      "width": 160
+    },
+    {
+      "source": "assets/source/board/tile-heal-v1.png",
+      "output": "art/board/tile-heal-v1.webp",
+      "quality": 0.88,
+      "width": 160
+    },
+    {
+      "source": "assets/source/board/tile-guard-v1.png",
+      "output": "art/board/tile-guard-v1.webp",
+      "quality": 0.88,
+      "width": 160
+    },
+    {
+      "source": "assets/source/board/tile-mana-v1.png",
+      "output": "art/board/tile-mana-v1.webp",
+      "quality": 0.88,
+      "width": 160
+    },
+    {
+      "source": "assets/source/board/tile-rage-v1.png",
+      "output": "art/board/tile-rage-v1.webp",
+      "quality": 0.88,
+      "width": 160
+    },
+    {
+      "source": "assets/source/board/tile-prism-v1.png",
+      "output": "art/board/tile-prism-v1.webp",
+      "quality": 0.88,
+      "width": 160
+    },
+    {
+      "source": "assets/source/training/dummy-v1.png",
+      "output": "art/training/dummy-v1.webp",
+      "quality": 0.88,
+      "width": 640
+    },
+    {
+      "source": "assets/source/training/arena-v1.png",
+      "output": "art/training/arena-v1.webp",
+      "quality": 0.88,
+      "width": 1600
+    },
+    {
+      "source": "assets/source/skills/active-skills-v1.png",
+      "output": "art/skills/active-skills-v1.webp",
+      "quality": 0.88,
+      "width": 576
+    },
+    {
+      "source": "assets/source/battle/fire-idle.png",
+      "output": "art/companions/battle/fire-idle.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/battle/fire-attack.png",
+      "output": "art/companions/battle/fire-attack.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/battle/fire-skill.png",
+      "output": "art/companions/battle/fire-skill.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/battle/fire-ultimate.png",
+      "output": "art/companions/battle/fire-ultimate.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/battle/fire-still.png",
+      "output": "art/companions/battle/fire-still.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/battle/water-idle.png",
+      "output": "art/companions/battle/water-idle.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/battle/water-attack.png",
+      "output": "art/companions/battle/water-attack.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/battle/water-skill.png",
+      "output": "art/companions/battle/water-skill.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/battle/water-ultimate.png",
+      "output": "art/companions/battle/water-ultimate.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/battle/water-still.png",
+      "output": "art/companions/battle/water-still.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/battle/leaf-idle.png",
+      "output": "art/companions/battle/leaf-idle.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/battle/leaf-attack.png",
+      "output": "art/companions/battle/leaf-attack.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/battle/leaf-skill.png",
+      "output": "art/companions/battle/leaf-skill.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/battle/leaf-ultimate.png",
+      "output": "art/companions/battle/leaf-ultimate.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/battle/leaf-still.png",
+      "output": "art/companions/battle/leaf-still.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/home/practice-v1.png",
+      "output": "art/home/practice-v1.webp",
+      "quality": 0.88,
+      "width": 768
+    },
+    {
+      "source": "assets/source/runtime/art/home/practice-v1.png",
+      "output": "art/home/practice-v1-small.webp",
+      "quality": 0.88,
+      "width": 384
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/sprout-drake.png",
+      "output": "art/enemies/nature/sprout-drake.webp",
+      "quality": 0.88,
+      "width": 400
+    },
+    {
+      "source": "assets/source/enemies/nature/elderbloom-bound-woodland.png",
+      "output": "art/enemies/nature/elderbloom-bound.webp",
+      "quality": 0.88,
+      "width": 512
+    },
+    {
+      "source": "assets/source/enemies/nature/elderbloom-freed-woodland.png",
+      "output": "art/enemies/nature/elderbloom-freed.webp",
+      "quality": 0.88,
+      "width": 512
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/mossback.png",
+      "output": "art/enemies/nature/mossback.webp",
+      "quality": 0.88,
+      "width": 400
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/rootbridge-beetle.png",
+      "output": "art/enemies/nature/rootbridge-beetle.webp",
+      "quality": 0.88,
+      "width": 400
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/groveheart-stag.png",
+      "output": "art/enemies/nature/groveheart-stag.webp",
+      "quality": 0.88,
+      "width": 400
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/brookbell-frog.png",
+      "output": "art/enemies/nature/brookbell-frog.webp",
+      "quality": 0.88,
+      "width": 400
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/lanternwing-moth.png",
+      "output": "art/enemies/nature/lanternwing-moth.webp",
+      "quality": 0.88,
+      "width": 400
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/acorncap.png",
+      "output": "art/enemies/nature/acorncap.webp",
+      "quality": 0.88,
+      "width": 400
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/briartusk-boar.png",
+      "output": "art/enemies/nature/briartusk-boar.webp",
+      "quality": 0.88,
+      "width": 400
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/hollow-owl.png",
+      "output": "art/enemies/nature/hollow-owl.webp",
+      "quality": 0.88,
+      "width": 400
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/battle/acorncap-attack.png",
+      "output": "art/enemies/nature/battle/acorncap-attack.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/battle/acorncap-idle.png",
+      "output": "art/enemies/nature/battle/acorncap-idle.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/battle/briartusk-boar-attack.png",
+      "output": "art/enemies/nature/battle/briartusk-boar-attack.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/battle/briartusk-boar-idle.png",
+      "output": "art/enemies/nature/battle/briartusk-boar-idle.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/battle/brookbell-frog-attack.png",
+      "output": "art/enemies/nature/battle/brookbell-frog-attack.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/battle/brookbell-frog-idle.png",
+      "output": "art/enemies/nature/battle/brookbell-frog-idle.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/battle/elderbloom-bound-attack.png",
+      "output": "art/enemies/nature/battle/elderbloom-bound-attack.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/battle/elderbloom-bound-idle.png",
+      "output": "art/enemies/nature/battle/elderbloom-bound-idle.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/battle/groveheart-stag-attack.png",
+      "output": "art/enemies/nature/battle/groveheart-stag-attack.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/battle/groveheart-stag-idle.png",
+      "output": "art/enemies/nature/battle/groveheart-stag-idle.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/battle/hollow-owl-attack.png",
+      "output": "art/enemies/nature/battle/hollow-owl-attack.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/battle/hollow-owl-idle.png",
+      "output": "art/enemies/nature/battle/hollow-owl-idle.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/battle/lanternwing-moth-attack.png",
+      "output": "art/enemies/nature/battle/lanternwing-moth-attack.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/battle/lanternwing-moth-idle.png",
+      "output": "art/enemies/nature/battle/lanternwing-moth-idle.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/battle/mossback-attack.png",
+      "output": "art/enemies/nature/battle/mossback-attack.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/battle/mossback-idle.png",
+      "output": "art/enemies/nature/battle/mossback-idle.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/battle/rootbridge-beetle-attack.png",
+      "output": "art/enemies/nature/battle/rootbridge-beetle-attack.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/battle/rootbridge-beetle-idle.png",
+      "output": "art/enemies/nature/battle/rootbridge-beetle-idle.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/battle/sprout-drake-attack.png",
+      "output": "art/enemies/nature/battle/sprout-drake-attack.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/enemies/nature/battle/sprout-drake-idle.png",
+      "output": "art/enemies/nature/battle/sprout-drake-idle.webp",
+      "quality": 0.88
     }
   ]
 }

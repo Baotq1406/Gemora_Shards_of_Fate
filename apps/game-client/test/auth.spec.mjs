@@ -42,8 +42,9 @@ test('email registration is not a session; login, reload and logout; safe displa
   await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toHaveCount(0);
   await fillLogin(page);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.locator('.g-player-card')).toContainText(user.player.playerName);
-  await expect(page.locator('.g-player-card strong img')).toHaveCount(0);
+  const profile = page.getByRole('button', { name: `Player profile: ${user.player.playerName}`, exact: true });
+  await expect(profile).toContainText(user.player.playerName);
+  await expect(profile.locator('strong img')).toHaveCount(0);
   await page.reload();
   await page.getByRole('button', { name: 'Account', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
@@ -171,6 +172,85 @@ test('logout network failure retains account and allows retry', async ({ page })
   await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeEnabled();
 });
 
+for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+  test(`settings sign-out returns to the landing page at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const otherUser = {
+      ...user,
+      id: 'other-player',
+      email: 'other@example.test',
+      player: { ...user.player, id: 'other-profile', playerName: 'Other dragon' },
+    };
+    let currentUser;
+    let logoutCalls = 0;
+    let finishLogout;
+    const logoutPending = new Promise(resolve => { finishLogout = resolve; });
+    await mockApi(page, {
+      login: route => {
+        currentUser = route.request().postDataJSON().email === user.email ? user : otherUser;
+        return route.fulfill({ json: { user: currentUser } });
+      },
+      me: route => route.fulfill({ status: currentUser ? 200 : 401, json: currentUser ? { user: currentUser } : {} }),
+      logout: async route => {
+        logoutCalls++;
+        await logoutPending;
+        currentUser = undefined;
+        await route.fulfill({ status: 204 });
+      },
+    });
+    await page.route('**/api/v1/players/me/home', route => route.fulfill({ json: { player: currentUser.player } }));
+    await openLogin(page);
+    await fillLogin(page);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+    const signOut = settings.locator('[data-settings-sign-out]');
+    await signOut.click();
+    await expect(signOut).toHaveText('Signing out…');
+    await expect(signOut).toBeDisabled();
+    await signOut.evaluate(button => button.click());
+    finishLogout();
+    await expect(page.getByRole('button', { name: 'Play Now', exact: true })).toBeEnabled();
+    await expect(page.locator('#account-notice')).toHaveText('You have signed out.');
+    await expect(settings).toHaveCount(0);
+    expect(logoutCalls).toBe(1);
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Play Now', exact: true })).toBeEnabled();
+    await openLogin(page);
+    await fillLogin(page);
+    await page.getByLabel('Email', { exact: true }).fill(otherUser.email);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Player profile: Other dragon' })).toBeVisible();
+    await expect(page.getByRole('button', { name: `Player profile: ${user.player.playerName}`, exact: true })).toHaveCount(0);
+  });
+}
+
+test('settings allows retry and recognizes a committed sign-out after a lost response', async ({ page }) => {
+  let signedIn = false;
+  let logoutCalls = 0;
+  await mockApi(page, {
+    login: route => {
+      signedIn = true;
+      return route.fulfill({ json: { user } });
+    },
+    me: route => route.fulfill({ status: signedIn ? 200 : 401, json: signedIn ? { user } : {} }),
+    logout: route => {
+      if (++logoutCalls === 2) signedIn = false;
+      return route.abort('failed');
+    },
+  });
+  await openLogin(page);
+  await fillLogin(page);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+  const signOut = settings.getByRole('button', { name: 'Sign out', exact: true });
+  await signOut.click();
+  await expect(settings.getByRole('status')).toContainText('could not be confirmed');
+  await signOut.click();
+  await expect(page.locator('#account-notice')).toHaveText('You have signed out.');
+});
+
 test('lost login response restores the committed session without retrying login', async ({ page }) => {
   let signedIn = false;
   let calls = 0;
@@ -206,3 +286,41 @@ test('mobile registration fits viewport and captures the connected form', async 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('registration-mobile.png'), fullPage: true, animations: 'disabled' });
 });
+
+for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 540 }]) {
+  test(`auth dialog stays mounted during form interactions at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await mockApi(page);
+    await openLogin(page);
+    const dialog = page.getByRole('dialog');
+    const original = await dialog.elementHandle();
+    const register = page.getByRole('tab', { name: 'Sign up' });
+    await fillLogin(page);
+    await dialog.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
+    const tabPosition = await register.boundingBox();
+    await register.click();
+    await expect(register).toBeFocused();
+    if (viewport.width > 720) expect((await register.boundingBox()).y).toBeCloseTo(tabPosition.y, 0);
+    await expect(page.locator('#email')).toHaveValue(user.email);
+    await expect(page.locator('#password')).toHaveValue('');
+    await page.locator('#password').fill(password);
+    await page.locator('#confirmPassword').fill('different');
+    const toggle = page.getByRole('button', { name: 'Show confirmation password', exact: true });
+    await toggle.focus();
+    const scroll = await dialog.evaluate(el => el.scrollTop);
+    await toggle.press('Space');
+    await expect(page.getByRole('button', { name: 'Hide confirmation password' })).toBeFocused();
+    await expect(page.locator('#password')).toHaveAttribute('type', 'password');
+    await expect(page.locator('#confirmPassword')).toHaveAttribute('type', 'text');
+    await expect(page.locator('#confirmPassword')).toHaveValue('different');
+    expect(await dialog.evaluate(el => el.scrollTop)).toBe(scroll);
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page.locator('#confirmPassword')).toBeFocused();
+    await expect(page.locator('#confirmPassword-error')).toHaveText('Passwords do not match.');
+    await page.getByRole('tab', { name: 'Sign in' }).click();
+    await register.click();
+    await expect(page.locator('#confirmPassword')).toHaveValue('');
+    await expect(page.locator('#confirmPassword')).toHaveAttribute('type', 'password');
+    expect(await dialog.evaluate((el, initial) => el === initial, original)).toBe(true);
+  });
+}

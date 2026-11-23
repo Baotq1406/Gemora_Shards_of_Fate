@@ -43,7 +43,7 @@ test('OpenAPI covers the real routes, payloads, cookies, redirects and disabled 
           'get /api/v1/auth/providers', 'post /api/v1/auth/register', 'post /api/v1/auth/login',
           'get /api/v1/auth/me', 'post /api/v1/auth/logout', 'get /api/v1/auth/google/start',
           'get /api/v1/auth/google/callback', 'post /api/v1/auth/google/link',
-          'get /api/v1/players/me/home', 'post /api/v1/players/me/onboarding', 'post /api/v1/players/me/avatar',
+          'get /api/v1/players/me/home', 'post /api/v1/players/me/onboarding', 'post /api/v1/players/me/avatar', 'post /api/v1/players/me/opening/complete',
         ].sort());
         assert.equal(spec.servers[0].url, 'http://localhost:8080');
         assert.deepEqual(spec.components.securitySchemes.session, { type: 'apiKey', in: 'cookie', name: 'gemora_session' });

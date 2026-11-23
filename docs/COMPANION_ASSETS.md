@@ -2,7 +2,7 @@
 
 Three new transparent companions generated with built-in image_gen, transparent_background=true, referencing the existing gemora-baby-dragon.png. No API/CLI fallback. Masters and 512 px WebP delivery assets saved in `apps/game-client/public/art/companions/`: `leaf-v1`, `water-v1`, `fire-v1`. All generated PNGs verified RGBA with alpha range 0–255. Only format/size conversion after generation.
 
-The lobby shows Gemling (existing), Leafwing, Coralfin and Emberhorn with different poses. The Pets preview uses these same four images; no creatures are granted to accounts. Each companion now lives beside a separate landmark; mobile uses individual anchors instead of a shared courtyard after Arena. See COMPANION_PLACEMENT_PLAN.md. Build and four home/player-flow browser tests passed. Screenshots in previews/home-landmarks-desktop.png and previews/home-landmarks-mobile.png updated.
+The lobby shows Gemling (existing), Leafwing, Coralfin and Emberhorn with different poses. The Pets preview uses these same four images; no creatures are granted to accounts. Each companion now lives beside a separate landmark; mobile uses individual anchors instead of a shared courtyard after Arena. See COMPANION_PLACEMENT_PLAN.md. Build and four home/player-flow browser tests passed. Screenshots in previews/home/home-practice-desktop.png and previews/home/home-practice-mobile.png updated.
 
 ## Exact prompts
 

@@ -1,14 +1,14 @@
 # Hướng dẫn chạy Gemora: Shards of Fate
 
-Tài liệu dành cho môi trường phát triển local trên Windows/PowerShell, đối chiếu với mã nguồn ngày 09/11/2026. Chạy các lệnh trong **thư mục gốc dự án**, nơi có `package.json` và `package-lock.json`.
+Tài liệu dành cho môi trường phát triển local trên Windows/PowerShell, cập nhật hướng dẫn khởi chạy ngày 18/11/2026. Chạy các lệnh trong **thư mục gốc dự án**, nơi có `package.json` và `package-lock.json`.
 
 ## 1. Các phần của dự án
 
 | Thành phần | Lệnh chạy | Địa chỉ mặc định |
 | --- | --- | --- |
-| API/backend | `npm run dev:server` | http://127.0.0.1:3000/api/v1/health |
-| Giao diện game | `npm run dev:game` | http://localhost:8080 |
-| Trang quản trị | `npm run dev:admin` | http://localhost:8081 |
+| API/backend | `npm.cmd run dev:server` | http://127.0.0.1:3000/api/v1/health |
+| Giao diện game | `npm.cmd run dev:game` | http://localhost:8080 |
+| Trang quản trị | `npm.cmd run dev:admin` | http://localhost:8081 |
 
 Muốn đăng ký, đăng nhập và lưu hồ sơ người chơi, cần PostgreSQL, API và giao diện game cùng chạy. Trang quản trị hiện dùng dữ liệu mẫu trong bộ nhớ, có thể chạy riêng; tải lại trang sẽ khôi phục dữ liệu mẫu. Gameplay còn đang phát triển.
 
@@ -25,15 +25,15 @@ Mở PowerShell tại thư mục dự án. Với đường dẫn trên máy hi�
 ```powershell
 Set-Location 'D:\DNTN\Gemora_Shards_of_Fate'
 node --version
-npm --version
+npm.cmd --version
 ```
 
-Kết quả Node cần là `v24.x.x`. Nếu vừa cài Node, mở lại terminal để nhận PATH mới. Nếu PowerShell chặn `npm.ps1`, dùng `npm.cmd` thay cho `npm` trong các lệnh bên dưới.
+Kết quả Node cần là `v24.x.x`. Nếu vừa cài Node, mở lại terminal để nhận PATH mới. Các lệnh bên dưới gọi trực tiếp `npm.cmd` để chạy được khi PowerShell chặn `npm.ps1`.
 
 ### 2.2. Cài thư viện
 
 ```powershell
-npm ci
+npm.cmd ci
 ```
 
 Lệnh cài các workspace theo lockfile; không cần cài riêng trong từng thư mục app. Cần kết nối mạng để tải thư viện. Nếu lệnh thất bại, xử lý lỗi trước khi tiếp tục.
@@ -83,9 +83,9 @@ Giữ `.env` trên máy, không commit hoặc chia sẻ mật khẩu. Nếu đã
 Chạy lần lượt, chỉ tiếp tục khi lệnh trước thành công:
 
 ```powershell
-npm run db:migrate:apply
-npm run db:generate
-npm run db:check
+npm.cmd run db:migrate:apply
+npm.cmd run db:generate
+npm.cmd run db:check
 ```
 
 - `db:migrate:apply`: áp dụng các migration đã có vào database.
@@ -103,7 +103,7 @@ Mở hai cửa sổ/tab PowerShell tại thư mục gốc. Giữ chúng mở tro
 **Cửa sổ 1 — API:**
 
 ```powershell
-npm run dev:server
+npm.cmd run dev:server
 ```
 
 Khi khởi động thành công, terminal hiển thị `Gemora API: http://127.0.0.1:3000/api/v1/health`.
@@ -111,7 +111,7 @@ Khi khởi động thành công, terminal hiển thị `Gemora API: http://127.0
 **Cửa sổ 2 — giao diện game:**
 
 ```powershell
-npm run dev:game
+npm.cmd run dev:game
 ```
 
 Mở http://localhost:8080. Dùng thống nhất hostname `localhost` cho giao diện để khớp cấu hình origin và cookie. Giao diện chuyển các yêu cầu `/api` tới backend ở `127.0.0.1:3000` thông qua proxy Vite; không cần tạo file `.env` riêng cho client với cấu hình mặc định.
@@ -119,7 +119,7 @@ Mở http://localhost:8080. Dùng thống nhất hostname `localhost` cho giao d
 **Cửa sổ 3 — trang quản trị, nếu cần:**
 
 ```powershell
-npm run dev:admin
+npm.cmd run dev:admin
 ```
 
 Mở http://localhost:8081. Nếu cổng 8081 đang bận, Vite có thể chọn cổng khác; dùng địa chỉ terminal hiển thị. Trang quản trị chưa có đăng nhập, phân quyền hoặc kết nối database thật.
@@ -140,15 +140,15 @@ Mở http://localhost:8081. Nếu cổng 8081 đang bận, Vite có thể chọn
 
 ## 5. Mở lại hằng ngày và cập nhật mã nguồn
 
-**Khi không có thay đổi thư viện hoặc database:** bảo đảm PostgreSQL đang chạy, sau đó mở hai terminal và chạy `npm run dev:server`, `npm run dev:game`. Chỉ mở admin khi cần. Không phải tạo lại database hoặc `.env` mỗi lần.
+**Khi không có thay đổi thư viện hoặc database:** bảo đảm PostgreSQL đang chạy, sau đó mở hai terminal và chạy `npm.cmd run dev:server`, `npm.cmd run dev:game`. Chỉ mở admin khi cần. Không phải tạo lại database hoặc `.env` mỗi lần.
 
 **Sau khi nhận mã nguồn mới:** dừng các app đang chạy, tại thư mục gốc chạy lần lượt:
 
 ```powershell
-npm ci
-npm run db:migrate:apply
-npm run db:generate
-npm run db:check
+npm.cmd ci
+npm.cmd run db:migrate:apply
+npm.cmd run db:generate
+npm.cmd run db:check
 ```
 
 Sau đó khởi động lại các app theo mục 3. Migration đồng bộ cấu trúc database, không sao chép tài khoản từ máy khác. Không dùng reset database để xử lý lỗi cài đặt nếu có dữ liệu cần giữ.
@@ -157,12 +157,12 @@ Sau đó khởi động lại các app theo mục 3. Migration đồng bộ cấ
 
 | Lệnh tại thư mục gốc | Mục đích |
 | --- | --- |
-| `npm run db:validate` | Kiểm tra schema Prisma |
-| `npm run db:status` | Kiểm tra trạng thái migration với database |
-| `npm run typecheck:server` | Tạo Prisma Client và kiểm tra kiểu backend |
-| `npm run build:server` | Biên dịch backend vào `apps/game-server/dist` |
-| `npm run start:server` | Chạy backend đã build; cần `.env` và database sẵn sàng |
-| `npm run build:ui` | Lint, kiểm tra kiểu và build cả game client lẫn admin |
+| `npm.cmd run db:validate` | Kiểm tra schema Prisma |
+| `npm.cmd run db:status` | Kiểm tra trạng thái migration với database |
+| `npm.cmd run typecheck:server` | Tạo Prisma Client và kiểm tra kiểu backend |
+| `npm.cmd run build:server` | Biên dịch backend vào `apps/game-server/dist` |
+| `npm.cmd run start:server` | Chạy backend đã build; cần `.env` và database sẵn sàng |
+| `npm.cmd run build:ui` | Lint, kiểm tra kiểu và build cả game client lẫn admin |
 
 Build UI tạo thư mục `dist` trong từng app, không tự mở web server. Để dùng local theo hướng dẫn này, chạy các lệnh `dev`. Không chạy `dev:server` và `start:server` cùng lúc trên cổng 3000. Tài liệu này không thay thế hướng dẫn triển khai production.
 
@@ -174,11 +174,12 @@ Test tích hợp cần database riêng có tên kết thúc bằng `_test`; xem 
 | --- | --- |
 | Không tìm thấy `node` hoặc `npm` | Cài Node.js 24 kèm npm, mở lại terminal. Có thể dùng ` .\npm-local.cmd ci` hoặc ` .\npm-local.cmd run dev:game` nếu Node đã cài ở vị trí launcher hỗ trợ. |
 | PowerShell báo không được chạy `npm.ps1` | Dùng `npm.cmd ci`, `npm.cmd run dev:server`… thay cho `npm`; không cần đổi chính sách PowerShell. |
-| Backend không khởi động | Kiểm tra `.env`, `DATABASE_URL`, dịch vụ PostgreSQL và cổng 3000; chạy `npm run db:check`. Có thể khởi động bằng `.\start-server.cmd` nếu gặp vấn đề tìm npm. |
+| Backend báo `uv_os_get_passwd returned ENOMEM` khi chạy `tsx watch` | Chạy `npm.cmd run build:server`. Khi build thành công, chạy `npm.cmd run start:server` ở cùng terminal. Chế độ này cần build và khởi động lại sau khi sửa backend. |
+| Backend không khởi động | Kiểm tra `.env`, `DATABASE_URL`, dịch vụ PostgreSQL và cổng 3000; chạy `npm.cmd run db:check`. Có thể khởi động bằng `.\start-server.cmd` nếu gặp vấn đề tìm npm. |
 | Không kết nối được database hoặc sai mật khẩu | Kiểm tra PostgreSQL đang chạy, host/port, database `gemora_dev`, role `gemora_app` và mật khẩu đã URL-encode. |
-| Readiness trả 503, thiếu bảng/cột | Chạy `npm run db:status`, `npm run db:migrate:apply`, `npm run db:generate`, rồi khởi động lại API. |
+| Readiness trả 503, thiếu bảng/cột | Chạy `npm.cmd run db:status`, `npm.cmd run db:migrate:apply`, `npm.cmd run db:generate`, rồi khởi động lại API. |
 | Migration báo thiếu `pg_c_utf8` | Kiểm tra phiên bản PostgreSQL và collation; schema hiện dùng `pg_catalog.pg_c_utf8`, môi trường đã được ghi nhận kiểm chứng là PostgreSQL 18.6. |
-| Cổng 3000 hoặc 8080 đang được sử dụng | Dừng phiên chạy cũ bằng Ctrl+C. Game client đặt `strictPort: true`, nên không tự đổi cổng 8080. |
+| Cổng 3000 hoặc 8080 đang được sử dụng | Mở địa chỉ tương ứng để kiểm tra. Nếu đúng Gemora đang chạy, dùng tiếp phiên đó. Nếu cần khởi động lại, nhấn Ctrl+C ở terminal của phiên cũ. Game client đặt `strictPort: true`, nên không tự đổi cổng 8080. |
 | Giao diện mở được nhưng đăng nhập báo lỗi mạng | Kiểm tra API đang chạy ở 3000 và thử đường dẫn `/api/v1/auth/providers` qua cổng 8080. Chạy UI riêng không đủ cho đăng nhập. |
 | Origin không hợp lệ hoặc phiên không hoạt động như mong đợi | Mở đúng `http://localhost:8080`, đối chiếu `APP_ORIGIN` và khởi động lại API sau khi sửa. |
 | Nút Google bị vô hiệu hóa | Điền cấu hình Google theo tài liệu auth rồi khởi động lại API, tải lại trang. Email vẫn dùng được khi chưa cấu hình Google. |

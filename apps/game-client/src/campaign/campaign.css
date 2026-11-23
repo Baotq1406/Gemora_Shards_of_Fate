@@ -854,6 +854,16 @@
   width: 150px;
   margin-top: -6px;
 }
+.d-enemy-sprite {
+  object-fit: contain;
+  filter: drop-shadow(0 3px 2px #26372166);
+}
+.d-dialog-top .d-enemy-sprite {
+  position: absolute;
+  top: 17%;
+  width: 150px;
+  height: 61%;
+}
 .d-encounter-badge {
   position: absolute;
   bottom: 10px;

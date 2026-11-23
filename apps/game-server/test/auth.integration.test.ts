@@ -113,6 +113,27 @@ test('two sessions of one account cannot overwrite onboarding; invalid input and
   assert.deepEqual(replies.map(r => r.status).sort(), [200, 409]);
 });
 
+test('starter grant survives simultaneous requests and legacy backfill preserves an occupied slot', async () => {
+  const a = new Browser(), b = new Browser();
+  const user = await register(a); await login(a, user.email); await login(b, user.email);
+  const payload = { playerName: 'Gem' + randomUUID().slice(0,8), avatarKey: 'leaf' };
+  const results = await Promise.all([a, b].map(client => client.request('/../players/me/onboarding', 'POST', payload)));
+  assert.deepEqual(results.map(r => r.status), [200, 200]);
+  const id = (await results[0]!.json()).user.player.id;
+  const read = async (client: Browser) => (await (await client.request('/../players/me/home')).json()).roster;
+  const owned = await read(a);
+  assert.deepEqual(owned.pets, [{ species:'gem', name:'Gem', element:'normal', level:1, slot:1 }]);
+  assert.equal((await a.request('/../players/me/opening/complete','POST',{stage:2,moves:[]})).status, 409);
+  assert.equal((await a.request('/../players/me/opening/complete','POST',{stage:1,moves:[]})).status, 400);
+  await db.$transaction([
+    db.playerGrant.deleteMany({ where: { profileId: id } }), db.ownedPet.deleteMany({ where: { profileId:id } }),
+    db.ownedPet.create({ data: { profileId:id, species:'leafwing', slot:1, level:3 } })
+  ]);
+  const repaired = await Promise.all([read(a),read(b)]);
+  assert.deepEqual(repaired[0], repaired[1]);
+  assert.deepEqual(repaired[0].pets.map((p: { species:string; slot:number|null; level:number }) => [p.species,p.slot,p.level]), [['leafwing',1,3],['gem',null,1]]);
+  assert.equal(await db.playerGrant.count({ where: { profileId: id, reward:'starter-gem' } }),1);
+});
 before(async () => { db = new PrismaService(); await db.$connect(); });
 beforeEach(async () => {
   const module = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(GoogleProvider)

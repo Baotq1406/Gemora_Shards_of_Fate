@@ -49,7 +49,6 @@ try {
     await page.goto(`http://localhost:8082/?preview=${screen}`);
     await page.locator('.g-brand').waitFor();
     await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(image => image.decode())); });
-    await page.screenshot({ path: output + `${screen}-desktop.png`, fullPage: true, animations: 'disabled' });
     if (screen === 'create-player') {
       await page.getByLabel('Name', { exact: true }).fill('Ngọc Ánh');
       await page.getByRole('button', { name: "Let's play", exact: true }).click();

@@ -11,7 +11,7 @@ Ngày lập: 09/11/2026. Cập nhật: 12/11/2026. Trạng thái: đã triển k
 - Nút Adventure ở sảnh mở `/campaign`; hỗ trợ tải lại đường dẫn khi đã đăng nhập và điều hướng Back/Forward. Trong phiên điều hướng, giữ màn đang chọn và vị trí cuộn.
 - Bản đồ hiện là UI preview cả khi mở từ sảnh thật: 3/8 màn hoàn thành, tên địch và thưởng là mẫu, ghi rõ trên giao diện; không lưu vào tài khoản. Chưa có API PvE nên nút Play/Replay bị vô hiệu hóa và đội hình là ô trống, không giả lập nhận thưởng.
 - Xem riêng khi chạy development: `http://localhost:8080/?preview=campaign`.
-- Mã màn hình: `apps/game-client/src/campaign/`. Kiểm tra tương tác: `apps/game-client/test/campaign.spec.mjs`. Ảnh: `docs/previews/campaign-desktop.png`, `campaign-mobile.png`, `campaign-mobile-details.png`.
+- Mã màn hình: `apps/game-client/src/campaign/`. Kiểm tra tương tác: `apps/game-client/test/campaign.spec.mjs`. Ảnh bản đồ 8 màn nằm trong lịch sử Git ở commit `f520fdf`. Xem [bản đồ hiện tại](previews/campaign/pve-islands-world-desktop.png).
 
 Các phần bên dưới giữ đặc tả đích. Luồng đổi đội, bắt đầu/tiếp tục trận, kết quả, cập nhật tiến trình thật và loading/error của API sẽ triển khai cùng gameplay.
 

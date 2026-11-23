@@ -12,7 +12,7 @@ Ngày lập: 15/11/2026. Cập nhật triển khai: 16/11/2026. Kế hoạch nà
 - Settings có tùy chọn Creature animations, lưu trên thiết bị. Trên mobile, Account và thông tin Preview được truy cập trong Settings.
 - Lint, TypeScript và build đạt. Bảy kiểm tra trình duyệt đạt, gồm 12 kích thước từ 360×640 đến 1920×1080, điện thoại ngang 844×390, các chiều rộng sát ngưỡng 700, 1099 và 1100 px, thao tác công trình, giảm chuyển động, lỗi tải atlas, lưu tùy chọn và rời/quay lại Home. Chưa đo FPS trên thiết bị vật lý hoặc kiểm tra browser zoom thực tế.
 - Chưa thêm bước đi tự do hoặc nhảy di chuyển giữa các khu; bản này dùng chuyển động tại chỗ theo phạm vi đã chốt.
-- Ảnh desktop/mobile đã cập nhật; thêm `previews/home-landmarks-tablet.png`, `previews/home-landmarks-laptop.png` và GIF ghi lại cảnh `previews/home-companions-animated.gif`.
+- Ảnh desktop/mobile đã cập nhật; thêm `previews/home/home-landmarks-tablet.png`, `previews/home/home-landmarks-laptop.png` và GIF ghi lại cảnh `previews/home/home-companions-animated.gif`.
 
 ## 1. Vấn đề cần giải quyết
 

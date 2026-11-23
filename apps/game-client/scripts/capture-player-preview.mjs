@@ -3,7 +3,7 @@ import { createServer } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { mkdir } from 'node:fs/promises';
 const root = fileURLToPath(new URL('../', import.meta.url));
-const output = fileURLToPath(new URL('../../../docs/previews/', import.meta.url));
+const output = fileURLToPath(new URL('../../../tmp/player-preview/', import.meta.url));
 await mkdir(output, { recursive: true });
 const server = await createServer({ root, server: { open: false, port: 8081, strictPort: true } });
 let browser;

@@ -1,5 +1,5 @@
 import { startPlayerPreview } from "./preview/player-preview";
-import { players } from "./api/players";
+import { players, type Roster } from "./api/players";
 import type { AuthProvidersResponse } from "@gemora/shared-types";
 import { auth } from "./api/auth";
 import { ApiError, errorMessage } from "./api/http";
@@ -20,7 +20,7 @@ interface AuthState {
   values: AuthValues;
   errors: Partial<Record<FieldName, string>>;
   isSubmitting: boolean;
-  passwordVisible: boolean;
+  visiblePasswords: Set<FieldName>;
   message: string;
 }
 
@@ -46,13 +46,14 @@ const state: AuthState = {
   values: { displayName: "", email: "", password: "", confirmPassword: "" },
   errors: {},
   isSubmitting: false,
-  passwordVisible: false,
+  visiblePasswords: new Set(),
   message: "",
 };
 
 let gameDispose: (() => void) | undefined;
 let gameUser = "";
 let gameReady = false;
+let homeData: { user: string; roster: Roster } | undefined;
 let uncertainCreate = false;
 function gameNotice(message: string, retry: () => void): void {
   app.querySelector(".g-connection-notice")?.remove();
@@ -76,9 +77,10 @@ async function loadHome(): Promise<void> {
   const id = session.user.id,
     version = sessionVersion;
   try {
-    const { player } = await players.home();
+    const { player, roster } = await players.home();
     if (version !== sessionVersion || session.user?.id !== id) return;
     session.user.player = player;
+    homeData = { user: id, roster };
     app.querySelector(".g-connection-notice")?.remove();
     renderLanding();
   } catch (error) {
@@ -102,6 +104,12 @@ function renderLanding(): void {
   if (session.status === "authenticated") {
     const user = session.user;
     const ready = user.onboardingState === "READY";
+    if (ready && homeData?.user !== user.id) {
+      app.innerHTML =
+        '<main class="landing"><p role="status">Loading your companions…</p></main>';
+      void loadHome();
+      return;
+    }
     const playerKey = JSON.stringify(user.player);
     if (
       gameDispose &&
@@ -132,7 +140,9 @@ function renderLanding(): void {
     gameDispose = startPlayerPreview(destination, {
       player: user.player,
       justCreated,
+      roster: homeData?.roster,
       account: openAccount,
+      signOut,
       create: async (name, avatar) => {
         if (mutationPending) return;
         mutationPending = true;
@@ -235,12 +245,13 @@ function renderLanding(): void {
         }
       },
     });
-    if (ready) void loadHome();
+
     return;
   }
   gameDispose?.();
   gameDispose = undefined;
   gameUser = "";
+  homeData = undefined;
   if (location.pathname !== "/") history.replaceState(null, "", "/");
   app.innerHTML = `
     <main class="landing" aria-labelledby="game-title">
@@ -264,7 +275,7 @@ function resetSensitiveState(): void {
   state.values.confirmPassword = "";
   state.errors = {};
   state.isSubmitting = false;
-  state.passwordVisible = false;
+  state.visiblePasswords.clear();
   state.message = "";
 }
 
@@ -275,7 +286,7 @@ function openAuthModal(link = false): void {
   state.mode = "login";
   resetSensitiveState();
   document.body.classList.add("modal-open");
-  renderAuthModal();
+  mountAuthModal();
 }
 
 function closeAuthModal(): void {
@@ -299,9 +310,9 @@ function switchMode(mode: AuthMode): void {
   state.values.password = "";
   state.values.confirmPassword = "";
   state.errors = {};
-  state.passwordVisible = false;
+  state.visiblePasswords.clear();
   state.message = "";
-  renderAuthModal();
+  updateAuthModal();
 }
 
 function fieldTemplate(
@@ -311,35 +322,33 @@ function fieldTemplate(
   autocomplete: string,
   placeholder: string,
 ): string {
-  const error = state.errors[name] ?? "";
-  const value = escapeAttribute(state.values[name]);
   const passwordField = type === "password";
-  const actualType = passwordField && state.passwordVisible ? "text" : type;
   return `
     <div class="field">
       <label for="${name}">${label}</label>
       <div class="${passwordField ? "password-wrap" : ""}">
-        <input id="${name}" name="${name}" type="${actualType}" value="${value}"
+        <input id="${name}" name="${name}" type="${type}"
           autocomplete="${autocomplete}" placeholder="${placeholder}"
-          aria-invalid="${Boolean(error)}" aria-describedby="${name}-error" />
+          aria-invalid="false" aria-describedby="${name}-error" />
         ${
           passwordField
-            ? `<button class="toggle-password" type="button" data-toggle-password aria-label="${state.passwordVisible ? "Hide password" : "Show password"}">${state.passwordVisible ? "Hide" : "Show"}</button>`
+            ? `<button class="toggle-password" type="button" data-toggle-password="${name}" aria-controls="${name}">Show</button>`
             : ""
         }
       </div>
-      <p class="field-error" id="${name}-error">${error}</p>
+      <p class="field-error" id="${name}-error"></p>
     </div>`;
 }
 
-function renderAuthModal(): void {
+function mountAuthModal(): void {
   accountOpen = false;
   app.inert = true;
-  const previousActiveId = document.activeElement?.id;
   modalRoot?.remove();
   document.removeEventListener("keydown", handleModalKeydown);
   modalRoot = document.createElement("div");
-  modalRoot.className = "modal-backdrop";
+  modalRoot.className = linking
+    ? "modal-backdrop"
+    : "modal-backdrop auth-entry";
   modalRoot.innerHTML = `
     <section class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title" aria-describedby="auth-description">
       <header class="modal-header">
@@ -354,44 +363,96 @@ function renderAuthModal(): void {
   bindModalEvents();
   document.addEventListener("keydown", handleModalKeydown);
 
-  const focus = previousActiveId
-    ? document.getElementById(previousActiveId)
-    : null;
-  if (focus && modalRoot.contains(focus)) focus.focus();
-  else modalRoot.querySelector<HTMLElement>(".close-button")?.focus();
-  modalRoot
-    .querySelectorAll<HTMLInputElement | HTMLButtonElement>(
-      "input, [data-mode], [data-toggle-password]",
-    )
-    .forEach((element) => {
-      element.disabled = mutationPending;
-    });
+  updateAuthModal();
+  modalRoot.querySelector<HTMLElement>(".close-button")?.focus();
+}
+
+function updateAuthModal(): void {
+  if (!modalRoot || accountOpen) return;
+  const login = state.mode === "login";
+  for (const tab of modalRoot.querySelectorAll<HTMLButtonElement>(
+    "[data-mode]",
+  )) {
+    tab.setAttribute("aria-selected", String(tab.dataset.mode === state.mode));
+    tab.disabled = mutationPending;
+  }
+  for (const input of modalRoot.querySelectorAll<HTMLInputElement>("input")) {
+    const name = input.name as FieldName;
+    const inactive = name === "confirmPassword" && login;
+    input.closest<HTMLElement>(".field")!.hidden = inactive;
+    input.disabled = mutationPending || inactive;
+    if (input.value !== state.values[name]) input.value = state.values[name];
+    const error = state.errors[name] ?? "";
+    input.setAttribute("aria-invalid", String(Boolean(error)));
+    modalRoot.querySelector<HTMLElement>(`#${name}-error`)!.textContent = error;
+    const toggle = input.parentElement?.querySelector<HTMLButtonElement>(
+      "[data-toggle-password]",
+    );
+    if (toggle) {
+      input.autocomplete =
+        name === "password" && login ? "current-password" : "new-password";
+      toggle.disabled = input.disabled;
+      updatePasswordVisibility(input, toggle);
+    }
+  }
+  const submit = modalRoot.querySelector<HTMLButtonElement>(".submit-button")!;
+  submit.disabled = state.isSubmitting;
+  submit.textContent = state.isSubmitting
+    ? "Processing…"
+    : linking
+      ? "Continue to Google"
+      : login
+        ? "Sign in"
+        : "Create account";
+  const message = modalRoot.querySelector<HTMLElement>(".status-message")!;
+  message.textContent = state.message;
+  message.hidden = !state.message;
+  if (linking) return;
+  modalRoot.querySelector<HTMLButtonElement>(".google-button")!.disabled =
+    !providers?.google || mutationPending;
+  modalRoot.querySelector<HTMLElement>(".social-copy")!.textContent =
+    providers?.google
+      ? "Continue with your Google account."
+      : providerError
+        ? "Unable to check Google availability."
+        : "Google sign-in is not configured on this server.";
+  modalRoot.querySelector<HTMLElement>("[data-retry-providers]")!.hidden =
+    !providerError;
+}
+
+function updatePasswordVisibility(
+  input: HTMLInputElement,
+  toggle: HTMLButtonElement,
+): void {
+  const visible = state.visiblePasswords.has(input.name as FieldName);
+  input.type = visible ? "text" : "password";
+  toggle.textContent = visible ? "Hide" : "Show";
+  toggle.setAttribute(
+    "aria-label",
+    `${toggle.textContent} ${input.name === "confirmPassword" ? "confirmation password" : "password"}`,
+  );
 }
 
 function authContentTemplate(): string {
-  const isLogin = state.mode === "login";
-  const formTitle = isLogin ? "Sign in" : "Create account";
   return `
     <div class="auth-main">
       <div class="tabs" role="tablist" aria-label="Choose an authentication method">
-        <button class="tab-button" id="login-tab" type="button" role="tab" aria-selected="${isLogin}" data-mode="login">Sign in</button>
-        <button class="tab-button" id="register-tab" type="button" role="tab" aria-selected="${!isLogin}" data-mode="register">Sign up</button>
+        <button class="tab-button" id="login-tab" type="button" role="tab" data-mode="login">Sign in</button>
+        <button class="tab-button" id="register-tab" type="button" role="tab" data-mode="register">Sign up</button>
       </div>
       <form class="auth-form" novalidate>
         ${fieldTemplate("email", "Email", "email", "email", "you@example.com")}
-        ${fieldTemplate("password", "Password", "password", isLogin ? "current-password" : "new-password", "Enter your password")}
-        ${!isLogin ? fieldTemplate("confirmPassword", "Confirm password", "password", "new-password", "Re-enter your password") : ""}
-        <button class="submit-button" type="submit" ${state.isSubmitting ? "disabled" : ""}>
-          ${state.isSubmitting ? "Processing…" : formTitle}
-        </button>
+        ${fieldTemplate("password", "Password", "password", "current-password", "Enter your password")}
+        ${fieldTemplate("confirmPassword", "Confirm password", "password", "new-password", "Re-enter your password")}
+        <button class="submit-button" type="submit"></button>
       </form>
     </div>
     <aside class="auth-social" aria-label="Sign in with another service">
       <p class="social-title">A faster way to continue</p>
-      <p class="social-copy">${providers?.google ? "Continue with your Google account." : providerError ? "Unable to check Google availability." : "Google sign-in is not configured on this server."}</p>
-      <button class="google-button" type="button" ${!providers?.google || mutationPending ? "disabled" : ""}><span class="google-icon" aria-hidden="true">G</span>Continue with Google</button>
-      <p class="status-message" aria-live="polite" ${state.message ? "" : "hidden"}>${escapeAttribute(state.message)}</p>
-      ${providerError ? '<button type="button" class="secondary-button" data-retry-providers>Retry Google availability</button>' : ""}
+      <p class="social-copy"></p>
+      <button class="google-button" type="button"><span class="google-icon" aria-hidden="true">G</span>Continue with Google</button>
+      <p class="status-message" aria-live="polite"></p>
+      <button type="button" class="secondary-button" data-retry-providers>Retry Google availability</button>
     </aside>`;
 }
 
@@ -424,8 +485,14 @@ function bindModalEvents(): void {
     .querySelectorAll<HTMLButtonElement>("[data-toggle-password]")
     .forEach((button) =>
       button.addEventListener("click", () => {
-        state.passwordVisible = !state.passwordVisible;
-        renderAuthModal();
+        const name = button.dataset.togglePassword as FieldName;
+        if (state.visiblePasswords.has(name))
+          state.visiblePasswords.delete(name);
+        else state.visiblePasswords.add(name);
+        updatePasswordVisibility(
+          button.parentElement!.querySelector("input")!,
+          button,
+        );
       }),
     );
   modalRoot
@@ -490,7 +557,7 @@ function handleModalKeydown(event: KeyboardEvent): void {
     modalRoot.querySelectorAll<HTMLElement>(
       'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
     ),
-  );
+  ).filter((element) => !element.closest("[hidden]"));
   const first = focusable[0];
   const last = focusable[focusable.length - 1];
   if (!first || !last) return;
@@ -552,7 +619,8 @@ function bindLanding(): void {
     logout.className = "secondary-button";
     logout.textContent = mutationPending ? "Processing…" : "Sign out";
     logout.disabled = mutationPending;
-    logout.addEventListener("click", () => void signOut());
+    const feedback = app.querySelector<HTMLElement>("#account-notice")!;
+    logout.addEventListener("click", () => void signOut(logout, feedback));
     actions.append(logout);
   }
 }
@@ -573,10 +641,9 @@ function openAccount(): void {
   modalRoot
     .querySelector("[data-link]")
     ?.addEventListener("click", () => openAuthModal(true));
-  modalRoot.querySelector("[data-logout]")?.addEventListener("click", () => {
-    closeAuthModal();
-    void signOut();
-  });
+  const logout = modalRoot.querySelector<HTMLButtonElement>("[data-logout]")!;
+  const status = modalRoot.querySelector<HTMLElement>('[role="status"]')!;
+  logout.addEventListener("click", () => void signOut(logout, status));
   document.addEventListener("keydown", handleModalKeydown);
   modalRoot.querySelector<HTMLButtonElement>("button")?.focus();
 }
@@ -587,9 +654,9 @@ function linkTemplate(): string {
     <p>Confirm your Gemora password, then choose the Google account with the same email.</p>
     <form class="link-form">
       ${fieldTemplate("password", "Password", "password", "current-password", "Enter your password")}
-      <button class="submit-button" type="submit" ${mutationPending ? "disabled" : ""}>${mutationPending ? "Processing…" : "Continue to Google"}</button>
+      <button class="submit-button" type="submit"></button>
     </form>
-    <p class="status-message" role="status">${escapeAttribute(state.message)}</p>
+    <p class="status-message" role="status"></p>
   </div>`;
 }
 
@@ -598,7 +665,7 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
   if (mutationPending) return;
   state.errors = validateForm();
   if (Object.keys(state.errors).length > 0) {
-    renderAuthModal();
+    updateAuthModal();
     document.getElementById(Object.keys(state.errors)[0])?.focus();
     return;
   }
@@ -609,7 +676,7 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
   sessionVersion++;
   state.message = "";
   renderLanding();
-  renderAuthModal();
+  updateAuthModal();
   try {
     if (mode === "register") {
       await auth.register({
@@ -645,9 +712,9 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
   } finally {
     mutationPending = state.isSubmitting = false;
     state.values.password = state.values.confirmPassword = "";
-    state.passwordVisible = false;
+    state.visiblePasswords.clear();
     renderLanding();
-    if (modalRoot) renderAuthModal();
+    if (modalRoot) updateAuthModal();
   }
 }
 
@@ -656,7 +723,7 @@ async function handleLink(event: SubmitEvent): Promise<void> {
   if (mutationPending) return;
   if (!state.values.password) {
     state.errors.password = "Please enter your password.";
-    renderAuthModal();
+    updateAuthModal();
     return;
   }
   const version = modalVersion;
@@ -665,7 +732,7 @@ async function handleLink(event: SubmitEvent): Promise<void> {
   sessionVersion++;
   state.message = "";
   renderLanding();
-  renderAuthModal();
+  updateAuthModal();
   try {
     const { authorizationUrl } = await auth.linkGoogle(password);
     if (version === modalVersion) window.location.assign(authorizationUrl);
@@ -681,31 +748,45 @@ async function handleLink(event: SubmitEvent): Promise<void> {
   } finally {
     mutationPending = state.isSubmitting = false;
     state.values.password = "";
-    state.passwordVisible = false;
+    state.visiblePasswords.clear();
     renderLanding();
-    if (modalRoot) renderAuthModal();
+    if (modalRoot) updateAuthModal();
   }
 }
 
-async function signOut(): Promise<void> {
-  if (mutationPending) return;
+async function signOut(
+  button: HTMLButtonElement,
+  status: HTMLElement,
+): Promise<void> {
+  if (mutationPending || session.status !== "authenticated") return;
+  const userId = session.user.id;
   mutationPending = true;
   sessionVersion++;
-  renderLanding();
+  button.disabled = true;
+  button.textContent = "Signing out…";
+  status.textContent = "Signing out…";
   try {
     await auth.logout();
     session = { status: "guest", user: null, message: "" };
-    notice = "You have signed out.";
-    closeAuthModal();
   } catch (error) {
-    notice = `Sign-out could not be confirmed. ${errorMessage(error)}`;
     const next = await readSession();
-    if (next.status === "guest") session = next;
+    if (next.status === "error" || next.user?.id === userId) {
+      status.textContent = `Sign-out could not be confirmed. ${errorMessage(error)}`;
+      button.disabled = false;
+      button.textContent = "Sign out";
+      return;
+    }
+    session = next;
   } finally {
     mutationPending = false;
-    renderLanding();
-    if (session.status === "authenticated") openAccount();
   }
+  notice =
+    session.status === "guest"
+      ? "You have signed out."
+      : "Your account changed.";
+  if (modalRoot) closeAuthModal();
+  renderLanding();
+  if (session.status === "guest") playButton?.focus();
 }
 
 async function refreshSession(): Promise<void> {
@@ -744,7 +825,7 @@ async function loadProviders(): Promise<void> {
   renderLanding();
   if (modalRoot) {
     if (accountOpen) openAccount();
-    else renderAuthModal();
+    else updateAuthModal();
   }
 }
 

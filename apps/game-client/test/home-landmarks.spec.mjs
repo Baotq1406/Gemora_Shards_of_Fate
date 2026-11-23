@@ -14,7 +14,7 @@ test("landmarks, collection previews and bag to forge", async ({
       [...document.images].map((i) => i.decode().catch(() => {})),
     );
   });
-  await expect(page.locator(".h-landmark")).toHaveCount(4);
+  await expect(page.locator(".h-landmark")).toHaveCount(5);
   await page.screenshot({
     path: info.outputPath("home-landmarks-desktop.png"),
   });
@@ -120,5 +120,12 @@ test("home landmark hover, touch and upgrade dialog keyboard loop", async ({
   await expect(
     mobile.getByRole("heading", { name: "Pets", exact: true }),
   ).toBeVisible();
+  await mobile.getByRole("button", { name: "Close", exact: true }).tap();
+  await mobile.locator(".h-practice .h-sign").tap();
+  await expect(mobile).toHaveURL(/\/practice$/);
+  await expect(mobile.locator("#b-board [data-cell]")).toHaveCount(49);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Practice", exact: true }).click();
+  await expect(page.locator("#b-board [data-cell]")).toHaveCount(49);
   await context.close();
 });

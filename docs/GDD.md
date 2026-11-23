@@ -1,5 +1,23 @@
 # Game Design Document — Gemora: Shards of Fate
 
+> **Training update, 17/11/2026:** Full Rage now unlocks a manually activated
+> Ultimate (100 Rage, no mana), replacing the next-sword bonus. Switching has
+> a three-matching-turn cooldown, with a practice-only toggle. English UI and
+> current rules: [Training Grounds v5](TRAINING_ARENA.md).
+
+> **Roster tiếp theo, 17/11/2026:** [kế hoạch 10 quái và gacha 3–5 sao](MONSTER_ROSTER_GACHA_PLAN.md)
+> thay thế hướng roster 8 hero/không gacha cho đợt thiết kế mới theo yêu cầu người
+> dùng. Dự kiến 4 quái 3★, 4 quái 4★, 2 quái 5★; đội ra trận vẫn 3 quái.
+> Skill, tỷ lệ và bảo đảm trong kế hoạch là số đề xuất để playtest, chưa triển khai.
+
+> **Cập nhật luật bàn cờ 17/11/2026:** [Ấn Chiến — luật hiện hành](BOARD_ASSETS.md)
+> thay thế các đoạn bên dưới về quân năm nguyên tố, nạp energy theo hệ,
+> Resonance tự gây damage và cả đội tự đánh sau swap. Bàn 7×7 có năm chức năng
+> `attack/heal/guard/mana/rage`; người chơi chọn một hero nhận tác dụng và một
+> địch nhận đòn kiếm. Không ghép kiếm thì không có basic attack tự động.
+> Hệ nhân vật độc lập với loại quân. Luật này đã chạy ở `/practice`; tiến trình,
+> khắc chế hệ và chiến đấu server vẫn là phạm vi tích hợp sau, chưa được triển khai.
+
 ## 1. Thông tin tài liệu
 
 | Trường | Giá trị |

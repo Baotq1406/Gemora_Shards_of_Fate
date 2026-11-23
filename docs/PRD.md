@@ -1,5 +1,23 @@
 # Product Requirements Document — Gemora: Shards of Fate
 
+> **Training update, 17/11/2026:** Full Rage now unlocks a manually activated
+> Ultimate (100 Rage, no mana), replacing the next-sword bonus. Switching has
+> a three-matching-turn cooldown, with a practice-only toggle. English UI and
+> current rules: [Training Grounds v5](TRAINING_ARENA.md).
+
+> **Yêu cầu roster/gacha mới 17/11/2026:** người dùng yêu cầu khoảng 10 quái có
+> thể sở hữu và triệu hồi 3–5 sao. [Kế hoạch roster/gacha](MONSTER_ROSTER_GACHA_PLAN.md)
+> ghi phạm vi đề xuất tiếp theo: 10 loài, đội 3, một active + một passive mỗi loài,
+> một banner thường. Đây là cập nhật yêu cầu so với các dòng “gacha Future/ngoài
+> MVP” bên dưới, chưa phải tính năng đã code hoặc bộ tỷ lệ đã phát hành.
+
+> **Ưu tiên gameplay 17/11/2026:** [BOARD_ASSETS.md](BOARD_ASSETS.md) là đặc tả
+> hiện hành cho bàn Ấn Chiến và thay thế yêu cầu match màu nạp energy cùng hệ,
+> Resonance và chuỗi basic attack tự động của cả đội trong bản cũ bên dưới.
+> Quân có chức năng kiếm/tim/khiên/mana/Nộ; Charge/Burst/Prism giữ đúng công dụng
+> của từng quân được thu. Đã nghiệm thu phạm vi asset + luyện tập client 7×7,
+> chưa nghiệm thu battle server, lưu trận, phần thưởng, campaign hay cân bằng MVP.
+
 > Phạm vi auth cập nhật 04/11/2026: dùng [PRD email + Google](../tasks/prd-player-auth-email-google.md)
 > cho đợt triển khai tiếp theo. Google là yêu cầu đợt đầu và dùng chung AuthSession/cookie;
 > các yêu cầu JWT/refresh cũ trong tài liệu tổng thể này được thay thế bởi PRD chuyên biệt đó.

@@ -8,7 +8,7 @@ Giữ bố cục thế giới trong ảnh tham chiếu: trời xanh, mây sáng,
 
 Lần này tập trung vào màn thế giới. Bản đồ 10 thử thách, bảng thông tin địch, tiến trình mẫu và hành vi khóa đã triển khai tiếp tục được sử dụng. Không thêm chiến đấu hoặc phần thưởng thật.
 
-Ảnh tham chiếu của người dùng: `codex-clipboard-c9a724e4-6d3a-4bc3-baf9-1479b57ff29a.png`. Bản tranh sạch đang có: `apps/game-client/public/art/campaign/world.webp`.
+Ảnh tham chiếu của người dùng: `codex-clipboard-c9a724e4-6d3a-4bc3-baf9-1479b57ff29a.png`. Tranh gốc của bản đồ cũ được lưu tại `assets/source/runtime/art/campaign/world.png`.
 
 ## 1. Bố cục và chữ
 
@@ -111,7 +111,7 @@ Kế hoạch này bổ sung [bản giảm chữ đã triển khai](PVE_MINIMAL_U
 - Mobile dùng hành trình đảo nổi so le, nút Continue cố định và khoảng đệm cuối trang. Lớp nền mờ dần để đảo nhà trang trí không phóng lớn sau đảo cuối.
 - Hover chỉ áp dụng với chuột, có focus bàn phím và giảm chuyển động. Điều kiện khóa và cấu trúc 5 × 10 giữ nguyên.
 - Build/lint/TypeScript và 8 bài kiểm tra trình duyệt đạt: 6 kiểm tra PvE (bao gồm hover/vùng trời trống/giảm chuyển động/cảm ứng), 2 kiểm tra luồng người chơi. Đã xem ảnh chụp desktop và mobile. Chưa playtest với người chơi ngoài nhóm.
-- Ảnh: [desktop](previews/pve-islands-world-desktop.png), [hover](previews/pve-islands-hover-desktop.png), [mobile](previews/pve-islands-world-mobile.png).
+- Ảnh: [desktop](previews/campaign/pve-islands-world-desktop.png), [hover](previews/campaign/pve-islands-hover-desktop.png), [mobile](previews/campaign/pve-islands-world-mobile.png).
 
 ### Asset provenance và prompt
 

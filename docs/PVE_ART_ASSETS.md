@@ -6,7 +6,7 @@ Final assets: `apps/game-client/public/art/campaign/`:
 
 | File | Use |
 | --- | --- |
-| `world.webp` | Five-island world map |
+| `world-sky-v2.webp` and `island-*-v2*.webp` | World map sky and five responsive islands. The original single-image map is preserved in `assets/source/runtime/art/campaign/world.png`. |
 | `nature.webp` | Woodland trail and ancient tree lair |
 | `water.webp` | Coral trail and waterfall cavern |
 | `fire.webp` | Volcanic trail and lava den |

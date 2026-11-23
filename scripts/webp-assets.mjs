@@ -21,8 +21,12 @@ const config = JSON.parse(await readFile(configPath, 'utf8'));
 if (args.includes('--check')) {
   const bad = (await walk(publicRoot)).filter(file => /\.(png|jpe?g|gif|bmp|tiff?)$/i.test(file));
   if (bad.length) throw new Error(`Runtime raster assets must be WebP. Keep masters in assets/source and run assets:add:\n${bad.join('\n')}`);
+  for (const file of (await walk(publicRoot)).filter(file => /\.webp$/i.test(file))) {
+    const bytes = await readFile(file);
+    if (bytes.toString('ascii', 0, 4) !== 'RIFF' || bytes.toString('ascii', 8, 12) !== 'WEBP') throw new Error(`Invalid WebP header: ${file}`);
+  }
   for (const asset of config.assets) await stat(inside(publicRoot, asset.output));
-  const sourceFiles = (await walk(path.join(root, 'apps/game-client/src'))).filter(file => /\.(ts|css|html)$/.test(file));
+  const sourceFiles = [...await walk(path.join(root, 'apps/game-client/src')), ...await walk(publicRoot), path.join(root, 'apps/game-client/index.html')].filter(file => /\.(ts|css|html|json)$/.test(file));
   for (const file of sourceFiles) {
     if (/\/art\/[^\s"'<>`]*\.(png|jpe?g|gif)\b/i.test(await readFile(file, 'utf8'))) {
       throw new Error(`Legacy raster reference in ${file}`);
@@ -60,6 +64,9 @@ try {
       const file = inside(path.join(root, 'assets/source'), source.slice('assets/source/'.length));
       if (!source.startsWith('assets/source/')) throw new Error('Sources must be retained in assets/source');
       const bytes = await readFile(file);
+      if ((/\.webp$/i.test(source) && bytes.includes(Buffer.from('ANIM'))) || (/\.png$/i.test(source) && bytes.includes(Buffer.from('acTL')))) {
+        throw new Error(`Animated source needs explicit frame handling: ${source}`);
+      }
       const mime = /\.webp$/i.test(source) ? 'image/webp' : /\.jpe?g$/i.test(source) ? 'image/jpeg' : 'image/png';
       return `data:${mime};base64,${bytes.toString('base64')}`;
     }));

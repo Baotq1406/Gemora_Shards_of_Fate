@@ -12,7 +12,15 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, new ExpressAdapter(), { abortOnError: false, logger: false });
   configureApp(app);
   app.enableShutdownHooks();
-  await app.listen(port, host);
+  try {
+    await app.listen(port, host);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code !== "EADDRINUSE") throw error;
+    console.error(`Port ${port} is already in use. Check the existing API at http://${host}:${port}/api/v1/health/ready before starting another backend.`);
+    await app.close();
+    process.exitCode = 1;
+    return;
+  }
   console.log(`Gemora API: http://${host}:${port}/api/v1/health`);
 }
 

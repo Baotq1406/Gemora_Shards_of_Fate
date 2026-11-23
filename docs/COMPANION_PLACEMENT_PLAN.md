@@ -10,7 +10,7 @@ Ngày: 15/11/2026. Trạng thái: đã triển khai bố cục tĩnh; các phầ
 - Từ 900 px trở xuống dùng bố cục dọc và vị trí riêng cạnh từng công trình; bỏ nhóm chung và khoảng đệm 180 px. Không còn bong bóng chào trên sân.
 - Tận dụng bốn asset hiện có; chưa thêm chuyển động hoặc cơ chế tương tác với thú trang trí.
 - Build gồm lint/TypeScript đạt; bốn kiểm tra trình duyệt Home và luồng người chơi đạt. Kiểm tra hình ảnh ở 360, 390, 768, 1024, 1440 px và desktop 1440 × 720: không tràn ngang, thú không bị cắt hoặc đè bảng tên.
-- Ảnh mới: `previews/home-landmarks-desktop.png`, `previews/home-landmarks-mobile.png`.
+- Ảnh mới: `previews/home/home-practice-desktop.png`, `previews/home/home-practice-mobile.png`.
 
 ## Mục tiêu
 
