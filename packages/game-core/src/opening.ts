@@ -2,52 +2,50 @@ import {
   createBattle,
   createHero,
   swapTiles,
+  expireTurn,
   switchHero,
   useSkill,
   useUltimate,
+  openingInitiative,
+  type TeamBuild,
+  type Outcome,
   type Battle,
   type Species,
-  type Element,
 } from "./index.ts";
 
-export const OPENING = [
-  {
-    title: "First footprints",
-    enemy: "Sprout Drake",
-    sprite: "sprout-drake",
-    element: "nature",
-    hp: 320,
-    atk: 35,
-    seed: 17011,
-    hint: "Match swords with Gem. Normal attacks are neutral against every element.",
-  },
-  {
-    title: "Mossy clearing",
-    enemy: "Brookbell Frog",
-    sprite: "brookbell-frog",
-    element: "water",
-    hp: 480,
-    atk: 48,
-    seed: 19073,
-    hint: "Switch from Gem to Leafwing. Nature has an advantage against this Water foe.",
-  },
-] as const satisfies ReadonlyArray<{
-  title: string;
-  enemy: string;
-  sprite: string;
-  element: Element;
-  hp: number;
-  atk: number;
-  seed: number;
-  hint: string;
-}>;
+export {
+  campaignEncounters as OPENING,
+  type StoryEncounter,
+} from "./campaign.ts";
+import {
+  campaignEncounters as OPENING,
+  type StoryEncounter,
+} from "./campaign.ts";
 
-export function createOpeningBattle(stage: number, team: Species[]): Battle {
+export function createOpeningBattle(
+  stage: number,
+  team: Species[],
+  builds?: TeamBuild,
+): Battle {
   const encounter = OPENING[stage - 1];
   if (!encounter || !team.length || team.length > 3)
     throw new Error("Invalid opening encounter");
+  return createStoryBattle(encounter, team, builds);
+}
+
+export function createStoryBattle(
+  encounter: StoryEncounter,
+  team: Species[],
+  builds?: TeamBuild,
+  onOpening?: (turn: Outcome) => void,
+): Battle {
   const state = createBattle(encounter.seed);
-  state.heroes = team.map(createHero);
+  state.story = true;
+  state.heroes = team.map((species) => {
+    const hero = createHero(species);
+    const stats = builds?.[species];
+    return stats ? { ...hero, ...stats, hp: stats.maxHp } : hero;
+  });
   state.enemies = [
     {
       name: encounter.enemy,
@@ -56,14 +54,24 @@ export function createOpeningBattle(stage: number, team: Species[]): Battle {
       maxHp: encounter.hp,
       atk: encounter.atk,
       def: 0,
+      speed: encounter.speed ?? 88 + encounter.stage * 3,
+      pattern: encounter.pattern,
     },
   ];
+  const first = openingInitiative(state);
+  if (first) onOpening?.(first);
   return state;
 }
 export type OpeningMove =
-  ["swap", number, number] | ["switch", number] | ["skill"] | ["ultimate"];
+  | ["swap", number, number]
+  | ["switch", number]
+  | ["skill"]
+  | ["ultimate"]
+  | ["timeout"];
 export function applyOpeningMove(state: Battle, move: OpeningMove) {
   switch (move[0]) {
+    case "timeout":
+      return expireTurn(state);
     case "swap":
       return swapTiles(state, move[1], move[2]);
     case "switch":
@@ -78,9 +86,10 @@ export function winsOpening(
   stage: number,
   team: Species[],
   moves: unknown,
+  builds?: TeamBuild,
 ): boolean {
   if (!Array.isArray(moves) || moves.length > 160) return false;
-  let state = createOpeningBattle(stage, team);
+  let state = createOpeningBattle(stage, team, builds);
   for (const move of moves) {
     if (!Array.isArray(move)) return false;
     const [kind, ...values] = move;
@@ -89,7 +98,7 @@ export function winsOpening(
         ? 2
         : kind === "switch"
           ? 1
-          : kind === "skill" || kind === "ultimate"
+          : kind === "skill" || kind === "ultimate" || kind === "timeout"
             ? 0
             : -1;
     if (

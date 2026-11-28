@@ -8,7 +8,8 @@ async function main(): Promise<void> {
     await prisma.playerProfile.findFirst({ select: { id: true } });
     await prisma.authSession.findFirst({ select: { id: true } });
     await prisma.authIdentity.findFirst({ select: { id: true } });
-    console.log("Kết nối PostgreSQL và kiểm tra bốn bảng auth thành công.");
+    await prisma.checkEconomySchema();
+    console.log("Kết nối PostgreSQL và kiểm tra các bảng tài khoản, ví, vật phẩm, gacha và thư thành công.");
   } finally {
     await prisma.$disconnect();
   }

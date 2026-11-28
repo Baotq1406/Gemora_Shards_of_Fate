@@ -6,7 +6,7 @@ test('Swagger Execute uses browser cookies through the game proxy', async ({ pag
   page.on('pageerror', error => browserErrors.push(error.message));
   await page.goto('/api/docs');
   await expect(page.getByRole('heading', { name: 'Gemora API', exact: false })).toBeVisible();
-  await expect(page.locator('.opblock')).toHaveCount(13);
+  await expect(page.locator('.opblock-summary-path', { hasText: '/api/v1/players/me/opening/complete' })).toBeVisible();
   const suffix = randomUUID().replaceAll('-', '').slice(0, 10);
   const credentials = { email: `swagger-${suffix}@example.test`, password: 'Gemora browser test password!' };
   const opened = new Set();

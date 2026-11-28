@@ -37,9 +37,52 @@ export const SPECIES = {
   },
 } as const;
 export type Species = keyof typeof SPECIES;
+export type CombatStats = {
+  atk: number;
+  maxHp: number;
+  speed: number;
+  critRateBp: number;
+  critDamageBp: number;
+  dodgeRateBp: number;
+};
+export type EquipmentBonus = {
+  atkFlat: number;
+  hpFlat: number;
+  speedFlat: number;
+  critRateBp: number;
+  critDamageBp: number;
+  dodgeRateBp: number;
+};
+export function combatStats(
+  species: Species,
+  gear: EquipmentBonus[] = [],
+): CombatStats {
+  const speed = { gem: 100, emberhorn: 104, coralfin: 97, leafwing: 90 };
+  const stats = {
+    atk: SPECIES[species].atk as number,
+    maxHp: SPECIES[species].maxHp as number,
+    speed: speed[species],
+    critRateBp: 500,
+    critDamageBp: 15000,
+    dodgeRateBp: 0,
+  };
+  for (const item of gear) {
+    stats.atk += item.atkFlat;
+    stats.maxHp += item.hpFlat;
+    stats.speed += item.speedFlat;
+    stats.critRateBp += item.critRateBp;
+    stats.critDamageBp += item.critDamageBp;
+    stats.dodgeRateBp += item.dodgeRateBp;
+  }
+  stats.critRateBp = Math.min(10000, stats.critRateBp);
+  stats.dodgeRateBp = Math.min(10000, stats.dodgeRateBp);
+  return stats;
+}
+export type TeamBuild = Partial<Record<Species, CombatStats>>;
 export function createHero(species: Species): Hero {
   const { name, element, maxHp, atk } = SPECIES[species];
   return {
+    ...combatStats(species),
     species,
     name,
     element,
@@ -57,7 +100,7 @@ export type ActionKind = (typeof ACTIONS)[number];
 export type Special = "none" | "row" | "column" | "burst" | "prism";
 export type Tile = { id: number; kind: ActionKind | "prism"; special: Special };
 export type Board = (Tile | null)[];
-export type Hero = {
+export type Hero = CombatStats & {
   name: string;
   species: Species;
   element: Element;
@@ -69,6 +112,10 @@ export type Hero = {
   usedSkill: boolean;
 };
 export type Enemy = {
+  speed?: number;
+  mana?: number;
+  rage?: number;
+  pattern?: "heavy" | "shield";
   element: Element;
   guard?: number;
   name: string;
@@ -169,6 +216,8 @@ export const DEFAULT_PRACTICE: PracticeOptions = {
   switchCooldown: true,
 };
 export type Battle = {
+  story?: boolean;
+  enemyMoving?: boolean;
   board: Board;
   heroes: Hero[];
   enemies: Enemy[];
@@ -176,6 +225,8 @@ export type Battle = {
   target: number;
   rage: number;
   switchCooldown: number;
+  /** Next enemy to resolve after the player chooses a replacement. */
+  pendingEnemyIndex?: number;
   turn: number;
   seed: number;
   nextId: number;
@@ -190,7 +241,17 @@ export type Effect = {
   blocked?: number;
 };
 export type Frame = {
-  stage: "swap" | "clear" | "fall" | "enemy" | "ready" | "skill";
+  stage:
+    | "deploy"
+    | "swap"
+    | "shuffle"
+    | "clear"
+    | "fall"
+    | "action"
+    | "enemy"
+    | "ready"
+    | "skill";
+  collected?: [ActionKind, number][];
   state: Battle;
   removed: number[];
   effects: Effect[];
@@ -281,13 +342,12 @@ export function findMatches(board: Board): Match[] {
     }))
     .sort((a, b) => a.cells[0] - b.cells[0]);
 }
-export function legalMoves(board: Board): [number, number][] {
-  const moves: [number, number][] = [];
+function* playableSwaps(board: Board): Generator<[number, number]> {
   for (let a = 0; a < SIZE * SIZE; a++)
     for (const b of [a + 1, a + SIZE]) {
       if (!adjacent(a, b) || !board[a] || !board[b]) continue;
       if (board[a]!.kind === "prism" || board[b]!.kind === "prism") {
-        moves.push([a, b]);
+        yield [a, b];
         continue;
       }
       const copy = board.slice();
@@ -297,10 +357,65 @@ export function legalMoves(board: Board): [number, number][] {
           (match) => match.cells.includes(a) || match.cells.includes(b),
         )
       )
-        moves.push([a, b]);
+        yield [a, b];
     }
-  return moves;
 }
+
+export function legalMoves(board: Board): [number, number][] {
+  return [...playableSwaps(board)];
+}
+
+function swapCells(board: Board, a: number, b: number): void {
+  [board[a], board[b]] = [board[b], board[a]];
+}
+
+// A full, settled board without a legal move has no Prism and has at least
+// three of one kind. Slide three towards the top row using adjacent swaps.
+// Undo the first swap that creates a match: that exact swap is now playable.
+function arrangeOneMove(board: Board): void {
+  const kind = ACTIONS.find(
+    (action) => board.filter((gem) => gem?.kind === action).length >= 3,
+  )!;
+  for (let column = 0; column < 3; column++) {
+    let at = board.findIndex((gem, i) => i >= column && gem?.kind === kind);
+    while (at !== column) {
+      const x = at % SIZE;
+      const next = x === column ? at - SIZE : at + Math.sign(column - x);
+      swapCells(board, at, next);
+      if (findMatches(board).length) {
+        swapCells(board, at, next);
+        return;
+      }
+      at = next;
+    }
+  }
+}
+
+function movesForTurn(state: Battle, frames: Frame[]): [number, number][] {
+  const board = state.board;
+  const moves = legalMoves(board);
+  if (moves.length) return moves;
+
+  // Keep the board settled throughout the shuffle. The fallback also starts
+  // from a settled layout, even for very uneven inventories.
+  const ordinary = board.flatMap((gem, i) => gem?.special === "none" ? [i] : []);
+  for (let n = ordinary.length - 1; n > 0; n--) {
+    const i = ordinary[n];
+    const j = ordinary[Math.floor(random(state) * (n + 1))];
+    swapCells(board, i, j);
+    if (findMatches(board).length) swapCells(board, i, j);
+  }
+  let available = legalMoves(board);
+  if (!available.length) {
+    arrangeOneMove(board);
+    available = legalMoves(board);
+  }
+  snapshot(frames, state, "shuffle", [], [
+    { kind: "shuffle", amount: 0, target: 0, text: "No moves left. Shuffling…" },
+  ]);
+  return available;
+}
+
 function freshBoard(state: Battle): void {
   for (let attempt = 0; attempt < 200; attempt++) {
     state.board = [];
@@ -324,7 +439,7 @@ function freshBoard(state: Battle): void {
     }
     if (legalMoves(state.board).length) return;
   }
-  throw new Error("Unable to generate a playable board");
+  arrangeOneMove(state.board);
 }
 export function createBattle(seed = 17011): Battle {
   const state: Battle = {
@@ -431,6 +546,7 @@ function snapshot(
   stage: Frame["stage"],
   removed: number[] = [],
   effects: Effect[] = [],
+  collected?: Map<ActionKind, number>,
 ): void {
   if (state.practice) {
     const m = state.practice.metrics;
@@ -450,12 +566,23 @@ function snapshot(
     state: clone(state),
     removed: [...removed],
     effects: clone(effects),
+    ...(collected && { collected: [...collected] }),
   });
 }
 function focus(state: Battle): number {
   if (!state.enemies[state.target] || state.enemies[state.target].hp <= 0)
     state.target = state.enemies.findIndex((e) => e.hp > 0);
   return state.target;
+}
+function heroDamage(state: Battle, hero: Hero, power: number, target: Enemy) {
+  const critical = state.story && random(state) * 10000 < hero.critRateBp;
+  const hit = dealDamage(
+    critical ? (power * hero.critDamageBp) / 10000 : power,
+    hero.element,
+    target,
+  );
+  if (critical) hit.matchup += " · Critical!";
+  return hit;
 }
 function applyEffect(state: Battle, kind: ActionKind, count: number): Effect {
   const hero = state.heroes[state.actor];
@@ -465,7 +592,7 @@ function applyEffect(state: Battle, kind: ActionKind, count: number): Effect {
   if (kind === "attack") {
     target = focus(state);
     const enemy = state.enemies[target];
-    const hit = dealDamage((hero.atk * count) / 3, hero.element, enemy);
+    const hit = heroDamage(state, hero, (hero.atk * count) / 3, enemy);
     amount = hit.amount;
     text = `${hero.name}: ${amount} damage → ${enemy.name}${hit.matchup}`;
     text += finishDamage(state);
@@ -502,6 +629,7 @@ function applyEffect(state: Battle, kind: ActionKind, count: number): Effect {
   return { kind, amount, target, text };
 }
 function refill(state: Battle): void {
+  const firstNewId = state.nextId;
   for (let col = 0; col < SIZE; col++) {
     const remaining: Tile[] = [];
     for (let row = SIZE - 1; row >= 0; row--)
@@ -510,10 +638,29 @@ function refill(state: Battle): void {
     for (let row = SIZE - 1, n = 0; row >= 0; row--, n++)
       state.board[row * SIZE + col] = remaining[n] ?? tile(state);
   }
+
+  const board = state.board;
+  if (findMatches(board).length || !playableSwaps(board).next().done) return;
+
+  const incoming = board.filter((gem): gem is Tile => !!gem && gem.id >= firstNewId);
+  const start = Math.floor(random(state) * incoming.length);
+  const color = Math.floor(random(state) * ACTIONS.length);
+  for (let i = 0; i < incoming.length; i++) {
+    const gem = incoming[(start + i) % incoming.length];
+    const original = gem.kind;
+    for (let j = 0; j < ACTIONS.length; j++) {
+      const candidate = ACTIONS[(color + j) % ACTIONS.length];
+      if (candidate === original) continue;
+      gem.kind = candidate;
+      if (!findMatches(board).length && !playableSwaps(board).next().done) return;
+    }
+    gem.kind = original;
+  }
 }
 function clearWave(
   state: Battle,
   frames: Frame[],
+  counts: Map<ActionKind, number>,
   groups: Match[],
   swapped: number[],
   initial: number[] = [],
@@ -564,53 +711,216 @@ function clearWave(
       }
     }
   }
-  const counts = new Map<ActionKind, number>();
   [...removed]
     .sort((a, b) => a - b)
     .forEach((i) => {
-      const kind = state.board[i]?.kind;
-      if (kind && kind !== "prism")
-        counts.set(kind, (counts.get(kind) ?? 0) + 1);
+      const tile = state.board[i];
+      if (tile && tile.kind !== "prism") {
+        const reward = tile.special === "burst" ? 2 : 1;
+        counts.set(tile.kind, (counts.get(tile.kind) ?? 0) + reward);
+      }
     });
-  const effects: Effect[] = [];
-  for (const [kind, count] of counts) {
-    if (state.status !== "active") break;
-    effects.push(applyEffect(state, kind, count));
-  }
-  snapshot(frames, state, "clear", [...removed], effects);
+  snapshot(frames, state, "clear", [...removed], [], counts);
   removed.forEach((i) => {
     state.board[i] = null;
   });
   refill(state);
   snapshot(frames, state, "fall");
 }
-function enemyTurn(state: Battle, frames: Frame[]): void {
+export function enemyIntent(enemy: Enemy, turn: number) {
+  if (!enemy.pattern) return "";
+  const period = 3;
+  const remaining = (period - (turn % period)) % period;
+  const action = enemy.pattern === "shield" ? "Shield" : "Heavy strike";
+  return remaining
+    ? `${action} in ${remaining} turn${remaining === 1 ? "" : "s"}`
+    : `${action} this turn`;
+}
+
+export const TURN_LIMIT_SECONDS = { practice: null, pve: 45, pvp: 45 } as const;
+
+export function expireTurn(input: Battle): Outcome {
+  if (
+    input.practice ||
+    input.status !== "active" ||
+    input.pendingEnemyIndex !== undefined
+  )
+    return {
+      ok: false,
+      state: input,
+      frames: [],
+      reason: "No timed turn is active.",
+    };
+  const state = clone(input);
+  const frames: Frame[] = [];
+  enemyTurn(state, frames, 0, false);
+  return { ok: true, state, frames };
+}
+
+function enemyMatch(
+  state: Battle,
+  frames: Frame[],
+  enemy: Enemy,
+  incoming?: number,
+) {
+  state.enemyMoving = true;
+  const moves = movesForTurn(state, frames);
+  // Rank only visible matches. Refill and cascades are resolved after the choice.
+  const priority = (move: [number, number]) => {
+    const [a, b] = move,
+      board = state.board.slice();
+    [board[a], board[b]] = [board[b], board[a]];
+    const prism = move.find((i) => board[i]?.kind === "prism");
+    const cells =
+      prism === undefined
+        ? findMatches(board).flatMap((m) => m.cells)
+        : prismTargets(board, board[prism === a ? b : a]!.kind);
+    return [...new Set(cells)].reduce(
+      (total, i) =>
+        total +
+        (board[i]?.kind === "attack"
+          ? 4
+          : board[i]?.kind === "heal" && enemy.hp < enemy.maxHp
+            ? 3
+            : 1),
+      0,
+    );
+  };
+  const best = moves
+    .map((move) => ({ move, score: priority(move) }))
+    .sort((a, b) => b.score - a.score)[0];
+  const collected = collectMove(state, frames, ...best.move);
+  if (!collected) throw new Error("Enemy move could not resolve");
+  if (incoming !== undefined) {
+    state.actor = incoming;
+    snapshot(frames, state, "deploy");
+  }
+  const hero = state.heroes[state.actor];
+  const special = state.turn % 3 === 0;
+  enemy.guard =
+    special && enemy.pattern === "shield" ? Math.round(enemy.maxHp * 0.12) : 0;
+  for (const [kind, count] of collected) {
+    let amount = 0;
+    let text: string;
+    if (kind === "attack") {
+      let power = (enemy.atk * count) / 3;
+      if (special && enemy.pattern === "heavy") power *= 1.6;
+      if ((enemy.rage ?? 0) >= 100) {
+        power *= 2;
+        enemy.rage = 0;
+      } else if ((enemy.mana ?? 0) >= 40) {
+        power *= 1.4;
+        enemy.mana! -= 40;
+      }
+      if (random(state) * 10000 < hero.dodgeRateBp)
+        text = hero.name + " dodged!";
+      else {
+        const hit = dealDamage(power, enemy.element, hero);
+        amount = hit.amount;
+        text =
+          enemy.name + ": " + hero.name + " -" + amount + " HP" + hit.matchup;
+      }
+    } else if (kind === "heal") {
+      amount = Math.min(
+        enemy.maxHp - enemy.hp,
+        Math.floor(enemy.maxHp * count * 0.02),
+      );
+      enemy.hp += amount;
+      text = enemy.name + ": +" + amount + " HP";
+    } else if (kind === "guard") {
+      amount = Math.min(
+        Math.floor(enemy.maxHp * 0.3) - (enemy.guard ?? 0),
+        Math.floor(enemy.maxHp * count * 0.03),
+      );
+      enemy.guard = (enemy.guard ?? 0) + amount;
+      text = enemy.name + ": +" + amount + " shield";
+    } else {
+      const old = enemy[kind] ?? 0;
+      enemy[kind] = Math.min(100, old + count * (kind === "mana" ? 6 : 8));
+      amount = enemy[kind]! - old;
+      text = enemy.name + ": +" + amount + " " + kind;
+    }
+    snapshot(
+      frames,
+      state,
+      "enemy",
+      [],
+      [
+        {
+          kind: kind === "attack" ? "enemy" : kind,
+          target: kind === "attack" ? state.actor : 0,
+          amount,
+          text,
+        },
+      ],
+    );
+  }
+  delete state.enemyMoving;
+}
+
+export function openingInitiative(state: Battle): Outcome | undefined {
+  const foe = state.enemies[0];
+  const speed = foe.speed ?? 100;
+  const lead = state.heroes[state.actor].speed;
+  if (lead > speed || (lead === speed && random(state) < 0.5)) return;
+  const frames: Frame[] = [];
+  state.enemyMoving = true;
+  snapshot(frames, state, "ready");
+  enemyTurn(state, frames, 0, false, undefined, true);
+  return { ok: true, state, frames };
+}
+
+function enemyTurn(
+  state: Battle,
+  frames: Frame[],
+  start = 0,
+  countMatchingTurn = true,
+  incoming?: number,
+  opener = false,
+): void {
   const effects: Effect[] = [];
-  for (const enemy of state.enemies.filter(
-    (e) => !state.practice && e.hp > 0 && e.atk > 0,
-  )) {
-    if (state.heroes[state.actor].hp <= 0)
-      state.actor = state.heroes.findIndex((h) => h.hp > 0);
-    if (state.actor < 0) {
-      state.actor = 0;
-      state.status = "lost";
-      break;
+  for (let index = start; index < state.enemies.length; index++) {
+    const enemy = state.enemies[index];
+    if (state.practice || enemy.hp <= 0 || enemy.atk <= 0) continue;
+    if (state.story) enemyMatch(state, frames, enemy, incoming);
+    else {
+      const hero = state.heroes[state.actor];
+      const special = state.turn % 3 === 0;
+      if (enemy.pattern === "shield")
+        enemy.guard = special ? Math.round(enemy.maxHp * 0.12) : 0;
+      const power =
+        special && enemy.pattern === "heavy"
+          ? Math.round(enemy.atk * 1.6)
+          : enemy.atk;
+      const {
+        amount,
+        blocked: absorbed,
+        matchup,
+      } = dealDamage(power, enemy.element, hero);
+      effects.push({
+        kind: "enemy",
+        target: state.actor,
+        amount,
+        blocked: absorbed,
+        text: `${enemy.name}: ${absorbed ? `shield blocked ${absorbed}, ` : ""}−${amount} HP ${hero.name}${matchup}`,
+      });
     }
     const hero = state.heroes[state.actor];
-    const {
-      amount,
-      blocked: absorbed,
-      matchup,
-    } = dealDamage(enemy.atk, enemy.element, hero);
-    effects.push({
-      kind: "enemy",
-      target: state.actor,
-      amount,
-      blocked: absorbed,
-      text: `${enemy.name}: ${absorbed ? `shield blocked ${absorbed}, ` : ""}−${amount} HP ${hero.name}${matchup}`,
-    });
+    if (hero.hp === 0) {
+      const living = state.heroes.filter((h) => h.hp > 0);
+      if (!living.length || state.turn >= 20) break;
+      snapshot(frames, state, "enemy", [], effects.splice(0));
+      if (living.length > 1) {
+        state.pendingEnemyIndex = index + 1;
+        return;
+      }
+      state.actor = state.heroes.indexOf(living[0]);
+      state.switchCooldown = SWITCH_COOLDOWN_TURNS;
+      countMatchingTurn = false;
+    }
   }
-  snapshot(frames, state, "enemy", [], effects);
+  if (effects.length || state.practice)
+    snapshot(frames, state, "enemy", [], effects);
   const expired: Effect[] = [];
   state.heroes.forEach((hero, target) => {
     if (hero.guard)
@@ -635,22 +945,42 @@ function enemyTurn(state: Battle, frames: Frame[]): void {
   )
     state.status = "lost";
   if (state.status === "active") {
-    state.turn++;
-    state.switchCooldown = Math.max(0, state.switchCooldown - 1);
-    if (state.heroes[state.actor].hp <= 0)
-      state.actor = state.heroes.findIndex((h) => h.hp > 0);
+    if (!opener) state.turn++;
+    if (countMatchingTurn)
+      state.switchCooldown = Math.max(0, state.switchCooldown - 1);
     focus(state);
-    if (!legalMoves(state.board).length) {
-      freshBoard(state);
-      expired.push({
-        kind: "shuffle",
-        amount: 0,
-        target: 0,
-        text: "No moves left · board reshuffled",
-      });
-    }
+    movesForTurn(state, frames);
   }
   snapshot(frames, state, "ready", [], expired);
+}
+export function prismTargets(board: Board, kind: Tile["kind"]): number[] {
+  return board.flatMap((tile, i) =>
+    tile && (kind === "prism" || tile.kind === kind) ? [i] : [],
+  );
+}
+function collectMove(state: Battle, frames: Frame[], a: number, b: number) {
+  [state.board[a], state.board[b]] = [state.board[b], state.board[a]];
+  const prism = [a, b].find((i) => state.board[i]?.kind === "prism");
+  const groups = findMatches(state.board);
+  if (
+    prism === undefined &&
+    !groups.some((g) => g.cells.includes(a) || g.cells.includes(b))
+  )
+    return null;
+  snapshot(frames, state, "swap");
+  const collected = new Map<ActionKind, number>();
+  if (prism !== undefined) {
+    const other = state.board[prism === a ? b : a]?.kind;
+    const cells = other ? prismTargets(state.board, other) : [];
+    clearWave(state, frames, collected, [], [], [...cells, prism]);
+  } else clearWave(state, frames, collected, groups, [b, a]);
+  for (let cascade = 0; ; cascade++) {
+    const next = findMatches(state.board);
+    if (!next.length) break;
+    if (cascade >= 100) return null;
+    clearWave(state, frames, collected, next, []);
+  }
+  return collected;
 }
 export function swapTiles(input: Battle, a: number, b: number): Outcome {
   const reject = (reason: string): Outcome => ({
@@ -666,28 +996,10 @@ export function swapTiles(input: Battle, a: number, b: number): Outcome {
     return reject("Choose a living pet.");
   const state = clone(input),
     frames: Frame[] = [];
-  [state.board[a], state.board[b]] = [state.board[b], state.board[a]];
-  const prism = [a, b].find((i) => state.board[i]?.kind === "prism");
-  const groups = findMatches(state.board);
-  if (
-    prism === undefined &&
-    !groups.some((g) => g.cells.includes(a) || g.cells.includes(b))
-  )
-    return reject("No match · your turn is preserved.");
-  snapshot(frames, state, "swap");
-  if (prism !== undefined) {
-    const other = state.board[prism === a ? b : a]?.kind;
-    const cells = state.board.flatMap((t, i) =>
-      t && (other === "prism" || t.kind === other || i === prism) ? [i] : [],
-    );
-    clearWave(state, frames, [], [], cells);
-  } else clearWave(state, frames, groups, [b, a]);
-  for (let cascade = 0; state.status === "active"; cascade++) {
-    const next = findMatches(state.board);
-    if (!next.length) break;
-    if (cascade >= 100)
-      return reject("Cascade limit reached; your previous state is preserved.");
-    clearWave(state, frames, next, []);
+  const collected = collectMove(state, frames, a, b);
+  if (!collected) return reject("No match · your turn is preserved.");
+  for (const [kind, count] of collected) {
+    snapshot(frames, state, "action", [], [applyEffect(state, kind, count)]);
   }
   if (state.status === "active") enemyTurn(state, frames);
   else snapshot(frames, state, "ready");
@@ -709,14 +1021,31 @@ export function switchHero(input: Battle, actor: number): Outcome {
     return reject("Choose a living pet.");
   if (actor === input.actor) return reject("This pet is already active.");
   const cooldownEnabled = input.practice?.options.switchCooldown ?? true;
-  if (cooldownEnabled && input.switchCooldown > 0)
+  if (
+    input.pendingEnemyIndex === undefined &&
+    cooldownEnabled &&
+    input.switchCooldown > 0
+  )
     return reject(
       `Switch available after ${input.switchCooldown} more turn${input.switchCooldown === 1 ? "" : "s"}.`,
     );
   const state = clone(input);
+  if (state.story && state.pendingEnemyIndex === undefined) {
+    const frames: Frame[] = [];
+    state.switchCooldown = SWITCH_COOLDOWN_TURNS;
+    enemyTurn(state, frames, 0, false, actor);
+    return { ok: true, state, frames };
+  }
   state.actor = actor;
   state.switchCooldown = cooldownEnabled ? SWITCH_COOLDOWN_TURNS : 0;
-  return { ok: true, state, frames: [] };
+  const frames: Frame[] = [];
+  if (state.pendingEnemyIndex !== undefined) {
+    const next = state.pendingEnemyIndex;
+    delete state.pendingEnemyIndex;
+    snapshot(frames, state, "ready");
+    enemyTurn(state, frames, next, false);
+  }
+  return { ok: true, state, frames };
 }
 
 /** Practice-only toggle; changing it never resets the board, stats or turn. */
@@ -768,9 +1097,10 @@ function castSkill(input: Battle, actor: number, ultimate: boolean): Outcome {
   if (SPECIES[h.species].skillType === "damage") {
     const target = focus(state),
       e = state.enemies[target];
-    const { amount, blocked, matchup } = dealDamage(
+    const { amount, blocked, matchup } = heroDamage(
+      state,
+      h,
       h.atk * skill.power,
-      h.element,
       e,
     );
     effects.push({

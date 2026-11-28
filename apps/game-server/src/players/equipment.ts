@@ -1,0 +1,68 @@
+import {
+  combatStats,
+  type EquipmentBonus,
+  type Species,
+  type TeamBuild,
+} from "@gemora/game-core";
+import { equippedSpecies } from "@gemora/game-core/catalog";
+import type { Prisma } from "../generated/prisma/client.js";
+import { roster } from "./roster.js";
+
+type Tx = Prisma.TransactionClient;
+export const starterGear = [
+  "FANG_CHARM",
+  "WIND_FEATHER",
+  "RUBY_LENS",
+  "VITAL_SEED",
+];
+
+export async function grantStarterGear(tx: Tx, profileId: string) {
+  const grant = await tx.playerGrant.createMany({
+    data: { profileId, reward: "starter-equipment" },
+    skipDuplicates: true,
+  });
+  if (grant.count)
+    await tx.ownedEquipment.createMany({
+      data: starterGear.map((itemCode) => ({ profileId, itemCode })),
+    });
+}
+
+export async function equipment(tx: Tx, profileId: string, wornOnly = false) {
+  const copies = await tx.ownedEquipment.findMany({
+    where: { profileId, ...(wornOnly ? { equippedSpecies: { not: null } } : {}) },
+    orderBy: [{ itemCode: "asc" }, { id: "asc" }],
+    include: { definition: { include: { item: { select: { name: true } } } } },
+  });
+  return copies.map(
+    ({ id, itemCode, equippedSpecies, equipSlot, definition }) => {
+      const { item, itemCode: _code, ...bonus } = definition;
+      return {
+        id,
+        itemCode,
+        name: item.name,
+        equippedSpecies,
+        equipSlot,
+        bonus,
+      };
+    },
+  );
+}
+
+export async function equippedTeam(tx: Tx, profileId: string) {
+  const current = await roster(tx, profileId);
+  const team = equippedSpecies(current.pets);
+  const items = await equipment(tx, profileId, true);
+  const builds: TeamBuild = {};
+  for (const species of team) {
+    const bonuses: EquipmentBonus[] = items
+      .filter((i) => i.equippedSpecies === species)
+      .map((i) => i.bonus);
+    builds[species] = combatStats(species, bonuses);
+  }
+  return { team, builds, openingCleared: current.openingCleared };
+}
+
+export interface BattleSnapshot {
+  team: Species[];
+  builds: TeamBuild;
+}

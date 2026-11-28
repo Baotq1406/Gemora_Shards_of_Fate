@@ -1,0 +1,185 @@
+.d-woods-desktop-trail,
+.d-woods-realm-toggle {
+  display: none;
+}
+
+@media (min-width: 960px) and (min-aspect-ratio: 3/2) {
+  .d-campaign.is-woods-region {
+    position: relative;
+  }
+
+  .is-woods-region > .d-header {
+    position: absolute;
+    inset: 0 0 auto;
+    height: auto;
+    padding: 20px 152px 20px 24px;
+    color: #fff1cd;
+    background: linear-gradient(#122418e6, #12241885 55%, transparent);
+    border: 0;
+    box-shadow: none;
+    pointer-events: none;
+  }
+
+  .is-woods-region > .d-header :is(button, a) {
+    pointer-events: auto;
+  }
+
+  .is-woods-region > .d-header button.d-preview-pill {
+    color: #765532;
+  }
+
+  .is-woods-region > .d-header h1 {
+    text-shadow: 0 2px 5px #172414;
+  }
+
+  .is-woods-region > .d-header h1 svg {
+    color: #b6e486;
+  }
+
+  .d-woods-region {
+    --woods-aspect: 1672 / 941;
+    height: 100dvh;
+    padding: 0;
+    overflow: clip;
+    isolation: auto;
+  }
+
+  .d-woods-region::before {
+    content: none;
+  }
+
+  .d-woods-region .d-region-layout,
+  .d-woods-region .d-map-scroll {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .d-woods-region .d-map-scroll {
+    position: relative;
+    container-type: size;
+    overflow: clip;
+  }
+
+  /* Cover both viewport axes with one undistorted scene. Artwork, route,
+     and buttons move together when the scenery is cropped. */
+  .d-woods-region .d-map-canvas {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100cqw, calc(100cqh * (var(--woods-aspect))));
+    height: auto;
+    aspect-ratio: var(--woods-aspect);
+    transform: translate(-50%, -50%);
+  }
+
+  .d-woods-region .d-woods-desktop-trail {
+    display: block;
+  }
+
+  .d-woods-region .d-trail:not(.d-woods-desktop-trail),
+  .d-woods-region .d-map-controls {
+    display: none;
+  }
+
+  .d-woods-region .d-challenges li {
+    left: var(--desktop-x);
+    top: var(--desktop-y);
+  }
+
+  .d-woods-region .d-node-gem {
+    width: clamp(50px, 5vw, 76px);
+    height: clamp(50px, 5vw, 76px);
+  }
+
+  .d-woods-region .d-woods-realm-toggle {
+    position: absolute;
+    z-index: 5;
+    right: 24px;
+    top: 20px;
+    display: inline-flex;
+    min-width: 108px;
+  }
+
+  .d-woods-region .d-realm-tabs {
+    position: absolute;
+    z-index: 6;
+    right: 24px;
+    top: 82px;
+    padding: 8px;
+    border: 2px solid #966a3c;
+    border-radius: 14px;
+    background: #fff0cd;
+  }
+
+  .d-woods-realm-toggle[aria-expanded="false"] + .d-realm-tabs {
+    display: none;
+  }
+
+  .is-woods-region .d-dialog[data-map-side]::backdrop {
+    background: #13271b45;
+    backdrop-filter: none;
+  }
+
+  .is-woods-region .d-dialog[data-map-side="left"] {
+    margin-left: clamp(24px, 4vw, 80px);
+  }
+
+  .is-woods-region .d-dialog[data-map-side="right"] {
+    margin-right: clamp(24px, 4vw, 80px);
+  }
+}
+
+@media not all and (min-width: 960px) and (min-aspect-ratio: 3/2) {
+  .is-woods-region {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    min-height: 0;
+  }
+
+  .is-woods-region > .d-header {
+    flex: none;
+  }
+
+  .d-woods-region,
+  .d-woods-region .d-region-layout {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    width: 100%;
+  }
+
+  .d-woods-region {
+    padding-bottom: 0;
+  }
+
+  .d-woods-region .d-map-scroll {
+    flex: 1;
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .d-woods-region .d-map-controls {
+    right: 16px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+  }
+
+  .is-woods-region .d-dialog[data-map-side] {
+    position: fixed;
+    inset: auto 0 0;
+    margin: 0 auto;
+    max-width: 100%;
+    max-height: 78dvh;
+    border-radius: 20px 20px 0 0;
+  }
+}

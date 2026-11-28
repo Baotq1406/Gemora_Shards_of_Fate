@@ -1,1 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="m50 4-10 13h20Zm0 92-10-13h20Z" fill="#fff5c9" stroke="#674e31" stroke-width="3"/><path d="M83 19v62" stroke="#fff6d3" stroke-width="5" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="metal" x2=".25" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fffada"/><stop offset=".45" stop-color="#ffd276"/><stop offset="1" stop-color="#b96d32"/>
+    </linearGradient>
+    <g id="point" stroke-linejoin="round">
+      <path d="M2 50 15 35 23 38 17 50 23 62 15 65Z" fill="url(#metal)" stroke="#603d2e" stroke-width="3"/>
+      <path d="m6 50 10-11-4 11Z" fill="#fffbe2"/>
+      <path d="m12 50 7 10-4 1-9-11Z" fill="#dd8b3c"/>
+    </g>
+  </defs>
+  <use href="#point" transform="rotate(90 50 50)"/><use href="#point" transform="rotate(270 50 50)"/>
+</svg>

@@ -71,6 +71,57 @@ async function register(browser: Browser, address = email()) {
   const res = await browser.request('/register', 'POST', { displayName: 'Test Player', email: address, password });
   assert.equal(res.status, 201); return (await res.json()).user;
 }
+test('daily gift, summons, mailbox and exchange are atomic across sessions', async () => {
+  const a = new Browser(), b = new Browser();
+  const user = await register(a); await login(a, user.email); await login(b, user.email);
+  const base = '/../players/me/';
+  const created = await a.request(base + 'onboarding', 'POST', { playerName: 'Pet' + randomUUID().slice(0, 8) });
+  const profileId = (await created.json()).user.player.id;
+  const homes = await Promise.all([a, b].map(async browser => (await browser.request(base + 'home')).json()));
+  assert.deepEqual(homes.map(x => x.dailyGift.awarded).sort(), [0, 3]);
+  assert.ok(homes.every(x => x.economy.balances.PRISM_STONE === 3));
+  const post = (browser: Browser, path: string, body: object) => browser.request(base + 'economy/' + path, 'POST', body);
+  const draw = { requestKey: randomUUID(), count: 10 };
+  assert.equal((await post(a, 'summon', draw)).status, 409);
+  const exchangeBody = { requestKey: randomUUID(), species: 'duskfox' };
+  assert.equal((await post(a, 'exchange', exchangeBody)).status, 409);
+  assert.equal(await db.ownedPet.count({ where: { profileId, species: 'duskfox' } }), 0);
+  const mail = await db.playerMail.create({ data: { profileId, subject: 'Economy test', sourceKey: 'fixture',
+    attachments: { create: [{ position: 1, quantity: 107, currencyCode: 'PRISM_STONE' }, { position: 2, quantity: 200, itemCode: 'MEMORY_SHARD' }] } } });
+  const outsider = new Browser(); const other = await register(outsider); await login(outsider, other.email);
+  await outsider.request(base + 'onboarding', 'POST', { playerName: 'Alt' + randomUUID().slice(0, 8) });
+  assert.equal((await post(outsider, 'mail/' + mail.id + '/claim', {})).status, 404);
+  const expired = await db.playerMail.create({ data: { profileId, subject: 'Expired', sourceKey: 'expired', expiresAt: new Date(0) } });
+  assert.equal((await post(a, 'mail/' + expired.id + '/claim', {})).status, 409);
+  const claim = await Promise.all([a,b].map(async browser => (await post(browser, 'mail/' + mail.id + '/claim', {})).json()));
+  assert.ok(claim[0].id); assert.deepEqual(claim[0], claim[1]);
+  const inbox = await (await a.request(base + 'economy/mail')).json();
+  assert.ok(inbox.find((m: {id:string}) => m.id === mail.id).claimedAt);
+  const firstTrade = await post(a, 'exchange', exchangeBody);
+  assert.equal(firstTrade.status, 200);
+  assert.deepEqual(await firstTrade.json(), await (await post(b, 'exchange', exchangeBody)).json());
+  assert.equal((await post(a, 'exchange', {...exchangeBody, species:'frostshell'})).status, 409);
+  // Make both guarantees due and both possible five-star results duplicates.
+  await db.ownedPet.createMany({ data: ['auralis','noctyra'].map(species => ({ profileId, species, level: 4 })) });
+  await db.playerBannerState.create({ data: { profileId, bannerPool: 'prism-shrine', pullsSince5:49, pullsSince4Plus:9 } });
+  const result = await Promise.all([a, b].map(async browser => (await post(browser, 'summon', draw)).json()));
+  assert.deepEqual(result[0], result[1]);
+  const pulls = result[0].pulls;
+  assert.equal(pulls.length, 10); assert.equal(pulls[0].stars, 5); assert.equal(pulls[0].shardsGranted, 50);
+  assert.deepEqual(pulls.map((p: {position:number})=>p.position), [1,2,3,4,5,6,7,8,9,10]);
+  assert.equal((await post(a, 'summon', { ...draw, count: 1 })).status, 409);
+  const single = await Promise.all([a,b].map(browser => post(browser, 'summon', { requestKey: randomUUID(), count: 1 })));
+  assert.deepEqual(single.map(r=>r.status).sort(), [200,409]);
+  const home = await (await a.request(base + 'home')).json();
+  assert.equal(home.economy.balances.PRISM_STONE, 0); assert.equal(home.dailyGift.awarded, 0);
+  assert.equal(home.roster.pets.find((pet:{species:string})=>pet.species===pulls[0].species).level, 4);
+  const ledger = await (await a.request(base + 'economy/history')).json();
+  assert.equal(ledger.length, 5);
+  const entries: {itemCode:string|null; currencyCode:string|null; delta:number}[] = ledger.flatMap((t:{entries:unknown[]})=>t.entries);
+  assert.equal(entries.filter(e=>e.currencyCode==='PRISM_STONE').reduce((n,e)=>n+e.delta,0), 0);
+  assert.equal(entries.filter(e=>e.itemCode==='MEMORY_SHARD').reduce((n,e)=>n+e.delta,0), home.economy.inventory[0].quantity);
+});
+
 async function login(browser: Browser, address: string) {
   const res = await browser.request('/login', 'POST', { email: address, password });
   assert.equal(res.status, 200); return res;

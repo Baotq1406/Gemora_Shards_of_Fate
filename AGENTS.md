@@ -1,5 +1,11 @@
 # Gemora_Shards_of_Fate
 
+## Architecture and collaboration
+
+- Choose patterns that fit the gameplay and its expected extensions. Reuse existing types and behavior. Prefer composition and small, explicit interfaces at boundaries such as rules, rendering and storage.
+- Document responsibilities, lifecycle, invariants and non-obvious decisions in code, including the reason for constraints that future maintainers must preserve. Keep comments accurate when behavior changes.
+- Before making an important change with meaningful trade-offs, explain the options, strengths, weaknesses and recommendation, and ask the user to choose. Proceed with decisions the user has already approved.
+
 ## Required asset delivery workflow
 
 When creating, importing, replacing or optimizing a raster game asset:

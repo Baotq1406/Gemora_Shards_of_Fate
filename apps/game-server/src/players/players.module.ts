@@ -1,16 +1,21 @@
-import { Body, Controller, Get, HttpCode, HttpException, Inject, Module, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpException, Inject, Module, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { OPENING, winsOpening } from '@gemora/game-core/opening';
 import { grantPet, lockProfile, roster } from './roster.js';
-import { openingBody, rosterSchema } from '../api-contracts.js';
+import { isBattleSpecies } from '@gemora/game-core/catalog';
+import { dailyLogin, economySnapshot } from './economy.js';
+import { equipment, grantStarterGear, equippedTeam, type BattleSnapshot } from './equipment.js';
+import { EconomyController } from './economy.controller.js';
+import { openingBody, rosterSchema, gearList, gearBody, startResponse } from '../api-contracts.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { AuthService, publicUser } from '../auth/auth.service.js';
 import { AuthSecurity, readToken } from '../auth/auth.security.js';
 import { SessionGuard, type AuthenticatedRequest } from '../auth/session.guard.js';
 import { objectInput } from '../auth/auth.validation.js';
 import { PrismaService } from '../database/prisma.service.js';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiQuery, ApiTags } from '@nestjs/swagger';
 import { ApiContract, avatarKey as avatarSchema, homeResponse, object, onboardingBody, playerSchema, userResponse } from '../api-contracts.js';
 
+const validId = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value);
 const avatars = ['crystal-dragon', 'moon', 'sun', 'leaf', 'crystal'];
 function fail(status: number, code: string, message: string): never { throw new HttpException({ code, message }, status); }
 function avatar(value: unknown): string {
@@ -36,32 +41,136 @@ class PlayersController {
     const user = publicUser(req.auth.user);
     if (!user.player) fail(403, 'PROFILE_REQUIRED', 'Create your player first.');
     const profileId = user.player.id;
-    const owned = await this.db.$transaction(async tx => {
+    const state = await this.db.$transaction(async tx => {
+      const dailyGift = await dailyLogin(tx, profileId);
       // Covers profiles completed by an older server during a rolling update.
       if (!await tx.playerGrant.findUnique({ where: { profileId_reward: { profileId, reward: 'starter-gem' } } })) {
-        await lockProfile(tx, profileId);
         await grantPet(tx, profileId, 'gem');
       }
-      return roster(tx, profileId);
+      await grantStarterGear(tx, profileId);
+      return { roster: await roster(tx, profileId), economy: await economySnapshot(tx, profileId), dailyGift };
     });
-    return { player: user.player, roster: owned, features: { adventure: 'opening', arena: 'coming_soon', team: 'available', heroes: 'available', inventory: 'coming_soon' } };
+    return { player: user.player, ...state, features: { adventure: 'opening', arena: 'coming_soon', team: 'available', heroes: 'available', inventory: 'available' } };
+  }
+
+  @Post('team') @HttpCode(200)
+  @ApiContract('Save the active team', { session: true, body: object({ species: { type: 'array', minItems: 1, maxItems: 3, uniqueItems: true, items: { type: 'string' } },gear:{type:'array',items:object({id:{type:'string',format:'uuid'},pet:{type:'string',nullable:true},slot:{type:'integer',nullable:true},fromPet:{type:'string',nullable:true},fromSlot:{type:'integer',nullable:true}})} },['species']), response: rosterSchema, errors: [400, 401, 403, 429] })
+  async saveTeam(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const profile = publicUser(req.auth.user).player;
+    if (!profile) fail(403, 'PROFILE_REQUIRED', 'Create your player first.');
+    const { species, gear } = objectInput(body, ['species','gear']);
+    if (!Array.isArray(species) || species.length < 1 || species.length > 3 ||
+        new Set(species).size !== species.length ||
+        !species.every(pet => typeof pet === 'string' && isBattleSpecies(pet)))
+      fail(400, 'INVALID_TEAM', 'Choose one to three different battle-ready pets.');
+    return this.db.$transaction(async tx => {
+      await lockProfile(tx, profile.id);
+      const owned = await tx.ownedPet.count({ where: { profileId: profile.id, species: { in: species } } });
+      if (owned !== species.length) fail(400, 'INVALID_TEAM', 'Choose only pets in your collection.');
+      if (gear !== undefined) {
+        if (!Array.isArray(gear) || gear.length > 24) fail(400,'INVALID_EQUIPMENT','Invalid equipment changes.');
+        const changes = gear.map(value => {
+          const {id, pet, slot, fromPet, fromSlot} = objectInput(value,['id','pet','slot','fromPet','fromSlot']);
+          if (!validId(id) || !(pet===null && slot===null || typeof pet==='string' && isBattleSpecies(pet) && typeof slot==='number' && Number.isInteger(slot) && slot>=1 && slot<=3)) fail(400,'INVALID_EQUIPMENT','Invalid slot or item.');
+          return {id, pet:pet as string|null, slot:slot as number|null, fromPet, fromSlot};
+        });
+        const ids=changes.map(x=>x.id);
+        const destinations=changes.filter(x=>x.pet).map(x=>x.pet+'/'+x.slot);
+        if(new Set(ids).size!==ids.length || new Set(destinations).size!==destinations.length) fail(400,'INVALID_EQUIPMENT','Duplicate item or slot.');
+        const inventory=await tx.ownedEquipment.findMany({where:{profileId:profile.id}});
+        const pets=await tx.ownedPet.findMany({where:{profileId:profile.id},select:{species:true}});
+        for(const change of changes){
+          const old=inventory.find(i=>i.id===change.id);
+          if(!old || change.pet && !pets.some(p=>p.species===change.pet)) fail(400,'INVALID_EQUIPMENT','Choose an owned pet and item.');
+          if(old.equippedSpecies!==change.fromPet || old.equipSlot!==change.fromSlot || inventory.some(i=>change.pet && i.equippedSpecies===change.pet && i.equipSlot===change.slot && !ids.includes(i.id))) fail(409,'EQUIPMENT_CHANGED','Equipment changed. Reopen Pets and try again.');
+        }
+        await tx.ownedEquipment.updateMany({where:{profileId:profile.id,id:{in:ids}},data:{equippedSpecies:null,equipSlot:null}});
+        for(const change of changes) if(change.pet) await tx.ownedEquipment.update({where:{id:change.id},data:{equippedSpecies:change.pet,equipSlot:change.slot}});
+      }
+      await tx.ownedPet.updateMany({ where: { profileId: profile.id, slot: { not: null } }, data: { slot: null } });
+      for (const [index, pet] of species.entries()) {
+        await tx.ownedPet.update({ where: { profileId_species: { profileId: profile.id, species: pet } }, data: { slot: index + 1 } });
+      }
+      return roster(tx, profile.id);
+    });
+  }
+
+  @Get('equipment')
+  @ApiQuery({ name: 'scope', enum: ['all', 'worn'], required: false })
+  @ApiContract('List equipment and assigned pet slots', { session: true, response: gearList })
+  async listEquipment(@Req() req: AuthenticatedRequest, @Query('scope') scope?: string) {
+    if (scope !== undefined && scope !== 'all' && scope !== 'worn') fail(400, 'INVALID_SCOPE', 'Choose all or worn equipment.');
+    const profile = publicUser(req.auth.user).player;
+    if (!profile) fail(403, 'PROFILE_REQUIRED', 'Create your player first.');
+    return this.db.$transaction(async tx => {
+      await lockProfile(tx, profile.id);
+      await grantStarterGear(tx, profile.id);
+      return equipment(tx, profile.id, scope === 'worn');
+    });
+  }
+
+  @Post('equipment') @HttpCode(200)
+  @ApiContract('Set equipment in a pet slot', { session: true, body: gearBody, response: gearList })
+  async equip(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const profile = publicUser(req.auth.user).player;
+    if (!profile) fail(403, 'PROFILE_REQUIRED', 'Create your player first.');
+    const { species, slot, itemId } = objectInput(body, ['species', 'slot', 'itemId']);
+    if (typeof species !== 'string' || !isBattleSpecies(species) || typeof slot !== 'number' ||
+        !Number.isInteger(slot) || slot < 1 || slot > 3 || (itemId !== null && !validId(itemId)))
+      fail(400, 'INVALID_EQUIPMENT', 'Choose a battle pet, slot and owned item.');
+    return this.db.$transaction(async tx => {
+      await lockProfile(tx, profile.id);
+      const profileId = profile.id;
+      if (!await tx.ownedPet.findUnique({ where: { profileId_species: { profileId, species } } }))
+        fail(400, 'INVALID_PET', 'Choose a pet you own.');
+      const item = itemId ? await tx.ownedEquipment.findFirst({where: {profileId, id: itemId}}) : null;
+      if (itemId && !item) fail(400, 'INVALID_EQUIPMENT', 'Choose an item you own.');
+      const previous = await tx.ownedEquipment.findUnique({where: {profileId_equippedSpecies_equipSlot: {profileId, equippedSpecies: species, equipSlot: slot}}});
+      if (previous?.id !== item?.id) {
+        if (previous) await tx.ownedEquipment.update({where: {id: previous.id}, data: {equippedSpecies: null, equipSlot: null}});
+        if (item) await tx.ownedEquipment.update({where: {id: item.id}, data: {equippedSpecies: species, equipSlot: slot}});
+        if (previous && item?.equippedSpecies) await tx.ownedEquipment.update({where: {id: previous.id}, data: {equippedSpecies: item.equippedSpecies, equipSlot: item.equipSlot}});
+      }
+      return equipment(tx, profileId);
+    });
+  }
+
+  @Post('opening/start') @HttpCode(200)
+  @ApiContract('Start campaign with a fixed team build', { session: true, body: object({stage:{type:'integer'}}), response: startResponse })
+  async startOpening(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const profile = publicUser(req.auth.user).player;
+    if (!profile) fail(403, 'PROFILE_REQUIRED', 'Create your player first.');
+    const {stage} = objectInput(body, ['stage']);
+    if (typeof stage !== 'number' || !Number.isInteger(stage) || !OPENING[stage-1]) fail(400,'INVALID_ENCOUNTER','Unknown encounter.');
+    return this.db.$transaction(async tx => {
+      await lockProfile(tx, profile.id);
+      const {team, builds, openingCleared} = await equippedTeam(tx, profile.id);
+      if (!team.length || stage > openingCleared + 1) fail(409,'ENCOUNTER_LOCKED','This encounter is unavailable.');
+      await tx.battleStart.deleteMany({where:{profileId:profile.id, createdAt:{lt:new Date(Date.now()-86400000)}}});
+      const start = await tx.battleStart.create({data:{profileId:profile.id, stage, rules:1, team:{team, builds}}});
+      return {battleId:start.id, team, builds};
+    });
   }
 
   @Post('opening/complete') @HttpCode(200)
-  @ApiContract('Complete an opening encounter', { session: true, body: openingBody, response: rosterSchema, errors: [400, 401, 403, 409] })
+  @ApiContract('Complete a campaign encounter', { session: true, body: openingBody, response: rosterSchema, errors: [400, 401, 403, 409] })
   async completeOpening(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
     const profile = publicUser(req.auth.user).player;
     if (!profile) fail(403, 'PROFILE_REQUIRED', 'Create your player first.');
-    const { stage, moves } = objectInput(body, ['stage', 'moves']);
+    const { stage, moves, battleId } = objectInput(body, ['stage', 'moves','battleId']);
+    if (battleId !== undefined && !validId(battleId)) fail(400,'INVALID_START','Invalid battle ID.');
     if (typeof stage !== 'number' || !Number.isInteger(stage) || stage < 1 || stage > OPENING.length)
-      fail(400, 'INVALID_ENCOUNTER', 'Unknown opening encounter.');
+      fail(400, 'INVALID_ENCOUNTER', 'Unknown campaign encounter.');
     return this.db.$transaction(async tx => {
       await lockProfile(tx, profile.id);
       const current = await roster(tx, profile.id);
       if (stage <= current.openingCleared) return current;
       if (stage !== current.openingCleared + 1) fail(409, 'ENCOUNTER_LOCKED', 'Clear the previous encounter first.');
-      const team = current.pets.filter(p => p.slot !== null).map(p => p.species);
-      if (!team.length || !winsOpening(stage, team, moves)) fail(400, 'INVALID_VICTORY', 'The submitted moves did not win this encounter.');
+      if (!battleId) fail(400,'START_REQUIRED','Start the encounter before submitting moves.');
+      const start = await tx.battleStart.findFirst({where:{id:battleId, profileId:profile.id, stage, rules:1}});
+      if (!start) fail(409,'INVALID_START','Start the encounter again.');
+      const {team, builds} = start.team as unknown as BattleSnapshot;
+      if (!team.length || !winsOpening(stage, team, moves, builds)) fail(400, 'INVALID_VICTORY', 'The submitted moves did not win this encounter.');
       if (stage === 1) await grantPet(tx, profile.id, 'leafwing');
       await tx.playerProfile.update({ where: { id: profile.id }, data: { openingCleared: stage } });
       return roster(tx, profile.id);
@@ -116,5 +225,5 @@ class PlayersController {
   }
 }
 
-@Module({ imports: [AuthModule], controllers: [PlayersController] })
+@Module({ imports: [AuthModule], controllers: [PlayersController, EconomyController] })
 export class PlayersModule {}

@@ -21,6 +21,16 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     await this.$connect();
   }
 
+  async checkEconomySchema(): Promise<void> {
+    // LIMIT 0 verifies the economy relations without reading player records.
+    await this.$queryRaw`
+      SELECT 1 FROM "PlayerWallet", "ItemDefinition", "InventoryStack", "EconomyTransaction",
+        "EquipmentDefinition", "OwnedEquipment", "BattleStart", "EconomyEntry", "DailyClaim", "PlayerBannerState", "SummonPull", "PlayerMail", "MailAttachment"
+      WHERE false
+      LIMIT 0
+    `;
+  }
+
   async onModuleDestroy(): Promise<void> {
     await this.$disconnect();
   }

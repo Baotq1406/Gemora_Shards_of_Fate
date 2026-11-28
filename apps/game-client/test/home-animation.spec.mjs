@@ -72,6 +72,7 @@ test("responsive layouts keep companions separate from signs and navigation reac
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   for (const [width, height] of [
+    [320, 932],
     [360, 640],
     [390, 844],
     [430, 932],
@@ -97,6 +98,20 @@ test("responsive layouts keep companions separate from signs and navigation reac
       const signs = [...document.querySelectorAll(".h-sign")].map((e) =>
         e.getBoundingClientRect(),
       );
+      if (innerWidth < 900) {
+        document.querySelectorAll(".h-bridges g").forEach((bridge, i) => {
+          const matrix = bridge.getScreenCTM();
+          const entry = new DOMPoint(259, 181).matrixTransform(matrix);
+          const sign = signs[i];
+          if (Math.abs(entry.x - (sign.left + sign.width / 2)) > 1)
+            bad.push("bridge entrance off center");
+          // Crown tips in the diagonal sprite, measured in its source coordinates.
+          for (const tip of [new DOMPoint(118, 70), new DOMPoint(436, 23)]) {
+            if (tip.matrixTransform(matrix).y < sign.bottom + 4)
+              bad.push("sign covers a bridge post");
+          }
+        });
+      }
       const overlap = (a, b) =>
         a.left < b.right &&
         a.right > b.left &&

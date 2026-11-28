@@ -1,10 +1,25 @@
 import "./campaign.css";
 import "./minimal.css";
 import "./islands.css";
-import { realms, regionOpen, challengeKind, challengeStatus } from "./realms";
+import "../map-header.css";
+import "./woods-map.css";
+import {
+  realms,
+  regionOpen,
+  regionCleared,
+  challengeKind,
+  challengeStatus,
+} from "./realms";
 import type { Roster } from "../api/players";
 import { OPENING } from "@gemora/game-core/opening";
+import {
+  demoMap,
+  woodsDemoActive,
+  woodsEncounters,
+  previewTeam,
+} from "./woods-demo";
 import { petArt } from "../board/pet-art";
+import { isBattleSpecies } from "@gemora/game-core/catalog";
 const art = "/art/campaign/";
 const symbols: Record<string, string> = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/>',
@@ -68,7 +83,6 @@ const points = [
 export interface CampaignState {
   roster?: Roster;
   selected: number;
-  scrollTop: number | null;
   realm?: string;
   scrolls?: Record<string, number>;
   selections?: Record<string, number>;
@@ -81,67 +95,105 @@ const lockArt = () =>
   `<img class="d-island-lock" src="${art}island-lock-v1.webp" width="96" height="96" alt="" aria-hidden="true">`;
 function header(world: boolean, index = 0, roster?: Roster): string {
   const r = realms[index];
-  return `<header class="d-header"><button class="d-back d-wood" data-action="${world ? "home" : "world"}" aria-label="${world ? "Home" : "World map"}" title="${world ? "Home" : "World map"}">${icon("back")}</button><h1 tabindex="-1" ${world ? 'class="d-world-logo" aria-label="Adventure"' : ""}>${icon(world ? "gem" : r.id)} ${world ? "GEMORA" : r.name}</h1><div class="d-header-right">${world ? "" : `<span class="d-compact-progress" aria-label="${roster?.openingCleared ?? r.previewCleared} of 10 cleared">${roster?.openingCleared ?? r.previewCleared}/10</span>`}${roster ? "" : `<button class="d-preview-pill" data-action="preview-info" aria-label="About this preview">Preview ${icon("info")}</button>`}</div></header>`;
+  return `<header class="d-header${world ? " map-header" : ""}"><button class="d-back d-wood${world ? " map-control" : ""}" data-action="${world ? "home" : "world"}" aria-label="${world ? "Home" : "World map"}" title="${world ? "Home" : "World map"}">${icon("back")}</button><h1 tabindex="-1" ${world ? 'class="d-world-logo map-brand" aria-label="Adventure"' : ""}>${icon(world ? "gem" : r.id)} ${world ? "<span>GEMORA</span>" : r.name}</h1><div class="d-header-right${world ? " map-tools" : ""}">${!world && index === 0 && import.meta.env.DEV && !woodsDemoActive() ? `<a class="d-preview-pill" href="${demoMap}">Test all 10</a>` : ""}${world ? "" : woodsDemoActive() && index === 0 ? "Demo" : `<span class="d-compact-progress" aria-label="${regionCleared(index, roster?.openingCleared)} of 10 cleared">${regionCleared(index, roster?.openingCleared)}/10</span>`}${roster || (!world && index === 0 && woodsDemoActive()) ? "" : `<button class="d-preview-pill${world ? " map-control" : ""}" data-action="preview-info" aria-label="About this preview"><span class="map-control-label">Preview</span> ${icon("info")}</button>`}</div></header>`;
 }
-const islandLayout = [
-  {
-    x: 20,
-    y: 65,
-    size: 34,
-    shape: "8,32 22,15 48,2 76,14 94,38 93,67 69,91 45,98 17,79 4,54",
-  },
-  {
-    x: 29,
-    y: 26,
-    size: 29,
-    shape: "15,21 42,3 73,12 91,35 98,58 82,80 49,97 18,82 3,51",
-  },
-  {
-    x: 51,
-    y: 49,
-    size: 32,
-    shape: "35,5 63,3 75,29 94,51 96,71 67,88 48,97 22,83 4,57 17,32",
-  },
-  {
-    x: 80,
-    y: 25,
-    size: 31,
-    shape: "28,15 53,2 71,17 91,26 99,59 80,84 46,97 17,79 2,57 9,30",
-  },
-  {
-    x: 81,
-    y: 68,
-    size: 33,
-    shape: "14,20 42,6 77,4 94,30 96,61 74,84 49,96 20,83 4,56",
-  },
-];
 function worldMarkup(roster?: Roster): string {
-  return `${header(true, 0, roster)}<section class="d-world d-layered-world" aria-label="World map"><div class="d-world-scene"><svg class="d-world-route" viewBox="0 0 1000 660" preserveAspectRatio="none" aria-hidden="true"><path d="M200 430 Q160 240 290 172 T510 323 T800 165 Q950 260 810 449"/></svg><ol class="d-world-regions" aria-label="Elemental realms">${realms
+  // Route endpoints use the very same percentages as the island buttons.
+  const route = realms
+    .map(({ island: { x, y } }, i) => {
+      if (!i) return `M${x * 10} ${y * 6.6}`;
+      const prev = realms[i - 1].island;
+      return `Q${prev.x * 10} ${y * 6.6} ${x * 10} ${y * 6.6}`;
+    })
+    .join(" ");
+  return `${header(true, 0, roster)}<section class="d-world d-layered-world" aria-label="World map"><div class="d-world-scene"><svg class="d-world-route" viewBox="0 0 1000 660" preserveAspectRatio="none" aria-hidden="true"><path d="${route}"/></svg><ol class="d-world-regions" aria-label="Elemental realms">${realms
     .map((r, i) => {
-      const cleared =
-        roster && i === 0 ? roster.openingCleared : r.previewCleared;
-      const layout = islandLayout[i],
-        open = regionOpen(i);
-      return `<li style="--island-x:${layout.x}%;--island-y:${layout.y}%;--island-size:${layout.size}%;--realm-color:${r.color}"><button class="d-island-label ${open ? "is-open" : "is-locked"}" data-realm="${r.id}" aria-label="${r.name}, ${r.element}, ${open ? `${cleared} of 10 cleared` : "locked"}" aria-haspopup="${open ? "false" : "dialog"}"><svg class="d-island-hit" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="${layout.shape}"/></svg><span class="d-island-visual"><img class="d-island-art" src="${art}island-${r.id}-v2.webp" srcset="${art}island-${r.id}-v2-small.webp 512w, ${art}island-${r.id}-v2.webp 1024w" sizes="(max-width: 700px) 82vw, 34vw" width="1024" height="1024" alt="" draggable="false">${open ? "" : lockArt()}<span class="d-island-name">${icon(r.id)}<strong>${r.name}</strong>${open ? `<span class="d-island-count">${cleared === 10 ? icon("check") : `${cleared}/10`}</span>` : ""}</span></span></button></li>`;
+      const cleared = regionCleared(i, roster?.openingCleared);
+      const layout = r.island,
+        open = regionOpen(i, roster?.openingCleared);
+      return `<li style="--island-x:${layout.x}%;--island-y:${layout.y}%;--island-size:${layout.size}%;--realm-color:${r.color}"><button class="d-island-label ${open ? "is-open" : "is-locked"}" data-realm="${r.id}" aria-label="${r.name}, ${r.element}, ${open ? `${cleared} of 10 cleared` : "locked"}" aria-haspopup="${open ? "false" : "dialog"}"><svg class="d-island-hit" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="${layout.shape}"/></svg><span class="d-island-visual"><img class="d-island-art" src="${art}island-${r.id}-v2.webp" loading="${i === 0 ? "eager" : "lazy"}" decoding="async" srcset="${art}island-${r.id}-v2-small.webp 512w, ${art}island-${r.id}-v2.webp 1024w" sizes="(max-width: 700px) 82vw, 34vw" width="1024" height="1024" alt="" draggable="false">${open ? "" : lockArt()}<span class="d-island-name">${icon(r.id)}<strong>${r.name}</strong>${open ? `<span class="d-island-count">${cleared === 10 ? icon("check") : `${cleared}/10`}</span>` : ""}</span></span></button></li>`;
     })
     .join(
       "",
     )}</ol></div><div class="d-world-bottom"><img class="d-guide-solo" src="/art/gemora-baby-dragon.webp" alt="Your crystal dragon companion"><button class="d-gold" data-action="continue">Continue ${icon("arrow")}</button></div></section>`;
 }
 function statusFor(index: number, stage: number, roster?: Roster) {
+  if (!roster && index === 0 && woodsDemoActive()) return "available";
   if (!roster) return challengeStatus(index, stage);
-  if (index !== 0 || !OPENING[stage] || stage > roster.openingCleared)
-    return "locked";
-  return stage === roster.openingCleared ? "next" : "cleared";
+  if (index !== 0) return "locked";
+  const offset = stage;
+  if (offset > roster.openingCleared) return "locked";
+  return offset === roster.openingCleared ? "next" : "cleared";
 }
+// Desktop coordinates are percentages of the landscape artwork. The stage
+// buttons and SVG route share that image's coordinate space.
+const woodsDesktopMedia = "(min-width: 960px) and (min-aspect-ratio: 3/2)";
+const woodsDesktopPoints = [
+  [13, 74],
+  [19, 66],
+  [26, 53],
+  [38, 51],
+  [46, 58],
+  [53, 68],
+  [61, 65],
+  [68, 53],
+  [77, 49],
+  [85, 36],
+] as const;
+
+// Intermediate points follow the painted bends between stage anchors.
+const woodsDesktopBends: ReadonlyArray<
+  ReadonlyArray<readonly [number, number]>
+> = [
+  [[15.5, 69.5]],
+  [
+    [22, 62],
+    [24, 55.5],
+  ],
+  [
+    [29, 50],
+    [33, 50],
+  ],
+  [
+    [42, 52.5],
+    [44, 55],
+  ],
+  [
+    [47, 63],
+    [49, 66],
+  ],
+  [
+    [56.5, 70],
+    [59, 69],
+  ],
+  [
+    [63, 61],
+    [66, 58],
+  ],
+  [
+    [70.5, 49],
+    [73, 47],
+  ],
+  [
+    [80, 49],
+    [82, 45],
+    [83, 40],
+  ],
+];
+
 function regionMarkup(index: number, roster?: Roster): string {
   const r = realms[index],
+    woods = r.id === "nature",
+    desktopRoute = woodsDesktopPoints
+      .flatMap((point, index) => [point, ...(woodsDesktopBends[index] ?? [])])
+      .map(([x, y]) => `${x * 10},${y * 10}`)
+      .join(" "),
     route = points.map(([x, y]) => `${x * 10},${y * 15}`).join(" ");
-  return `${header(false, index, roster)}<section class="d-region" style="--realm-color:${r.color};--realm-background:url('${art}${r.id}.webp')" aria-label="${r.name} map"><nav class="d-realm-tabs" aria-label="Switch realm">${realms.map((realm, i) => `<button data-realm="${realm.id}" aria-label="${realm.element} realm${regionOpen(i) ? "" : ", locked"}" title="${realm.element}${regionOpen(i) ? "" : " · Locked"}" aria-current="${i === index ? "page" : "false"}" style="--realm-color:${realm.color}">${icon(realm.id)}${i === index ? `<span>${realm.element}</span>` : ""}${regionOpen(i) ? "" : `<i>${icon("lock")}</i>`}</button>`).join("")}</nav><div class="d-region-layout"><div class="d-map-scroll" tabindex="0" aria-label="Scroll the challenge map"><div class="d-map-canvas"><img class="d-region-art" src="${art}${r.id}.webp" alt="" fetchpriority="high"><svg class="d-trail" viewBox="0 0 1000 1500" preserveAspectRatio="none" aria-hidden="true"><polyline points="${route}" fill="none" stroke="#7c5434" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 21" opacity=".65"/><polyline points="${route}" fill="none" stroke="#ffe2a0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 21"/></svg><ol class="d-challenges" aria-label="10 challenges">${r.challenges
+  return `${header(false, index, roster)}<section class="d-region${woods ? " d-woods-region" : ""}" style="--realm-color:${r.color};--realm-background:url('${art}${r.id}.webp')" aria-label="${r.name} map">${woods ? `<button class="d-wood d-woods-realm-toggle" data-action="woods-realms" aria-expanded="false" aria-controls="campaign-realm-tabs">${icon(r.id)} ${r.element}</button>` : ""}<nav id="campaign-realm-tabs" class="d-realm-tabs" aria-label="Switch realm">${realms.map((realm, i) => `<button data-realm="${realm.id}" aria-label="${realm.element} realm${regionOpen(i, roster?.openingCleared) ? "" : ", locked"}" title="${realm.element}${regionOpen(i, roster?.openingCleared) ? "" : " · Locked"}" aria-current="${i === index ? "page" : "false"}" style="--realm-color:${realm.color}">${icon(realm.id)}${i === index ? `<span>${realm.element}</span>` : ""}${regionOpen(i, roster?.openingCleared) ? "" : `<i>${icon("lock")}</i>`}</button>`).join("")}</nav><div class="d-region-layout"><div class="d-map-scroll" tabindex="0" aria-label="Scroll the challenge map"><div class="d-map-canvas">${woods ? `<picture><source media="${woodsDesktopMedia}" srcset="${art}nature-desktop.webp">` : ""}<img class="d-region-art" src="${art}${r.id}.webp" alt="" fetchpriority="high">${woods ? `</picture><svg class="d-trail d-woods-desktop-trail" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"><polyline points="${desktopRoute}" fill="none" stroke="#553a22" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 15" vector-effect="non-scaling-stroke"/><polyline points="${desktopRoute}" fill="none" stroke="#ffe3a2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 15" vector-effect="non-scaling-stroke"/></svg>` : ""}<svg class="d-trail" viewBox="0 0 1000 1500" preserveAspectRatio="none" aria-hidden="true"><polyline points="${route}" fill="none" stroke="#7c5434" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 21" opacity=".65"/><polyline points="${route}" fill="none" stroke="#ffe2a0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 21"/></svg><ol class="d-challenges" aria-label="10 challenges">${r.challenges
     .map((name, s) => {
       const status = statusFor(index, s, roster),
         kind = challengeKind(s);
-      return `<li style="--node-x:${points[s][0]}%;--node-y:${points[s][1]}%"><button class="d-node ${status} ${kind.toLowerCase()}" data-stage="${s}" aria-label="${r.element} challenge ${s + 1}: ${name}, ${kind}, ${status}" aria-pressed="false">${s === 9 ? encounter(index, s, "d-boss-on-map").art : ""}<span class="d-node-gem">${icon(s === 9 ? "crown" : s === 3 || s === 7 ? "swords" : r.id)}<b>${s + 1}</b><i>${icon(status === "cleared" ? "check" : status === "locked" ? "lock" : "gem")}</i></span>${kind !== "Challenge" ? `<span class="d-kind-seal" aria-hidden="true">${icon(kind === "Boss" ? "crown" : "swords")}</span>` : ""}</button>${status === "next" ? '<img class="d-map-companion" src="/art/gemora-baby-dragon.webp" alt="" aria-hidden="true">' : ""}</li>`;
+      return `<li style="--node-x:${points[s][0]}%;--node-y:${points[s][1]}%${woods ? `;--desktop-x:${woodsDesktopPoints[s][0]}%;--desktop-y:${woodsDesktopPoints[s][1]}%` : ""}"><button class="d-node ${status} ${kind.toLowerCase()}" data-stage="${s}" aria-label="${r.element} challenge ${s + 1}: ${name}, ${kind}, ${status}" aria-pressed="false">${s === 9 ? encounter(index, s, "d-boss-on-map").art : ""}<span class="d-node-gem">${icon(s === 9 ? "crown" : s === 3 || s === 7 ? "swords" : r.id)}<b>${s + 1}</b><i>${icon(status === "cleared" ? "check" : status === "locked" ? "lock" : "gem")}</i></span>${kind !== "Challenge" ? `<span class="d-kind-seal" aria-hidden="true">${icon(kind === "Boss" ? "crown" : "swords")}</span>` : ""}</button>${status === "next" ? '<img class="d-map-companion" src="/art/gemora-baby-dragon.webp" alt="" aria-hidden="true">' : ""}</li>`;
     })
     .join(
       "",
@@ -151,27 +203,42 @@ function detailMarkup(index: number, stage: number, roster?: Roster): string {
   const r = realms[index],
     kind = challengeKind(stage),
     status = statusFor(index, stage, roster);
-  const opening = roster && index === 0 && OPENING[stage];
-  if (roster && opening) {
+  if (!roster && index === 0 && woodsDemoActive()) {
+    const foe = woodsEncounters[stage];
+    return `<div class="d-dialog-top" style="--realm-color:${r.color};background-image:url('${art}nature.webp')"><span class="d-ribbon">${kind} ${stage + 1}/10</span>${encounter(index, stage).art}<span class="d-encounter-badge">${foe.enemy}</span></div><div class="d-dialog-body"><h2 id="d-detail-title">${foe.title}</h2><p>${foe.hp} HP · ${foe.atk} ATK</p><p>${foe.hint}</p><div class="d-team-slots" aria-label="Your party">${previewTeam()
+      .map(
+        (id) => `<img src="${petArt(id)}" width="46" height="46" alt="${id}">`,
+      )
+      .join(
+        "",
+      )}<button class="d-wood" data-edit-team>Edit team</button></div><a class="d-gold d-battle" href="${demoMap}&battle=${stage + 1}">Play demo</a></div>`;
+  }
+  if (roster && index === 0) {
+    const opening = OPENING[stage];
     const party = roster.pets
       .filter((p) => p.slot !== null)
-      .map(
-        (p) =>
-          `<img src="${petArt(p.species)}" width="46" height="46" alt="${p.name}" title="${p.name} · Lv. ${p.level}">`,
+      .map((p) =>
+        isBattleSpecies(p.species)
+          ? `<img src="${petArt(p.species)}" width="46" height="46" alt="${p.name}" title="${p.name} · Lv. ${p.level}">`
+          : "",
       )
       .join("");
-    return `<div class="d-dialog-top" style="--realm-color:${r.color};background-image:url('${art}${r.id}.webp')"><span class="d-ribbon">Challenge ${stage + 1}/10</span><img class="d-enemy-sprite" src="/art/enemies/nature/${opening.sprite}.webp" alt=""><span class="d-encounter-badge">${icon(opening.element)} ${opening.enemy}</span></div><div class="d-dialog-body"><h2 id="d-detail-title">${opening.title}</h2><p>${opening.hint}</p><div class="d-team-slots" aria-label="Your party">${party}</div>${status === "locked" ? "<p>Clear First footprints to unlock.</p>" : `<a class="d-gold d-battle" href="/campaign?realm=nature&battle=${stage + 1}">${icon("swords")} ${status === "cleared" ? "Replay" : "Play"}</a>`}</div>`;
+    return `<div class="d-dialog-top" style="--realm-color:${r.color};background-image:url('${art}${r.id}.webp')"><span class="d-ribbon">${kind} ${stage + 1}/10</span>${encounter(index, stage).art}<span class="d-encounter-badge">${icon(opening.element)} ${opening.enemy}</span></div><div class="d-dialog-body"><h2 id="d-detail-title">${opening.title}</h2><p>${opening.hp} HP · ${opening.atk} ATK</p><p>${opening.hint}</p><div class="d-team-slots" aria-label="Your party">${party}<button data-edit-team class="d-wood">Edit team</button></div>${status === "locked" ? `<p>Clear ${r.challenges[stage - 1]} to unlock.</p>` : `<a class="d-gold d-battle" href="/campaign?realm=${r.id}&battle=${stage + 1}">${icon("swords")} ${status === "cleared" ? "Replay" : "Play"}</a>`}</div>`;
   }
-  if (roster)
-    return `<div class="d-dialog-body"><h2 id="d-detail-title">${r.challenges[stage]}</h2><p>This encounter is coming soon.</p></div>`;
   const enemy = encounter(index, stage);
   const unlock = !regionOpen(index)
     ? `Defeat ${realms[index - 1].boss} to unlock.`
     : `Clear challenge ${stage} to unlock.`;
   return `<div class="d-dialog-top" style="--realm-color:${r.color};background-image:linear-gradient(0deg,#153d3ab0,transparent),url('${art}${r.id}.webp')"><span class="d-ribbon">${kind} ${String(stage + 1).padStart(2, "0")}/10</span>${enemy.art}<span class="d-encounter-badge">${icon(r.id)} ${enemy.name}</span></div><div class="d-dialog-body"><h2 id="d-detail-title">${r.challenges[stage]}</h2><div class="d-rewards"><button data-resource="gold" aria-label="${100 + index * 50 + stage * 20} Gold, sample reward" title="Gold"><b class="d-coin">G</b><strong>${100 + index * 50 + stage * 20}</strong></button><button data-resource="exp" aria-label="${30 + stage * 10} Hero EXP, sample reward" title="Hero EXP">${icon("spark")}<strong>${30 + stage * 10}</strong></button><button data-resource="shard" aria-label="First clear: one crystal shard, ${status === "cleared" ? "already claimed in sample" : "sample reward"}" title="First clear · Crystal shard">${icon("gem")}<strong>${status === "cleared" ? icon("check") : "×1"}</strong></button></div><p class="d-resource-help" role="status"></p><div class="d-team-slots" aria-label="Party selection unavailable"><i aria-label="Empty party slot">+</i><i aria-label="Empty party slot">+</i><i aria-label="Empty party slot">+</i></div>${status === "locked" ? `<p class="d-unlock">${icon("lock")} ${unlock}</p>` : ""}<button class="d-gold d-battle" disabled>${icon(status === "locked" ? "lock" : "swords")} ${status === "locked" ? "Locked" : status === "cleared" ? "Replay" : "Play"}</button><p class="d-dialog-note">Battles coming soon</p></div>`;
 }
-function lockedMarkup(index: number, canPreview: boolean): string {
+function lockedMarkup(
+  index: number,
+  canPreview: boolean,
+  roster?: Roster,
+): string {
   const previous = realms[index - 1];
+  if (roster)
+    return `<div class="d-lock-details">${lockArt()}<h2 id="d-detail-title">${realms[index].name}</h2><p>This realm is coming in a future update.</p><button class="d-gold" data-action="continue">Whispering Woods</button></div>`;
   return `<div class="d-lock-details">${lockArt()}<h2 id="d-detail-title">${realms[index].name}</h2><p>Defeat ${previous.boss} to unlock.</p><button class="d-gold" data-unlock-target="${index}">${regionOpen(index - 1) ? "Go to boss" : "Continue"} ${icon("arrow")}</button>${canPreview ? `<button class="d-preview-link" data-view-preview="${index}">View preview</button>` : ""}</div>`;
 }
 
@@ -179,6 +246,7 @@ export function bindCampaign(
   root: HTMLElement,
   state: CampaignState,
   home: () => void,
+  editTeam?: (resume: () => void, enemySpeed: number) => void,
 ): () => void {
   const host = root.querySelector<HTMLElement>(".d-campaign")!,
     controller = new AbortController(),
@@ -190,12 +258,19 @@ export function bindCampaign(
     import.meta.env.DEV &&
     new URL(location.href).searchParams.get("preview") === "campaign";
   const currentStage = (index: number) =>
-    state.roster && index === 0
-      ? Math.min(state.roster.openingCleared, OPENING.length - 1)
-      : Math.min(realms[index].previewCleared, 9);
+    Math.min(9, regionCleared(index, state.roster?.openingCleared));
+  const isOpen = (index: number) =>
+    regionOpen(index, state.roster?.openingCleared);
   const canEnter = (index: number) =>
-    regionOpen(index) ||
+    isOpen(index) ||
     (canPreview && state.previewRealms!.includes(realms[index].id));
+  // Battle return links carry presentation state only. Access and progress still come from the roster.
+  const fragment = new URLSearchParams(location.hash.slice(1));
+  const stageParam = fragment.get("stage");
+  let returnedStage =
+    stageParam && /^([1-9]|10)$/.test(stageParam)
+      ? Number(stageParam) - 1
+      : null;
   let focusAfterNavigation: number | null = null;
   let realmIndex = -1,
     sheet: HTMLDialogElement | null = null,
@@ -204,11 +279,15 @@ export function bindCampaign(
   const openDialog = (content: string, trigger: HTMLElement | null) => {
     lastTrigger = trigger;
     sheet!.querySelector(".d-dialog-content")!.innerHTML = content;
+    delete sheet!.dataset.mapSide;
     sheet!.showModal();
     sheet!.scrollTop = 0;
     document.body.classList.add("d-modal-open");
   };
+  const woodsLayout = matchMedia(woodsDesktopMedia);
+  const isWoodsDesktop = () => realmIndex === 0 && woodsLayout.matches;
   const saveScroll = () => {
+    if (isWoodsDesktop()) return;
     const scroll = host.querySelector<HTMLElement>(".d-map-scroll");
     if (scroll && realmIndex >= 0)
       state.scrolls![realms[realmIndex].id] = scroll.scrollTop;
@@ -217,11 +296,26 @@ export function bindCampaign(
     const scroll = host.querySelector<HTMLElement>(".d-map-scroll"),
       node = host.querySelector<HTMLElement>(`[data-stage="${stage}"]`);
     if (scroll && node) {
-      scroll.scrollTop =
-        node.parentElement!.offsetTop - scroll.clientHeight * 0.52;
+      if (!isWoodsDesktop()) {
+        scroll.scrollTop =
+          node.parentElement!.offsetTop - scroll.clientHeight * 0.52;
+      }
       node.focus({ preventScroll: true });
     }
   };
+  woodsLayout.addEventListener(
+    "change",
+    ({ matches }) => {
+      if (realmIndex !== 0 || matches) return;
+      const scroll = host.querySelector<HTMLElement>(".d-map-scroll");
+      if (!scroll) return;
+      const top = state.scrolls!.nature;
+      if (top !== undefined) scroll.scrollTop = top;
+      else if (!sheet?.open)
+        focusChallenge(state.selections!.nature ?? currentStage(0));
+    },
+    { signal },
+  );
   const draw = () => {
     cancelAnimationFrame(frame);
     realmIndex = realms.findIndex(
@@ -239,6 +333,7 @@ export function bindCampaign(
     document.body.classList.remove("d-modal-open");
     lastTrigger = null;
     host.classList.toggle("is-world", realmIndex < 0);
+    host.classList.toggle("is-woods-region", realmIndex === 0);
     host.innerHTML =
       (realmIndex < 0
         ? worldMarkup(state.roster)
@@ -279,10 +374,36 @@ export function bindCampaign(
       if (realmIndex >= 0) {
         const r = realms[realmIndex],
           scroll = host.querySelector<HTMLElement>(".d-map-scroll")!;
+        if (returnedStage !== null) {
+          const selected = returnedStage;
+          returnedStage = null;
+          state.selected = state.selections![r.id] = selected;
+          const node = host.querySelector<HTMLElement>(
+            `[data-stage="${selected}"]`,
+          )!;
+          host
+            .querySelector('[aria-pressed="true"][data-stage]')
+            ?.setAttribute("aria-pressed", "false");
+          node.setAttribute("aria-pressed", "true");
+          if (
+            fragment.has("scroll") &&
+            Number(fragment.get("width")) === window.innerWidth
+          ) {
+            scroll.scrollTop = Number(fragment.get("scroll")) || 0;
+            node.focus({ preventScroll: true });
+          } else focusChallenge(selected);
+          if (fragment.has("unlock") && node.classList.contains("next"))
+            node.classList.add("d-just-opened");
+          history.replaceState(
+            history.state,
+            "",
+            location.pathname + location.search,
+          );
+          return;
+        }
         if (state.scrolls![r.id] !== undefined)
           scroll.scrollTop = state.scrolls![r.id];
-        else
-          focusChallenge(regionOpen(realmIndex) ? currentStage(realmIndex) : 0);
+        else focusChallenge(isOpen(realmIndex) ? currentStage(realmIndex) : 0);
       }
       host.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
       if (focusAfterNavigation !== null) {
@@ -291,7 +412,7 @@ export function bindCampaign(
       }
       if (blocked >= 0)
         openDialog(
-          lockedMarkup(blocked, canPreview),
+          lockedMarkup(blocked, canPreview, state.roster),
           host.querySelector(`[data-realm="${realms[blocked].id}"]`),
         );
     });
@@ -307,21 +428,104 @@ export function bindCampaign(
     history.pushState(null, "", url);
     draw();
   };
+  let edgeSwipe: { x: number; y: number; time: number } | null = null;
+  host.addEventListener(
+    "touchstart",
+    (event) => {
+      const touch = event.touches[0];
+      edgeSwipe =
+        event.touches.length === 1 &&
+        touch.clientX <= 40 &&
+        realmIndex < 0 &&
+        !sheet?.open &&
+        matchMedia("(max-width: 700px)").matches &&
+        (event.target as Element).closest(".d-layered-world")
+          ? { x: touch.clientX, y: touch.clientY, time: event.timeStamp }
+          : null;
+    },
+    { signal, passive: true },
+  );
+  host.addEventListener(
+    "touchmove",
+    (event) => {
+      if (!edgeSwipe) return;
+      const dx = event.touches[0].clientX - edgeSwipe.x;
+      const dy = Math.abs(event.touches[0].clientY - edgeSwipe.y);
+      if (dy > 32 || (dy > 12 && dy > dx)) edgeSwipe = null;
+      else if (dx > 12 && dx > dy * 2 && event.cancelable)
+        event.preventDefault();
+    },
+    { signal, passive: false },
+  );
+  host.addEventListener(
+    "touchcancel",
+    () => {
+      edgeSwipe = null;
+    },
+    { signal },
+  );
+  host.addEventListener(
+    "touchend",
+    (event) => {
+      const start = edgeSwipe;
+      edgeSwipe = null;
+      if (!start || event.touches.length || sheet?.open || realmIndex >= 0)
+        return;
+      const touch = event.changedTouches[0];
+      if (
+        touch.clientX - start.x >= 80 &&
+        Math.abs(touch.clientY - start.y) <= 32 &&
+        event.timeStamp - start.time <= 450
+      ) {
+        if (event.cancelable) event.preventDefault();
+        host.querySelector<HTMLButtonElement>(".d-back")?.click();
+      }
+    },
+    { signal, passive: false },
+  );
   host.addEventListener(
     "click",
     (e) => {
+      const link = (e.target as Element).closest<HTMLAnchorElement>(
+        "a.d-battle",
+      );
+      if (link) {
+        const scroll = host.querySelector<HTMLElement>(".d-map-scroll");
+        if (scroll)
+          link.hash = new URLSearchParams({
+            scroll: String(Math.round(scroll.scrollTop)),
+            width: String(innerWidth),
+          }).toString();
+        return;
+      }
       const button = (e.target as Element).closest<HTMLButtonElement>("button");
       if (!button) return;
       if (button.classList.contains("d-dialog-close")) {
         sheet?.close();
         return;
       }
+      if (button.hasAttribute("data-edit-team") && editTeam) {
+        const trigger = lastTrigger;
+        sheet?.close();
+        const foe = OPENING[state.selected];
+        editTeam(
+          () => {
+            if (!signal.aborted)
+              openDialog(
+                detailMarkup(realmIndex, state.selected, state.roster),
+                trigger,
+              );
+          },
+          foe.speed ?? 88 + foe.stage * 3,
+        );
+        return;
+      }
       if (button.dataset.realm) {
         const index = realms.findIndex((r) => r.id === button.dataset.realm);
         if (index < 0) return;
         // Locked tabs and islands always explain the requirement, even in a previewed realm.
-        if (!regionOpen(index))
-          openDialog(lockedMarkup(index, canPreview), button);
+        if (!isOpen(index))
+          openDialog(lockedMarkup(index, canPreview, state.roster), button);
         else navigate(button.dataset.realm);
         return;
       }
@@ -334,8 +538,7 @@ export function bindCampaign(
       }
       if (button.dataset.unlockTarget !== undefined) {
         const previous = Number(button.dataset.unlockTarget) - 1;
-        if (previous >= 0 && regionOpen(previous))
-          navigate(realms[previous].id, 9);
+        if (previous >= 0 && isOpen(previous)) navigate(realms[previous].id, 9);
         else navigate("nature", currentStage(0));
         return;
       }
@@ -363,12 +566,22 @@ export function bindCampaign(
           state.selected,
           state.roster,
         );
+        if (realmIndex === 0) {
+          sheet!.dataset.mapSide =
+            woodsDesktopPoints[state.selected][0] < 50 ? "right" : "left";
+        }
         sheet!.showModal();
         sheet!.scrollTop = 0;
         document.body.classList.add("d-modal-open");
         return;
       }
       switch (button.dataset.action) {
+        case "woods-realms":
+          button.setAttribute(
+            "aria-expanded",
+            String(button.getAttribute("aria-expanded") !== "true"),
+          );
+          break;
         case "preview-info":
           openDialog(
             '<div class="d-lock-details"><h2 id="d-detail-title">Preview</h2><p>Progress and rewards are samples. Battles and party selection are coming soon.</p></div>',
@@ -386,7 +599,7 @@ export function bindCampaign(
           navigate("nature", currentStage(0));
           break;
         case "current":
-          focusChallenge(regionOpen(realmIndex) ? currentStage(realmIndex) : 0);
+          focusChallenge(isOpen(realmIndex) ? currentStage(realmIndex) : 0);
           break;
         case "boss":
           focusChallenge(9);

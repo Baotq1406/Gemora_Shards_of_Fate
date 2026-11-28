@@ -1,4 +1,4 @@
-import { SPECIES, type Species } from '@gemora/game-core';
+import { isPetSpecies, petCatalog } from '@gemora/game-core/catalog';
 import type { Prisma } from '../generated/prisma/client.js';
 
 type Transaction = Prisma.TransactionClient;
@@ -20,7 +20,8 @@ export async function roster(tx: Transaction, profileId: string) {
     openingCleared: true, pets: { orderBy: [{ slot: 'asc' }, { species: 'asc' }], select: { species: true, level: true, slot: true } }
   } });
   return { openingCleared: profile.openingCleared, pets: profile.pets.map(pet => {
-    const species = pet.species as Species;
-    return { ...pet, species, name: SPECIES[species].name, element: SPECIES[species].element };
+    const species = pet.species;
+    if (!isPetSpecies(species)) throw new Error('Unknown species in saved roster.');
+    return { ...pet, species, name: petCatalog[species].name, element: petCatalog[species].element };
   }) };
 }

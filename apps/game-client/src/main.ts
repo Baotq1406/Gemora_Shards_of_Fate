@@ -1,5 +1,5 @@
 import { startPlayerPreview } from "./preview/player-preview";
-import { players, type Roster } from "./api/players";
+import { players, type Economy, type Roster } from "./api/players";
 import type { AuthProvidersResponse } from "@gemora/shared-types";
 import { auth } from "./api/auth";
 import { ApiError, errorMessage } from "./api/http";
@@ -50,10 +50,34 @@ const state: AuthState = {
   message: "",
 };
 
+const demoLogin =
+  import.meta.env.DEV &&
+  ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) &&
+  import.meta.env.VITE_DEMO_EMAIL &&
+  import.meta.env.VITE_DEMO_PASSWORD
+    ? {
+        email: import.meta.env.VITE_DEMO_EMAIL as string,
+        password: import.meta.env.VITE_DEMO_PASSWORD as string,
+      }
+    : null;
+
+function prefillDemoLogin(): void {
+  if (
+    demoLogin &&
+    (!state.values.email || state.values.email === demoLogin.email)
+  )
+    Object.assign(state.values, demoLogin);
+}
+
 let gameDispose: (() => void) | undefined;
 let gameUser = "";
 let gameReady = false;
-let homeData: { user: string; roster: Roster } | undefined;
+let homeData:
+  | { user: string; roster: Roster; economy: Economy; checkedDay: string }
+  | undefined;
+const vietnamDate = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Ho_Chi_Minh",
+});
 let uncertainCreate = false;
 function gameNotice(message: string, retry: () => void): void {
   app.querySelector(".g-connection-notice")?.remove();
@@ -77,10 +101,10 @@ async function loadHome(): Promise<void> {
   const id = session.user.id,
     version = sessionVersion;
   try {
-    const { player, roster } = await players.home();
+    const { player, roster, economy } = await players.home();
     if (version !== sessionVersion || session.user?.id !== id) return;
     session.user.player = player;
-    homeData = { user: id, roster };
+    homeData = { user: id, roster, economy, checkedDay: vietnamDate.format() };
     app.querySelector(".g-connection-notice")?.remove();
     renderLanding();
   } catch (error) {
@@ -110,7 +134,7 @@ function renderLanding(): void {
       void loadHome();
       return;
     }
-    const playerKey = JSON.stringify(user.player);
+    const playerKey = JSON.stringify([user.player, homeData?.checkedDay]);
     if (
       gameDispose &&
       gameUser === user.id &&
@@ -141,6 +165,12 @@ function renderLanding(): void {
       player: user.player,
       justCreated,
       roster: homeData?.roster,
+      economy: homeData?.economy,
+      updateHome: (roster, economy) => {
+        if (homeData?.user !== user.id) return;
+        homeData.roster = roster;
+        if (economy) homeData.economy = economy;
+      },
       account: openAccount,
       signOut,
       create: async (name, avatar) => {
@@ -285,6 +315,7 @@ function openAuthModal(link = false): void {
   modalVersion++;
   state.mode = "login";
   resetSensitiveState();
+  if (!link) prefillDemoLogin();
   document.body.classList.add("modal-open");
   mountAuthModal();
 }
@@ -309,6 +340,9 @@ function switchMode(mode: AuthMode): void {
   state.mode = mode;
   state.values.password = "";
   state.values.confirmPassword = "";
+  if (mode === "login") prefillDemoLogin();
+  else if (demoLogin && state.values.email === demoLogin.email)
+    state.values.email = "";
   state.errors = {};
   state.visiblePasswords.clear();
   state.message = "";
@@ -632,7 +666,19 @@ function openAccount(): void {
   app.inert = true;
   modalRoot = document.createElement("div");
   modalRoot.className = "modal-backdrop";
-  modalRoot.innerHTML = `<section class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="account-title"><h2 id="account-title">Account</h2><button class="close-button" aria-label="Close account">×</button><p>${escapeAttribute(session.user.email)}</p><p role="status">${escapeAttribute(notice)}</p>${session.user.authMethods.password && !session.user.authMethods.google ? `<button class="secondary-button" data-link ${!providers?.google ? "disabled" : ""}>Link Google account</button>` : ""}<button class="secondary-button" data-logout>Sign out</button></section>`;
+  modalRoot.innerHTML = `<section class="auth-modal account-panel" role="dialog" aria-modal="true" aria-labelledby="account-title">
+    <header class="account-panel-heading"><h2 id="account-title">Account</h2>
+      <button class="close-button" aria-label="Close account">&times;</button>
+    </header>
+    <div class="account-panel-body">
+      <dl class="account-identity"><dt>Email address</dt><dd>${escapeAttribute(session.user.email)}</dd></dl>
+      <p role="status">${escapeAttribute(notice)}</p>
+      <div class="account-panel-actions">
+        ${session.user.authMethods.password && !session.user.authMethods.google ? `<button data-link ${!providers?.google ? "disabled" : ""}>${providers?.google ? "Link Google account" : "Google linking unavailable"}</button>` : ""}
+        <button data-logout>Sign out</button>
+      </div>
+    </div>
+  </section>`;
   document.body.append(modalRoot);
   document.body.classList.add("modal-open");
   modalRoot
@@ -804,6 +850,14 @@ async function refreshSession(): Promise<void> {
   }
   app.querySelector(".g-connection-notice")?.remove();
   session = next;
+  if (
+    next.status === "authenticated" &&
+    homeData?.user === next.user.id &&
+    homeData.checkedDay !== vietnamDate.format()
+  ) {
+    await loadHome();
+    return;
+  }
   if (previousUser && next.user?.id !== previousUser) {
     notice =
       next.status === "guest"

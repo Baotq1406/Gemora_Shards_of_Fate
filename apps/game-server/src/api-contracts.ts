@@ -28,9 +28,19 @@ const integer: SchemaObject = { type: 'integer' };
 export const rosterSchema = object({ openingCleared: integer, pets: { type: 'array', items: object({
   species: string(), name: string(), element: string(), level: integer, slot: { ...integer, nullable: true }
 }) } });
-export const openingBody = object({ stage: integer, moves: { type: 'array', maxItems: 160, items: { type: 'array', items: { oneOf: [string(), integer] } } } });
-export const homeResponse = object({ player: playerSchema, roster: rosterSchema, features: object({
-  adventure: string({ enum: ['opening'] }), arena: string({ enum: ['coming_soon'] }), team: string({ enum: ['available'] }), heroes: string({ enum: ['available'] }), inventory: string({ enum: ['coming_soon'] })
+const statsSchema = object({atk:integer,maxHp:integer,speed:integer,critRateBp:integer,critDamageBp:integer,dodgeRateBp:integer});
+const bonusSchema = object({atkFlat:integer,hpFlat:integer,speedFlat:integer,critRateBp:integer,critDamageBp:integer,dodgeRateBp:integer});
+export const gearBody = object({species:string(),slot:{...integer,minimum:1,maximum:3},itemId:{...uuid,nullable:true}});
+export const gearList: SchemaObject = {type:'array',items:object({id:uuid,itemCode:string(),name:string(),equippedSpecies:{...string(),nullable:true},equipSlot:{...integer,nullable:true},bonus:bonusSchema})};
+export const startResponse = object({battleId:uuid,team:{type:'array',items:string()},builds:{type:'object',additionalProperties:statsSchema}});
+export const openingBody = object({ battleId: uuid, stage: { ...integer, minimum: 1, maximum: 10 }, moves: { type: 'array', maxItems: 160, items: { type: 'array', items: { oneOf: [string(), integer] } } } }, ['battleId','stage','moves']);
+export const homeResponse = object({ player: playerSchema, roster: rosterSchema,
+  dailyGift: object({ gameDate: string({ format: 'date-time' }), awarded: integer }),
+  economy: object({ balances: object({ PRISM_STONE: integer, GOLD: integer }),
+    inventory: { type: 'array', items: object({ itemCode: string(), quantity: integer, item: object({ name: string() }) }) },
+    banner: object({ pool: string(), version: string(), pullsSince4Plus: integer, pullsSince5: integer }),
+  }), features: object({
+  adventure: string({ enum: ['opening'] }), arena: string({ enum: ['coming_soon'] }), team: string({ enum: ['available'] }), heroes: string({ enum: ['available'] }), inventory: string({ enum: ['available'] })
 }) });
 const errorSchema = object({ statusCode: { type: 'integer' }, message: string(), code: string({ description: 'Chỉ có ở một số lỗi nghiệp vụ.' }) }, ['statusCode', 'message']);
 const errors: Record<number, string> = {

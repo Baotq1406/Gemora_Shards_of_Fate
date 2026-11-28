@@ -20,6 +20,34 @@ export function createBattleMotion(
   let idle: HTMLImageElement | undefined;
   let preparingIdle = false;
   let performing = false;
+  let enemyPose: Animation | undefined;
+  let enemyClip: BattleClip | undefined;
+  let enemyRevision = 0;
+  const enemyImages = new Map<string, HTMLImageElement>();
+  function syncEnemy(name: "attack" | "idle") {
+    const element = root.querySelector<HTMLElement>("[data-enemy-atlas]");
+    if (!element) return;
+    if (enemyClip === name) return;
+    enemyClip = name;
+    const ticket = ++enemyRevision;
+    const src = `${element.dataset.enemyAtlas}-${name}.webp`;
+    const image = enemyImages.get(src) ?? new Image();
+    if (!enemyImages.has(src)) {
+      image.src = src;
+      enemyImages.set(src, image);
+    }
+    void image
+      .decode()
+      .then(() => {
+        if (ticket !== enemyRevision || !active()) return;
+        enemyPose?.cancel();
+        enemyPose = playClip(element, name, image);
+        if (name === "attack") enemyPose.onfinish = () => syncEnemy("idle");
+      })
+      .catch(() => {
+        if (ticket === enemyRevision) enemyClip = undefined;
+      });
+  }
   let nextIdle: HTMLImageElement | undefined;
   const actionImages = new Map<BattleClip, HTMLImageElement>();
   let visible = true;
@@ -46,6 +74,13 @@ export function createBattleMotion(
     performing = false;
     pose?.cancel();
     pose = undefined;
+    enemyRevision++;
+    enemyPose?.cancel();
+    enemyPose = undefined;
+    enemyClip = undefined;
+    root
+      .querySelector("[data-enemy-atlas]")
+      ?.parentElement?.classList.remove("has-atlas");
     animations.forEach((a) => a.cancel());
     animations.clear();
     particles.forEach((p) => p.remove());
@@ -65,6 +100,7 @@ export function createBattleMotion(
       preparingIdle = false;
       actionImages.clear();
     }
+    if (active() && !enemyClip) syncEnemy("idle");
     if (!sprite) return;
     if (!active()) {
       if (!enabled()) {
@@ -141,6 +177,7 @@ export function createBattleMotion(
     amount: number,
     kind: string,
     ultimate = false,
+    pace = 1,
   ) {
     if (!active()) return;
     const offensive = kind === "attack" || kind === "skill" || kind === "enemy";
@@ -183,7 +220,7 @@ export function createBattleMotion(
           },
           { transform: "translate(-50%, -45px) scale(1)", opacity: 0 },
         ],
-        900,
+        900 * pace,
       ),
       animate(
         burst,
@@ -191,7 +228,7 @@ export function createBattleMotion(
           { transform: "translate(-50%, -50%) scale(.25)", opacity: 1 },
           { transform: "translate(-50%, -50%) scale(1.3)", opacity: 0 },
         ],
-        430,
+        430 * pace,
       ),
       animate(
         art,
@@ -226,21 +263,37 @@ export function createBattleMotion(
               { filter: "brightness(1.35)", offset: 0.4 },
               { filter: "brightness(1)" },
             ],
-        480,
+        480 * pace,
       ),
     ]);
     remove(number);
     remove(burst);
   }
-  async function show(frame: Frame) {
+  async function show(frame: Frame, onImpact?: () => void) {
     if (!active()) return;
     if (frame.stage === "enemy") {
+      if (frame.effects.some((effect) => effect.kind === "enemy")) {
+        const foe = root.querySelector<HTMLElement>(
+          ".b-forest-battle .b-dummy img",
+        );
+        if (root.querySelector("[data-enemy-atlas]")) syncEnemy("attack");
+        else if (foe)
+          void animate(
+            foe,
+            [
+              { transform: "translateX(0)" },
+              { transform: "translate(-16%, -4%) rotate(-5deg)", offset: 0.42 },
+              { transform: "translateX(0)" },
+            ],
+            360,
+          );
+      }
       await Promise.all(
         frame.effects.map((e) => {
           const dest = root.querySelector<HTMLElement>(
-            `[data-hero-card="${e.target}"]`,
+            e.kind === "enemy" ? ".b-pet-motion" : ".b-forest-battle .b-dummy",
           );
-          return dest ? impact(dest, e.amount, "enemy") : undefined;
+          return dest && e.amount ? impact(dest, e.amount, e.kind) : undefined;
         }),
       );
       return;
@@ -259,6 +312,7 @@ export function createBattleMotion(
         ? "skill"
         : "attack";
     const clip = battleClips[name];
+    const pace = frame.stage === "action" ? 0.62 : 1;
     const ticket = revision;
     performing = true;
     const current = sprite!;
@@ -279,10 +333,10 @@ export function createBattleMotion(
       pose?.cancel();
       pose = undefined;
       if (image.complete && image.naturalWidth)
-        pose = playClip(current, name, image);
+        (pose = playClip(current, name, image)).playbackRate = 1 / pace;
       else current.parentElement!.classList.remove("has-atlas");
     }
-    const release = animate(actor, [{}, {}], clip.release, "linear");
+    const release = animate(actor, [{}, {}], clip.release * pace, "linear");
     const surge = frame.ultimate
       ? (async () => {
           const bounds = actor.getBoundingClientRect();
@@ -328,7 +382,7 @@ export function createBattleMotion(
             { transform: "translateY(-12px) scale(1.05)", offset: 0.45 },
             { transform: "translateY(0)" },
           ],
-      clip.duration,
+      clip.duration * pace,
       "linear",
     ).then(() => {
       if (ticket !== revision) return;
@@ -393,12 +447,13 @@ export function createBattleMotion(
                 opacity: 1,
               },
             ],
-            270,
+            270 * pace,
           );
           remove(orb);
         }
         if (ticket !== revision) return;
-        await impact(dest, effect.amount, effect.kind, frame.ultimate);
+        onImpact?.();
+        await impact(dest, effect.amount, effect.kind, frame.ultimate, pace);
       }),
     ]);
   }

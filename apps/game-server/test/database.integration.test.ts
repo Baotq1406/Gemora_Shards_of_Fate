@@ -8,6 +8,12 @@ import { ServiceUnavailableException } from "@nestjs/common";
 import { AppModule } from "../src/app.module.js";
 import { PrismaService } from "../src/database/prisma.service.js";
 import { HealthController } from "../src/health.controller.js";
+import { gameDate } from "../src/players/economy.js";
+
+test("daily login rolls over at midnight in Vietnam", () => {
+  assert.equal(gameDate(new Date("2026-11-26T16:59:59.999Z")).toISOString().slice(0,10), "2026-11-26");
+  assert.equal(gameDate(new Date("2026-11-26T17:00:00Z")).toISOString().slice(0,10), "2026-11-27");
+});
 
 const testUrl = process.env.TEST_DATABASE_URL;
 if (!testUrl || !new URL(testUrl).pathname.endsWith("_test")) {

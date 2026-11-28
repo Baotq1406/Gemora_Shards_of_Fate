@@ -15,6 +15,10 @@ API đăng ký bằng email, đăng nhập bằng mật khẩu, giữ phiên, đ
 
 Client không lưu token/mật khẩu trong localStorage. Khi quay lại tab, client kiểm tra phiên để nhận biết đăng xuất hoặc thay đổi tài khoản ở tab khác. Lỗi mạng khi kiểm tra phiên hiển thị Retry connection, không bị hiểu nhầm là hết phiên.
 
+### Tự điền tài khoản khi test local
+
+Trên máy mới, đăng ký một tài khoản thử trong database dev. Tạo tệp `apps/game-client/.env.development.local` với hai biến `VITE_DEMO_EMAIL` và `VITE_DEMO_PASSWORD` của tài khoản đó, rồi khởi động lại Vite. Khi mở **Play Now** trên localhost, bạn có thể bấm **Sign in** ngay hoặc sửa thông tin để thử tài khoản khác. Git bỏ qua tệp cấu hình riêng của máy. Bản build production dùng form đăng nhập thông thường.
+
 ## Tạo Google OAuth Client
 
 1. Mở [Google Cloud Console](https://console.cloud.google.com/), tạo project Gemora hoặc chọn project nhóm đang dùng.

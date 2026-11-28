@@ -638,3 +638,52 @@ button:disabled {
     max-height: calc(100dvh - max(20px, 50dvh - 320px) - 20px);
   }
 }
+
+/* The authenticated account card has fewer controls than the sign-in form. */
+.auth-modal.account-panel {
+  width: min(100%, 440px);
+  border: 2px solid #597964;
+  border-radius: 20px;
+  background: #fff9e9;
+  color: #28483a;
+  box-shadow: 0 4px 0 #385649, 0 18px 48px #18393255;
+}
+.account-panel-heading {
+  padding: 20px 72px 20px 24px;
+  background: radial-gradient(ellipse at top left, #eff8ce, transparent 75%), #bee3cd;
+  border-bottom: 1px solid #9fbca0;
+}
+.account-panel-heading h2 { margin: 0; font: 400 28px/1.2 var(--font-display); }
+.account-panel-heading .close-button {
+  inset: 12px 14px auto auto;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #96b69f;
+  color: #335642;
+  background: #f6fbe7;
+  font-size: 22px;
+}
+.account-panel-body { padding: 22px clamp(16px, 5vw, 24px) 24px; }
+.account-identity { margin: 0; }
+.account-identity dt { color: #52674f; font-size: 13px; font-weight: 700; }
+.account-identity dd { margin: 4px 0 0; font-size: 18px; font-weight: 800; overflow-wrap: anywhere; }
+.account-panel-body [role="status"]:empty { margin: 0; }
+.account-panel-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 10px;
+  margin-top: 22px;
+}
+.account-panel-actions button {
+  min-height: 46px;
+  padding: 8px 12px;
+  border: 1px solid #446c54;
+  border-radius: 12px;
+  background: #37694f;
+  color: #fffbea;
+  font: 800 14px/1.3 var(--font-ui);
+  cursor: pointer;
+}
+.account-panel-actions [data-logout] { background: #fff5e9; color: #814632; border-color: #cda88d; }
+.account-panel-actions button:disabled { background: #e9e9df; color: #5e685e; border-color: #c0c6b7; cursor: default; }
+.account-panel button:focus-visible { outline: 3px solid #7455a2; outline-offset: 2px; }

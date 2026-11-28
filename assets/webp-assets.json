@@ -441,6 +441,35 @@
       "source": "assets/source/runtime/art/enemies/nature/battle/sprout-drake-idle.png",
       "output": "art/enemies/nature/battle/sprout-drake-idle.webp",
       "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/home/islet-bank.png",
+      "output": "art/home/islet-bank.webp",
+      "quality": 0.88,
+      "width": 768
+    },
+    {
+      "source": "assets/source/runtime/art/home/enchanted-lagoon.png",
+      "output": "art/home/enchanted-lagoon.webp",
+      "quality": 0.88,
+      "width": 1024
+    },
+    {
+      "source": "assets/source/runtime/art/home/dragon-bridge-side.png",
+      "output": "art/home/dragon-bridge-side.webp",
+      "quality": 0.88,
+      "width": 768
+    },
+    {
+      "source": "assets/source/runtime/art/home/dragon-bridge-diagonal.png",
+      "output": "art/home/dragon-bridge-diagonal.webp",
+      "quality": 0.88,
+      "width": 640
+    },
+    {
+      "source": "assets/source/runtime/art/campaign/nature-desktop.png",
+      "output": "art/campaign/nature-desktop.webp",
+      "quality": 0.88
     }
   ]
 }

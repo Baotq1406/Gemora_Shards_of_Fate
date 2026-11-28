@@ -25,6 +25,7 @@ export class HealthController {
       await this.prisma.$queryRaw`SELECT 1 FROM "PlayerProfile" LIMIT 0`;
       await this.prisma.$queryRaw`SELECT 1 FROM "AuthSession" LIMIT 0`;
       await this.prisma.$queryRaw`SELECT 1 FROM "AuthIdentity" LIMIT 0`;
+      await this.prisma.checkEconomySchema();
       return { status: "ok", database: "ready" };
     } catch {
       throw new ServiceUnavailableException("The database is not ready. Check the connection and migrations.");

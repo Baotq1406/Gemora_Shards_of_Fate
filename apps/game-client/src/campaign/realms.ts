@@ -1,3 +1,4 @@
+import { OPENING } from "@gemora/game-core/opening";
 export interface Realm {
   id: string;
   name: string;
@@ -9,8 +10,7 @@ export interface Realm {
   challenges: string[];
   enemies?: { name: string; sprite: string }[];
   previewCleared: number;
-  x: number;
-  y: number;
+  island: { x: number; y: number; size: number; shape: string };
 }
 // Presentation fixtures only. No sample progress is saved to a player account.
 export const realms: Realm[] = [
@@ -24,32 +24,14 @@ export const realms: Realm[] = [
     dragon: "Sprout Drake",
     boss: "Elderbloom",
     previewCleared: 3,
-    x: 18,
-    y: 73,
-    challenges: [
-      "First footprints",
-      "Mossy clearing",
-      "Rootbridge crossing",
-      "The grove guardian",
-      "Crystal creek",
-      "A rustle in the leaves",
-      "Wildwood trail",
-      "Keeper of the roots",
-      "The ancient hollow",
-      "Elderbloom’s nest",
-    ],
-    enemies: [
-      { name: "Sprout Drake", sprite: "sprout-drake" },
-      { name: "Mossback", sprite: "mossback" },
-      { name: "Rootbridge Beetle", sprite: "rootbridge-beetle" },
-      { name: "Groveheart Stag", sprite: "groveheart-stag" },
-      { name: "Brookbell Frog", sprite: "brookbell-frog" },
-      { name: "Lanternwing Moth", sprite: "lanternwing-moth" },
-      { name: "Acorncap", sprite: "acorncap" },
-      { name: "Briartusk Boar", sprite: "briartusk-boar" },
-      { name: "Hollow Owl", sprite: "hollow-owl" },
-      { name: "Elderbloom", sprite: "elderbloom-bound" },
-    ],
+    island: {
+      x: 20,
+      y: 65,
+      size: 34,
+      shape: "8,32 22,15 48,2 76,14 94,38 93,67 69,91 45,98 17,79 4,54",
+    },
+    challenges: OPENING.map((foe) => foe.title),
+    enemies: OPENING.map((foe) => ({ name: foe.enemy, sprite: foe.sprite })),
   },
   {
     id: "water",
@@ -61,8 +43,12 @@ export const realms: Realm[] = [
     dragon: "Coralfin drake",
     boss: "Tidecrown",
     previewCleared: 0,
-    x: 29,
-    y: 34,
+    island: {
+      x: 29,
+      y: 26,
+      size: 29,
+      shape: "15,21 42,3 73,12 91,35 98,58 82,80 49,97 18,82 3,51",
+    },
     challenges: [
       "Pearlshore landing",
       "The little lagoon",
@@ -86,8 +72,12 @@ export const realms: Realm[] = [
     dragon: "Emberhorn drake",
     boss: "Cindermaw",
     previewCleared: 0,
-    x: 52,
-    y: 54,
+    island: {
+      x: 51,
+      y: 49,
+      size: 32,
+      shape: "35,5 63,3 75,29 94,51 96,71 67,88 48,97 22,83 4,57 17,32",
+    },
     challenges: [
       "Warmstone trail",
       "Ember meadow",
@@ -111,8 +101,12 @@ export const realms: Realm[] = [
     dragon: "Suncrest drake",
     boss: "Solara",
     previewCleared: 0,
-    x: 81,
-    y: 31,
+    island: {
+      x: 80,
+      y: 25,
+      size: 31,
+      shape: "28,15 53,2 71,17 91,26 99,59 80,84 46,97 17,79 2,57 9,30",
+    },
     challenges: [
       "Cloudstep arrival",
       "Golden gardens",
@@ -136,8 +130,12 @@ export const realms: Realm[] = [
     dragon: "Moonshade drake",
     boss: "Nyxwing",
     previewCleared: 0,
-    x: 83,
-    y: 76,
+    island: {
+      x: 81,
+      y: 68,
+      size: 33,
+      shape: "14,20 42,6 77,4 94,30 96,61 74,84 49,96 20,83 4,56",
+    },
     challenges: [
       "Twilight footprints",
       "The glowing grove",
@@ -152,8 +150,16 @@ export const realms: Realm[] = [
     ],
   },
 ];
-export const regionOpen = (index: number) =>
-  index === 0 || realms[index - 1].previewCleared === 10;
+export const regionCleared = (index: number, cleared?: number) =>
+  cleared === undefined
+    ? realms[index].previewCleared
+    : index === 0
+      ? Math.min(cleared, 10)
+      : 0;
+export const regionOpen = (index: number, cleared?: number) =>
+  cleared !== undefined
+    ? index === 0
+    : index === 0 || realms[index - 1].previewCleared === 10;
 export function challengeStatus(
   realm: number,
   stage: number,

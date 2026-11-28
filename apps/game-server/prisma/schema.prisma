@@ -53,8 +53,16 @@ model PlayerProfile {
   userId                String    @unique @db.Uuid
   displayName           String    @db.VarChar(50)
   openingCleared        Int       @default(0)
+  equipment             OwnedEquipment[]
+  battleStarts          BattleStart[]
   pets                  OwnedPet[]
   grants                PlayerGrant[]
+  wallets               PlayerWallet[]
+  inventory             InventoryStack[]
+  economyTransactions   EconomyTransaction[]
+  dailyClaims           DailyClaim[]
+  bannerStates          PlayerBannerState[]
+  mail                  PlayerMail[]
   // Legacy account display name above is not a confirmed in-game name.
   playerName            String?   @db.VarChar(16)
   normalizedPlayerName  String?   @unique @db.VarChar(32)
@@ -66,6 +74,7 @@ model PlayerProfile {
 }
 
 model OwnedPet {
+  equipment OwnedEquipment[]
   profileId String @db.Uuid
   species String @db.VarChar(32)
   level Int @default(1)
@@ -94,4 +103,168 @@ model AuthSession {
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+enum CurrencyCode {
+  PRISM_STONE
+  GOLD
+}
+
+enum EconomyKind {
+  DAILY_LOGIN
+  SUMMON
+  EXCHANGE
+  MAIL_CLAIM
+}
+
+model PlayerWallet {
+  profileId    String        @db.Uuid
+  currencyCode CurrencyCode
+  balance      Int           @default(0)
+  profile      PlayerProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  @@id([profileId, currencyCode])
+}
+
+model ItemDefinition {
+  equipment EquipmentDefinition?
+  code        String           @id @db.VarChar(32)
+  name        String           @db.VarChar(80)
+  stacks      InventoryStack[]
+  entries     EconomyEntry[]
+  attachments MailAttachment[]
+}
+
+model InventoryStack {
+  profileId String         @db.Uuid
+  itemCode  String         @db.VarChar(32)
+  quantity  Int            @default(0)
+  profile   PlayerProfile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  item      ItemDefinition @relation(fields: [itemCode], references: [code], onDelete: Restrict)
+  @@id([profileId, itemCode])
+}
+
+model EconomyTransaction {
+  id         String          @id @default(uuid()) @db.Uuid
+  profileId  String          @db.Uuid
+  kind       EconomyKind
+  requestKey String          @db.VarChar(80)
+  argument   String?         @db.VarChar(64)
+  createdAt  DateTime        @default(now()) @db.Timestamptz(3)
+  profile    PlayerProfile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  entries    EconomyEntry[]
+  pulls      SummonPull[]
+  dailyClaim DailyClaim?
+  mail       PlayerMail?
+  @@unique([profileId, kind, requestKey])
+  @@unique([profileId, id])
+  @@index([profileId, createdAt, id])
+}
+
+model EconomyEntry {
+  id            String             @id @default(uuid()) @db.Uuid
+  transactionId String             @db.Uuid
+  currencyCode  CurrencyCode?
+  itemCode      String?            @db.VarChar(32)
+  species       String?            @db.VarChar(32)
+  delta         Int
+  transaction   EconomyTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  item          ItemDefinition?    @relation(fields: [itemCode], references: [code], onDelete: Restrict)
+  @@index([transactionId])
+}
+
+model DailyClaim {
+  profileId     String             @db.Uuid
+  rewardCode    String             @db.VarChar(32)
+  gameDate      DateTime           @db.Date
+  transactionId String             @db.Uuid
+  profile       PlayerProfile      @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  transaction   EconomyTransaction @relation(fields: [profileId, transactionId], references: [profileId, id], onDelete: Cascade)
+  @@id([profileId, rewardCode, gameDate])
+  @@unique([profileId, transactionId])
+}
+
+model PlayerBannerState {
+  profileId       String        @db.Uuid
+  bannerPool      String        @db.VarChar(32)
+  pullsSince4Plus Int           @default(0)
+  pullsSince5     Int           @default(0)
+  profile         PlayerProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  @@id([profileId, bannerPool])
+}
+
+model SummonPull {
+  transactionId String             @db.Uuid
+  position      Int
+  bannerVersion String             @db.VarChar(40)
+  species       String             @db.VarChar(32)
+  stars         Int
+  duplicate     Boolean
+  shardsGranted Int
+  transaction   EconomyTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  @@id([transactionId, position])
+}
+
+model PlayerMail {
+  id            String              @id @default(uuid()) @db.Uuid
+  profileId     String              @db.Uuid
+  subject       String              @db.VarChar(160)
+  sourceKey     String              @db.VarChar(80)
+  createdAt     DateTime            @default(now()) @db.Timestamptz(3)
+  expiresAt     DateTime?           @db.Timestamptz(3)
+  readAt        DateTime?           @db.Timestamptz(3)
+  claimedAt     DateTime?           @db.Timestamptz(3)
+  transactionId String?             @db.Uuid
+  profile       PlayerProfile       @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  transaction   EconomyTransaction? @relation(fields: [profileId, transactionId], references: [profileId, id], onDelete: NoAction)
+  attachments   MailAttachment[]
+  @@unique([profileId, sourceKey])
+  @@unique([profileId, transactionId])
+  @@index([profileId, createdAt, id])
+}
+
+model MailAttachment {
+  mailId       String          @db.Uuid
+  position     Int
+  currencyCode CurrencyCode?
+  itemCode     String?         @db.VarChar(32)
+  species      String?         @db.VarChar(32)
+  quantity     Int
+  mail         PlayerMail      @relation(fields: [mailId], references: [id], onDelete: Cascade)
+  item         ItemDefinition? @relation(fields: [itemCode], references: [code], onDelete: Restrict)
+  @@id([mailId, position])
+}
+
+model EquipmentDefinition {
+  itemCode String @id @db.VarChar(32)
+  atkFlat Int @default(0)
+  hpFlat Int @default(0)
+  speedFlat Int @default(0)
+  critRateBp Int @default(0)
+  critDamageBp Int @default(0)
+  dodgeRateBp Int @default(0)
+  item ItemDefinition @relation(fields: [itemCode], references: [code], onDelete: Restrict)
+  copies OwnedEquipment[]
+}
+
+model OwnedEquipment {
+  id String @id @default(uuid()) @db.Uuid
+  profileId String @db.Uuid
+  itemCode String @db.VarChar(32)
+  equippedSpecies String? @db.VarChar(32)
+  equipSlot Int?
+  profile PlayerProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  pet OwnedPet? @relation(fields: [profileId, equippedSpecies], references: [profileId, species], onDelete: NoAction, onUpdate: NoAction)
+  definition EquipmentDefinition @relation(fields: [itemCode], references: [itemCode], onDelete: Restrict)
+  @@unique([profileId, equippedSpecies, equipSlot])
+}
+
+model BattleStart {
+  id String @id @default(uuid()) @db.Uuid
+  profileId String @db.Uuid
+  stage Int
+  rules Int
+  team Json
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  profile PlayerProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  @@index([profileId, createdAt])
 }

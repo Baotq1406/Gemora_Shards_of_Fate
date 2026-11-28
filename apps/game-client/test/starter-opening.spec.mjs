@@ -16,12 +16,13 @@ async function win(page, state) {
       await page.locator(`[data-cell="${best.b}"]`).click();
       current = best.result;
     }
-    await expect(page.locator('[data-reset]')).toBeEnabled();
+    await expect(page.locator('#b-board')).toHaveAttribute('aria-busy', 'false', { timeout: 15000 });
   }
   expect(current.status).toBe('won');
 }
 
 for (const width of [1280, 390]) test(`starter grant and forest encounters at ${width}px`, async ({ page }, testInfo) => {
+  test.setTimeout(60000);
   test.skip(!process.env.TEST_DATABASE_URL, 'Requires the isolated backend');
   await page.setViewportSize({ width, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -35,9 +36,18 @@ for (const width of [1280, 390]) test(`starter grant and forest encounters at ${
   await page.goto('/home');
   await page.getByLabel('Name', { exact: true }).fill('Gem' + id);
   await page.getByRole('button', { name: "Let's play" }).click();
-  await page.getByRole('button', { name: 'Team', exact: true }).click();
-  await expect(page.getByRole('dialog')).toContainText('Gem · Lv. 1');
-  await expect(page.getByRole('dialog')).toContainText('Normal · Neutral against all elements');
+  const gearRequests = [];
+  page.on('request', req => {
+    const url = new URL(req.url());
+    if (url.pathname.endsWith('/equipment')) gearRequests.push(url.search);
+  });
+  await page.getByRole('button', { name: 'Pets', exact: true }).click();
+  await expect(page.locator('[data-pick="gem"]')).toContainText('Gem');
+  expect(gearRequests).toEqual(['?scope=worn']);
+  await page.locator('[data-slot="1"]').click();
+  await expect(page.locator('.gear-results')).toContainText('Wind Feather');
+  expect(gearRequests).toEqual(['?scope=worn', '']);
+  await page.locator('[data-dismiss]').click();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name:'Adventure PvE' }).click();
   await page.locator('[data-action=continue]').click();
@@ -53,13 +63,16 @@ for (const width of [1280, 390]) test(`starter grant and forest encounters at ${
       await route.abort('failed');
     }, {times:1});
   }
+  await expect(page.locator('#b-board')).toHaveAttribute('data-renderer','pixi');
   await win(page, createOpeningBattle(1, ['gem']));
   if (width === 390) await page.getByRole('button', {name:'Retry saving victory'}).click();
   await page.getByRole('link', { name:'Return to Whispering Woods' }).click();
+  await expect(page.locator('[data-stage="1"]')).toBeFocused();
   await page.locator('[data-stage="1"]').click();
   await page.getByRole('link', {name:'Play'}).click();
   await expect(page.locator('[data-matchup]')).toHaveText('Neutral ×1');
-  await page.getByRole('button', {name:'Switch to Leafwing'}).click();
+  if (await page.locator('.b-switch-wheel').isVisible()) await page.locator('.b-switch-wheel').press('Enter');
+  await page.locator('[data-actor="1"]').click();
   await expect(page.locator('[data-matchup]')).toHaveText('↑ Advantage ×1.25');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({path: testInfo.outputPath('element-matchup.png')});

@@ -1,0 +1,103 @@
+.g-dialog:has(.element-guide) {
+  width: min(366px, 100%);
+  box-sizing: border-box;
+  padding: 17px 16px 14px;
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+}
+.element-guide {
+  color: #513d2b;
+  font-family: var(--font-ui);
+}
+.element-guide h2 {
+  margin: 0 35px 12px;
+  font-size: clamp(22px, 5vw, 27px);
+  line-height: 1.25;
+}
+.eg-cycle {
+  border: 1px solid #d8b77b;
+  border-radius: 17px;
+  margin: 0;
+  padding: 5px 4px 8px;
+  background: radial-gradient(ellipse at center, #fff9e6 30%, #f6e5b9);
+}
+.eg-cycle svg {
+  display: block;
+  width: 100%;
+  max-height: 219px;
+  text-anchor: middle;
+  font-family: inherit;
+}
+.eg-name {
+  fill: white;
+  font-size: 14px;
+  font-weight: 800;
+}
+.eg-power {
+  fill: #624226;
+  font-size: 27px;
+  font-weight: 900;
+}
+.eg-caption {
+  fill: #674c34;
+  font-size: 14px;
+  font-weight: 800;
+}
+.eg-cycle figcaption {
+  font-size: 12px;
+  line-height: 1.45;
+}
+.eg-pair {
+  margin: 9px 0;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 6px;
+  border: 1px solid #d5b988;
+  border-radius: 14px;
+  background: linear-gradient(100deg, #ffedb4, #fff9eb 47%, #eee3f5);
+}
+.eg-side,
+.eg-both {
+  display: grid;
+  justify-items: center;
+  font-size: 13px;
+  font-weight: 800;
+}
+.eg-side svg {
+  width: 38px;
+}
+.eg-both {
+  gap: 2px;
+  color: #634561;
+}
+.eg-both svg {
+  width: 64px;
+}
+.eg-neutral {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 13px 0 4px;
+  background: #fff6df;
+  border: 1px solid #d8bf92;
+  border-radius: 14px;
+  text-align: left;
+}
+.eg-neutral img {
+  object-fit: contain;
+}
+.eg-neutral strong,
+.eg-neutral small {
+  display: block;
+}
+.eg-neutral strong {
+  font-size: 15px;
+}
+.eg-neutral small {
+  font-size: 12px;
+}
+.eg-neutral b {
+  margin-left: auto;
+  font-size: 23px;
+}

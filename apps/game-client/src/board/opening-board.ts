@@ -4,26 +4,30 @@ import { ApiError, errorMessage } from "../api/http";
 import { startBoardPreview } from "./board-preview";
 
 export async function startOpeningBoard() {
-  const stage = Number(new URLSearchParams(location.search).get("battle"));
-  const back = "/campaign?realm=nature";
+  const params = new URLSearchParams(location.search);
+  const realm = params.get("realm") ?? "nature";
+  const localStage = Number(params.get("battle"));
+  const stage =
+    OPENING.findIndex(
+      (foe) => foe.realm === realm && foe.stage === localStage,
+    ) + 1;
+  const back = OPENING.some((foe) => foe.realm === realm)
+    ? `/campaign?realm=${realm}`
+    : "/campaign";
   const root = document.querySelector<HTMLElement>("#app")!;
   root.textContent = "Loading your team…";
   try {
-    const { roster } = await players.home();
-    const team = roster.pets
-      .filter((p) => p.slot !== null)
-      .map((p) => p.species);
-    if (
-      !Number.isInteger(stage) ||
-      !OPENING[stage - 1] ||
-      stage > roster.openingCleared + 1 ||
-      !team.length
-    ) {
+    if (!OPENING[stage - 1]) {
       location.replace(back);
       return;
     }
-    startBoardPreview({ stage, team });
+    const snapshot = await players.startOpening(stage);
+    startBoardPreview({ stage, ...snapshot });
   } catch (error) {
+    if (error instanceof ApiError && error.status === 409) {
+      location.replace(back);
+      return;
+    }
     if (
       error instanceof ApiError &&
       (error.status === 401 || error.status === 403)

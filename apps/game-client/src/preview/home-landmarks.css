@@ -3,9 +3,9 @@
   height: 100dvh;
   min-height: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   container: home / inline-size;
-  background: #82dce5;
+  background: #318995;
   color: #68452b;
   padding: 0;
   overflow: hidden;
@@ -74,16 +74,10 @@
   overflow: auto;
   overscroll-behavior: contain;
   container: scene / size;
-  background: #82dce5;
+  background: #318995;
   isolation: isolate;
 }
-.h-island {
-  position: relative;
-  width: 100%;
-  height: max(650px, 100cqh);
-  background: url("/art/home/base-v1.webp") center / cover;
-  container: island / inline-size;
-}
+
 .h-location {
   position: absolute;
   z-index: 2;
@@ -96,15 +90,27 @@
   text-shadow: 0 2px #7b572e;
   pointer-events: none;
 }
-.h-landmarks {
-  position: absolute;
-  inset: 0 0 72px;
-}
+
 .h-landmark-slot {
   position: absolute;
   aspect-ratio: 1;
-  transform: translate(-50%, -50%);
+  margin: calc(var(--slot-size) / -2) 0 0 calc(var(--slot-size) / -2);
   pointer-events: none;
+}
+/* Bridge endpoints are measured from these boxes when the map changes layout. */
+.h-home
+  :is(
+    .h-scene,
+    .h-island,
+    .h-landmarks,
+    .h-landmark-slot,
+    .h-landmark,
+    .h-bank,
+    .h-companion-pet,
+    .h-dock,
+    .h-quest
+  ) {
+  transition-property: none;
 }
 .h-landmark {
   position: absolute;
@@ -117,31 +123,7 @@
   cursor: pointer;
   pointer-events: none;
 }
-.h-slot-portal {
-  left: 22%;
-  top: 32%;
-  width: min(28%, 46cqh);
-}
-.h-slot-pets {
-  left: 49%;
-  top: 24%;
-  width: min(26%, 43cqh);
-}
-.h-slot-forge {
-  left: 25%;
-  top: 72%;
-  width: min(24%, 40cqh);
-}
-.h-slot-practice {
-  left: 54%;
-  top: 73%;
-  width: min(21%, 31cqh);
-}
-.h-slot-arena {
-  left: 80%;
-  top: 40%;
-  width: min(30%, 49cqh);
-}
+
 .h-building {
   position: absolute;
   inset: 0;
@@ -203,42 +185,66 @@
   transform: translateX(-50%);
 }
 .h-quest {
-  position: absolute;
-  z-index: 2;
-  top: 10px;
-  left: 14px;
   display: flex;
   align-items: center;
   gap: 7px;
+}
+@media (min-width: 701px) {
+  .h-header {
+    /* Equal side tracks keep the wordmark centered as player names change. */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    background:
+      radial-gradient(ellipse at 50% 0, #fffbe6, transparent 68%),
+      linear-gradient(#fff3d5, #eed5a0);
+    border-bottom: 2px solid #967040;
+    box-shadow: inset 0 -2px #fff0cc, 0 3px 6px #543c2a42;
+  }
+  .h-profile {
+    justify-self: start;
+    max-width: 100%;
+    padding: 2px 14px 2px 3px;
+    border: 1px solid #b58a56;
+    border-radius: 28px;
+    background: #fff6dc;
+  }
+  .h-tools {
+    justify-self: end;
+  }
+  .h-tools button {
+    background: linear-gradient(#fffae6, #f4dca9);
+    border: 1px solid #ac7d4b;
+    box-shadow: inset 0 1px #fffdf2, 0 2px #ae835b;
+  }
 }
 .h-quest .g-icon {
   width: 19px;
 }
 .h-dock {
-  position: absolute;
-  left: 50%;
-  bottom: max(10px, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
+  position: relative;
+  margin-block: 5px max(8px, env(safe-area-inset-bottom));
   z-index: 5;
   justify-self: center;
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(44px, 1fr));
   align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 3px 20px;
-  margin: 0;
+  width: min(calc(100% - 20px), 420px);
+  box-sizing: border-box;
+  gap: 4px;
+  padding: 3px 10px;
   border: 3px solid #ab7c42;
   border-radius: 18px;
   background: #fff0ca;
   box-shadow: 0 3px #76512d;
 }
 .h-dock button {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-width: 62px;
+  min-width: 0;
   min-height: 48px;
   background: none;
   border: 0;
@@ -246,12 +252,102 @@
   font: 800 11px var(--font-ui);
   cursor: pointer;
 }
+.h-mail-dot {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 7px);
+  width: 9px;
+  height: 9px;
+  border: 1px solid #fff4d2;
+  border-radius: 50%;
+  background: #c25043;
+}
+.h-service-list {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  max-height: 48dvh;
+  overflow: auto;
+  padding: 2px 4px 4px 2px;
+}
+.h-service-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #d6b27e;
+  border-radius: 12px;
+  background: #fff9e8;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.h-service-card.h-owned-pet {
+  justify-content: flex-start;
+}
+.h-service-card img {
+  flex: none;
+  object-fit: contain;
+}
+.h-service-card h3,
+.h-service-card ul {
+  margin: 0 0 3px;
+}
+.h-service-card ul {
+  padding-inline-start: 17px;
+  margin-top: 7px;
+  font-size: 13px;
+}
+.h-service-card small {
+  color: #805d3b;
+}
+.h-service-card .g-primary {
+  flex: none;
+  min-height: 44px;
+  padding-inline: 10px;
+}
+.h-service-tag {
+  padding: 4px 7px;
+  border-radius: 8px;
+  background: #e6edcf;
+  color: #4d602d;
+  font-size: 12px;
+}
+.h-service-status:empty {
+  display: none;
+}
+.h-pet-tabs {
+  justify-content: center;
+}
+.h-team-form fieldset {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 10px;
+  border: 1px solid #d6b27e;
+  border-radius: 12px;
+}
+.h-team-form label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+}
+.h-team-form select {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid #bb905c;
+  border-radius: 8px;
+  background: #fff9e8;
+  color: #68452b;
+  font: inherit;
+}
 .h-dock .g-icon {
   width: 23px;
   height: 23px;
 }
 .h-dock .h-bag {
-  position: relative;
   padding-top: 32px;
 }
 .h-bag img {
@@ -318,26 +414,7 @@
 .h-companion-pet[data-ready] > img {
   visibility: hidden;
 }
-.h-companion-crystal {
-  --pet-size: clamp(130px, 11.5cqw, 152px);
-  --pet-x: 93%;
-  --pet-y: 120%;
-}
-.h-companion-leaf {
-  --pet-size: clamp(118px, 10.4cqw, 140px);
-  --pet-x: 103%;
-  --pet-y: 94%;
-}
-.h-companion-water {
-  --pet-size: clamp(118px, 10.4cqw, 140px);
-  --pet-x: 12%;
-  --pet-y: 118%;
-}
-.h-companion-fire {
-  --pet-size: clamp(98px, 8.4cqw, 116px);
-  --pet-x: 111%;
-  --pet-y: 61%;
-}
+
 .h-motion-setting {
   display: flex;
   align-items: center;
@@ -527,67 +604,15 @@
   background: none;
   object-fit: contain;
 }
-.h-facility-dialog .g-dialog-close {
-  width: 48px;
-  height: 48px;
-  min-height: 48px;
-}
-@container home (max-width:1099px) {
+@container home (701px <= width <= 1099px) {
   .h-header {
     padding: 7px 12px;
   }
   .h-header .g-brand {
     transform: scale(0.85);
   }
-  .h-island {
-    width: 100%;
-    min-width: 0;
-    aspect-ratio: auto;
-    height: max(640px, 100cqh);
-    background-image: url("/art/home/compact-v1.webp");
-    background-size: 100% 112%;
-    background-position: top;
-  }
-  .h-slot-portal {
-    left: 22%;
-    top: 26%;
-    width: min(30%, max(200px, 31cqh));
-  }
-  .h-slot-practice {
-    left: 50%;
-    top: 49%;
-    width: min(23%, 22cqh);
-  }
-  .h-slot-pets {
-    left: 78%;
-    top: 26%;
-    width: min(30%, max(200px, 31cqh));
-  }
-  .h-slot-forge {
-    left: 22%;
-    top: 66%;
-    width: min(30%, max(200px, 31cqh));
-  }
-  .h-slot-arena {
-    left: 78%;
-    top: 66%;
-    width: min(30%, max(200px, 31cqh));
-  }
-  .h-companion-pet {
-    --pet-size: 118px;
-    --pet-x: 118%;
-    --pet-y: 102%;
-  }
-  .h-companion-crystal {
-    --pet-size: 124px;
-    --pet-x: -10%;
-  }
-  .h-companion-water {
-    --pet-x: -10%;
-  }
-  .h-companion-fire {
-    --pet-size: 98px;
-  }
+}
+@container home (max-width:1099px) {
   .h-sign {
     padding: 5px 12px;
   }
@@ -596,87 +621,6 @@
   }
 }
 @container home (max-width:699px) {
-  .h-header {
-    min-height: 64px;
-    gap: 4px;
-    padding: 5px 8px;
-  }
-  .h-header .g-brand {
-    transform: none;
-    margin: 0;
-  }
-  .h-header .g-brand > span {
-    font-size: 25px;
-  }
-  .h-header .g-brand small {
-    display: none;
-  }
-  .h-profile {
-    gap: 0;
-    padding: 0;
-  }
-  .h-profile strong {
-    display: none;
-  }
-  .h-profile .g-avatar-circle {
-    width: 38px;
-    height: 38px;
-  }
-  .h-tools {
-    gap: 4px;
-  }
-  .h-tools button {
-    padding: 5px;
-  }
-  .h-tools [data-info="Preview"],
-  .h-tools [data-info="Account"] {
-    display: none;
-  }
-  .h-island {
-    width: 100%;
-    min-width: 0;
-    min-height: 740px;
-    height: max(740px, 100cqh);
-    aspect-ratio: auto;
-    background-size: 100% 115%;
-  }
-  .h-slot-portal {
-    left: 25%;
-    top: 26%;
-    width: min(40%, 190px);
-  }
-  .h-slot-practice {
-    left: 50%;
-    top: 49%;
-    width: min(32%, 150px);
-  }
-  .h-slot-pets {
-    left: 75%;
-    top: 26%;
-    width: min(40%, 190px);
-  }
-  .h-slot-forge {
-    left: 25%;
-    top: 68%;
-    width: min(40%, 190px);
-  }
-  .h-slot-arena {
-    left: 75%;
-    top: 68%;
-    width: min(40%, 190px);
-  }
-  .h-companion-pet {
-    --pet-size: 100px;
-    --pet-x: 50%;
-    --pet-y: calc(100% + 110px);
-  }
-  .h-companion-crystal {
-    --pet-size: 110px;
-    --pet-x: 60%;
-  }
-  .h-companion-fire {
-    --pet-size: 84px;
-  }
   .h-sign {
     min-width: 76px;
     min-height: 44px;
@@ -698,21 +642,6 @@
     left: auto;
     transform: none;
     font-size: 20px;
-  }
-  .h-quest {
-    top: 9px;
-    left: 10px;
-  }
-  .h-dock {
-    width: calc(100% - 20px);
-    box-sizing: border-box;
-    justify-content: space-around;
-    gap: 2px;
-    margin: 0;
-    padding: 3px 8px;
-  }
-  .h-dock button {
-    min-width: 52px;
   }
 }
 @media (max-width: 700px) {
@@ -748,5 +677,198 @@
   .h-landmark:hover .h-building,
   .h-bag:hover img {
     transform: none;
+  }
+}
+
+.h-home[data-layout="route"] {
+  /* The sea scrolls between two independently sized menu rows. */
+  .h-header .h-quest {
+    position: static;
+    gap: 4px;
+  }
+  .h-scene {
+    background-color: #328b9f;
+    background-image:
+      linear-gradient(180deg, #5cc6c208, #17668714),
+      url("/art/home/enchanted-lagoon.webp");
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+  .h-landmark-slot::before {
+    content: "";
+    position: absolute;
+    left: -25%;
+    top: 62%;
+    width: 150%;
+    height: 55%;
+    background: radial-gradient(
+      ellipse,
+      #155b73a3 40%,
+      #2e9caaa8 58%,
+      #adffda5e 68%,
+      transparent 73%
+    );
+    border-radius: 50%;
+  }
+  .h-location {
+    top: 10px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    color: #fff3ca;
+    text-shadow:
+      0 2px 1px #315661,
+      0 0 5px #174e5d;
+    white-space: nowrap;
+  }
+
+  .h-landmarks,
+  .h-bridges {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .h-bridges {
+    z-index: 1;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .h-bank {
+    position: absolute;
+    left: -28%;
+    top: 39%;
+    width: 156%;
+    aspect-ratio: 3 / 2;
+    background: url("/art/home/islet-bank.webp") center / 100% 100% no-repeat;
+    filter: drop-shadow(0 5px 2px #316b683b);
+  }
+  .h-landmark {
+    z-index: 2;
+    touch-action: pan-y;
+    top: -5%;
+  }
+  .h-sign {
+    bottom: 7%;
+  }
+  .h-companion-pet {
+    z-index: 3;
+    --pet-size: 31%;
+    --pet-x: 104%;
+    --pet-y: 85%;
+  }
+  .h-slot-pets .h-companion-pet,
+  .h-slot-forge .h-companion-pet {
+    --pet-x: -3%;
+  }
+  .h-scene {
+    background-position: 15% center;
+  }
+  .h-island {
+    position: relative;
+    margin-inline: auto;
+    --step: clamp(175px, 35svh, min(310px, 78cqw));
+    width: min(100%, 530px);
+    height: calc(var(--step) * 5 + 68px);
+  }
+  .h-landmark-slot {
+    left: var(--x, 33%);
+    width: var(--slot-size);
+    --slot-size: clamp(134px, 42cqw, 194px);
+    top: calc(26px + (var(--row) + 0.5) * var(--step));
+  }
+  .h-slot-portal {
+    --row: 0;
+  }
+  .h-slot-pets {
+    --row: 1;
+    --x: 67%;
+  }
+  .h-slot-practice {
+    --row: 2;
+  }
+  .h-slot-forge {
+    --row: 3;
+    --x: 67%;
+  }
+  .h-slot-arena {
+    --row: 4;
+  }
+  .h-location {
+    font-size: 18px;
+  }
+}
+
+.h-home[data-layout="panorama"] {
+  .h-scene {
+    grid-area: 2 / 1 / 4 / 2;
+    overflow: hidden;
+    background: #82dce5 url("/art/home/base-v1.webp") center / cover;
+  }
+  .h-island {
+    position: relative;
+    height: 100%;
+    container: island / inline-size;
+  }
+  .h-landmarks {
+    position: absolute;
+    inset: 0 0 72px;
+  }
+  .h-bank,
+  .h-bridges {
+    display: none;
+  }
+  .h-landmark-slot {
+    margin: 0;
+    transform: translate(-50%, -50%);
+  }
+  .h-dock {
+    grid-area: 3 / 1;
+  }
+  .h-slot-portal {
+    left: 22%;
+    top: 32%;
+    width: min(28%, 46cqh);
+  }
+  .h-slot-pets {
+    left: 49%;
+    top: 24%;
+    width: min(26%, 43cqh);
+  }
+  .h-slot-forge {
+    left: 25%;
+    top: 72%;
+    width: min(24%, 40cqh);
+  }
+  .h-slot-practice {
+    left: 54%;
+    top: 73%;
+    width: min(21%, 31cqh);
+  }
+  .h-slot-arena {
+    left: 80%;
+    top: 40%;
+    width: min(30%, 49cqh);
+  }
+  .h-companion-crystal {
+    --pet-size: clamp(130px, 11.5cqw, 152px);
+    --pet-x: 93%;
+    --pet-y: 120%;
+  }
+  .h-companion-leaf {
+    --pet-size: clamp(118px, 10.4cqw, 140px);
+    --pet-x: 103%;
+    --pet-y: 94%;
+  }
+  .h-companion-water {
+    --pet-size: clamp(118px, 10.4cqw, 140px);
+    --pet-x: 12%;
+    --pet-y: 118%;
+  }
+  .h-companion-fire {
+    --pet-size: clamp(98px, 8.4cqw, 116px);
+    --pet-x: 111%;
+    --pet-y: 61%;
   }
 }

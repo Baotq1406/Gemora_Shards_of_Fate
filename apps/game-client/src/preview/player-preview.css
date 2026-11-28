@@ -1555,5 +1555,3 @@
   text-align: left;
 }
 .h-owned-pet img { object-fit: contain; }
-.h-element-guide { width: 100%; border-collapse: collapse; text-align: left; }
-.h-element-guide th, .h-element-guide td { padding: 4px 10px; border-bottom: 1px solid #dac5a3; }

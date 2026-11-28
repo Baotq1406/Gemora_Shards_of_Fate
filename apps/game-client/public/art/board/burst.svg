@@ -1,1 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="10" y="10" width="80" height="80" rx="23" fill="none" stroke="#fff2bf" stroke-width="4"/><path d="M7 35V8h28m30 0h27v27m0 30v27H65m-30 0H8V65" fill="none" stroke="#fff7e3" stroke-width="7" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <g id="flare" stroke-linejoin="round">
+      <path d="m4 4 22 5-10 6-7 11Z" fill="#e88c42" stroke="#633c30" stroke-width="3"/>
+      <path d="m7 7 14 3-8 3Z" fill="#fff1ab"/>
+      <path d="m7 7 6 6-3 8Z" fill="#ffc163"/>
+      <path d="m18 18 5 1 4 8-8-4Z" fill="#ffdfa0" stroke="#77452f" stroke-width="1.6"/>
+    </g>
+  </defs>
+  <use href="#flare"/><use href="#flare" transform="rotate(90 50 50)"/>
+  <use href="#flare" transform="rotate(180 50 50)"/><use href="#flare" transform="rotate(270 50 50)"/>
+</svg>

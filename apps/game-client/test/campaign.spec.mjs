@@ -8,7 +8,17 @@ async function readyArt(page) {
     );
   });
 }
+async function openRealmTabs(page) {
+  const toggle = page.locator(".d-woods-realm-toggle");
+  if (
+    (await toggle.isVisible()) &&
+    (await toggle.getAttribute("aria-expanded")) === "false"
+  ) {
+    await toggle.click();
+  }
+}
 async function previewLockedRealm(page, realm) {
+  await openRealmTabs(page);
   await page.locator(`[data-realm="${realm}"]`).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button", { name: "View preview", exact: true }).click();
@@ -18,8 +28,8 @@ test("Whispering Woods shows each stage's creature on desktop and mobile", async
   browser,
 }, testInfo) => {
   const names = [
-    "Sprout Drake", "Mossback", "Rootbridge Beetle", "Groveheart Stag",
-    "Brookbell Frog", "Lanternwing Moth", "Acorncap", "Briartusk Boar",
+    "Sprout Drake", "Brookbell Frog", "Rootbridge Beetle", "Groveheart Stag",
+    "Mossback", "Lanternwing Moth", "Acorncap", "Briartusk Boar",
     "Hollow Owl", "Elderbloom",
   ];
   for (const [width, height, dpr] of [[1440, 960, 1], [390, 844, 3]]) {
@@ -27,6 +37,19 @@ test("Whispering Woods shows each stage's creature on desktop and mobile", async
       viewport: { width, height }, deviceScaleFactor: dpr,
     });
     await page.goto("/?preview=campaign&realm=nature");
+    const map = page.locator(".d-map-scroll");
+    await expect(map).toBeVisible();
+    const artwork = map.locator(".d-region-art");
+    expect(await artwork.evaluate(async (image) => {
+      await image.decode();
+      return new URL(image.currentSrc).pathname;
+    })).toBe(width > 960 ? "/art/campaign/nature-desktop.webp" : "/art/campaign/nature.webp");
+    if (width > 960) {
+      expect(await map.boundingBox()).toEqual({ x: 0, y: 0, width, height });
+      for (const node of await map.locator("[data-stage]").all()) {
+        await expect(node).toBeInViewport({ ratio: 1 });
+      }
+    }
     const sprites = new Set();
     for (const [stage, name] of names.entries()) {
       await page.locator(`[data-stage="${stage}"]`).click();
@@ -123,6 +146,7 @@ test("minimal world, five realms and 50 challenges retain safe preview actions",
 test("navigation retains scroll and selections; locked direct URLs explain access", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?preview=campaign&realm=nature");
   await expect(page.locator(".d-node.next")).toHaveAttribute("data-stage", "3");
   await page.locator('[data-stage="5"]').click();
@@ -280,6 +304,7 @@ test("authenticated locked realm cannot bypass via URL, reload or tabs", async (
   await expect(
     page.getByRole("heading", { name: "Whispering Woods", exact: true }),
   ).toBeVisible();
+  await openRealmTabs(page);
   await page
     .getByRole("button", { name: "Water realm, locked", exact: true })
     .click();
@@ -349,7 +374,7 @@ test("island art responds to hover and keyboard, empty sky does not intercept cl
 });
 
 test("touch selects islands immediately without retaining hover", async ({
-  browser,
+  browser, baseURL,
 }) => {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -357,7 +382,7 @@ test("touch selects islands immediately without retaining hover", async ({
     isMobile: true,
   });
   const page = await context.newPage();
-  await page.goto("http://localhost:8080/?preview=campaign");
+  await page.goto(new URL("/?preview=campaign",baseURL).href);
   await page.locator('[data-realm="water"] .d-island-name').tap();
   await expect(page.getByRole("dialog")).toContainText("Defeat Elderbloom");
   await page.getByRole("button", { name: "Close details" }).tap();

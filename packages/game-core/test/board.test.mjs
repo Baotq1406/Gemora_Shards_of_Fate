@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ACTIONS, createBattle, createLesson, findMatches, legalMoves, swapTiles, useSkill } from '../src/index.ts';
+import { ACTIONS, createBattle, createLesson, findMatches, legalMoves, swapTiles, switchHero, useSkill } from '../src/index.ts';
 
-const firstEffects = result => result.frames.find(f => f.stage === 'clear').effects;
+const turnEffects = result => result.frames.filter(f => f.stage === 'action').flatMap(f => f.effects);
 function pattern(cells, kind = 'attack') {
   const state = createBattle(1);
   state.board = Array.from({length:49}, (_,i) => ({id:i+1,kind:ACTIONS[(i%7+Math.floor(i/7)*2)%5],special:'none'}));
@@ -32,7 +32,7 @@ test('functional matches affect only selected hero and do not give automatic att
     const {state,move}=createLesson(kind); state.actor=1;
     const saved=structuredClone(state), outcome=swapTiles(state,...move);
     assert.equal(outcome.ok,true); assert.deepEqual(state,saved);
-    const clear=outcome.frames.find(f=>f.stage==='clear');
+    const clear=outcome.frames.find(f=>f.stage==='action' && f.effects[0].kind===kind);
     assert.ok(clear.effects.some(e=>e.kind===kind));
     if (!clear.effects.some(e=>e.kind==='attack')) assert.deepEqual(clear.state.enemies,state.enemies);
     if (kind==='heal') assert.equal(clear.state.heroes[1].hp-state.heroes[1].hp,48);
@@ -44,24 +44,24 @@ test('functional matches affect only selected hero and do not give automatic att
 test('HP, mana, rage and guard are capped and report actual gains', () => {
   for (const [kind,field,value] of [['heal','hp',999],['guard','guard',299],['mana','mana',99]]) {
     const {state,move}=createLesson(kind); state.heroes[0][field]=value;
-    const effect=firstEffects(swapTiles(state,...move)).find(e=>e.kind===kind);
+    const effect=turnEffects(swapTiles(state,...move)).find(e=>e.kind===kind);
     assert.equal(effect.amount,1);
   }
   const {state,move}=createLesson('rage'); state.rage=99;
-  assert.equal(firstEffects(swapTiles(state,...move)).find(e=>e.kind==='rage').amount,1);
+  assert.equal(turnEffects(swapTiles(state,...move)).find(e=>e.kind==='rage').amount,1);
 });
 test('full Rage stays reserved for Ultimate; swords keep normal damage', () => {
   const {state,move}=createLesson('attack');
-  const normal=firstEffects(swapTiles(state,...move)).find(e=>e.kind==='attack').amount;
+  const normal=turnEffects(swapTiles(state,...move)).find(e=>e.kind==='attack').amount;
   state.rage=100;
   const result=swapTiles(state,...move);
-  assert.equal(firstEffects(result).find(e=>e.kind==='attack').amount,normal);
+  assert.equal(turnEffects(result).find(e=>e.kind==='attack').amount,normal);
   assert.equal(result.state.rage,100);
 });
 test('shield absorbs enemy damage then expires after the enemy phase', () => {
   const {state,move}=createLesson('guard');
   const result=swapTiles(state,...move);
-  const pre=result.frames.filter(f=>f.stage==='fall').at(-1).state;
+  const pre=result.frames.filter(f=>f.stage==='action').at(-1).state;
   const enemy=result.frames.find(f=>f.stage==='enemy').state;
   const expected= Math.max(0,state.enemies.reduce((n,e)=>n+e.atk,0)-pre.heroes[0].guard);
   assert.equal(pre.heroes[0].hp-enemy.heroes[0].hp,expected);
@@ -90,8 +90,8 @@ test('charge/burst collect mixed actions, intersections are counted only once', 
     assert.equal(result.ok,true);
     const first=result.frames.find(f=>f.stage==='clear');
     assert.equal(new Set(first.removed).size,first.removed.length);
-    assert.ok(first.effects.length>1);
-    assert.ok(first.effects.some(e=>e.kind==='mana'||e.kind==='heal'||e.kind==='guard'));
+    assert.ok(first.collected.length>1);
+    assert.ok(first.collected.some(([kind])=>['mana','heal','guard'].includes(kind)));
   }
 });
 test('prism clears the selected function, awarding mana without a color element requirement', () => {
@@ -100,8 +100,45 @@ test('prism clears the selected function, awarding mana without a color element 
   const result=swapTiles(state,...move), first=result.frames.find(f=>f.stage==='clear');
   assert.equal(result.ok,true);
   assert.equal(first.removed.length,count+1);
-  assert.equal(first.state.heroes[2].mana,Math.min(100,18+count*6));
+  assert.equal(first.state.heroes[2].mana,state.heroes[2].mana);
+  assert.equal(first.collected.find(([kind])=>kind==='mana')[1],count);
+  assert.ok(turnEffects(result).some(effect=>effect.kind==='mana'));
   assert.deepEqual(first.state.enemies,state.enemies);
+});
+test('each detonated Burst adds one reward of its own kind at the center, edge or corner', () => {
+  for (const [center, area] of [[16, 9], [2, 6], [0, 4]]) {
+    const {state, move} = createLesson('prism');
+    state.board[center].kind = 'mana';
+    state.board[center].special = 'burst';
+    const clear = swapTiles(state, ...move).frames.find(f => f.stage === 'clear');
+    const expected = new Map();
+    let inside = 0;
+    for (const i of clear.removed) {
+      const {kind} = clear.state.board[i];
+      if (Math.abs(i % 7 - center % 7) <= 1 && Math.abs(Math.floor(i / 7) - Math.floor(center / 7)) <= 1) inside++;
+      if (kind !== 'prism') expected.set(kind, (expected.get(kind) ?? 0) + 1);
+    }
+    assert.equal(inside, area);
+    expected.set('mana', expected.get('mana') + 1);
+    assert.deepEqual(new Map(clear.collected), expected);
+  }
+});
+test('a line triggering two overlapping Bursts awards both centers once', () => {
+  const {state, move} = createLesson('row');
+  state.board[25].special = 'burst';
+  state.board[26].special = 'burst';
+  const clear = swapTiles(state, ...move).frames.find(f => f.stage === 'clear');
+  const expected = new Map();
+  for (const i of new Set(clear.removed)) {
+    const {kind} = clear.state.board[i];
+    expected.set(kind, (expected.get(kind) ?? 0) + 1);
+  }
+  for (const i of [25, 26]) {
+    assert.ok(clear.removed.includes(i));
+    const {kind} = clear.state.board[i];
+    expected.set(kind, expected.get(kind) + 1);
+  }
+  assert.deepEqual(new Map(clear.collected), expected);
 });
 test('skills enforce 40 mana, one cast per hero per turn, dead and terminal rejection', () => {
   const state=createBattle(31); assert.equal(useSkill(state,0).ok,false);
@@ -117,10 +154,46 @@ test('winning sword prevents enemy retaliation, terminal states are stable', () 
   assert.equal(result.state.status,'won'); assert.ok(!result.frames.some(f=>f.stage==='enemy'));
   assert.equal(result.state.heroes[0].hp,state.heroes[0].hp);
 });
-test('dead hero is retargeted safely; 20 turns end the practice battle', () => {
+
+test('three waves pay one attack and one mana action, including mana after a lethal hit', () => {
+  const state = createBattle(1);
+  state.enemies[0].hp = 1;
+  state.enemies[1].hp = 0;
+  state.heroes[0].mana = 0;
+  const result = swapTiles(state, 2, 3);
+  const stages = result.frames.map(frame => frame.stage);
+  assert.deepEqual(stages, ['swap', 'clear', 'fall', 'clear', 'fall', 'clear', 'fall', 'action', 'action', 'ready']);
+  for (const frame of result.frames.slice(0, 7)) {
+    assert.deepEqual(frame.effects, []);
+    assert.deepEqual(frame.state.heroes, state.heroes);
+    assert.deepEqual(frame.state.enemies, state.enemies);
+  }
+  assert.deepEqual(result.frames[5].collected, [['attack', 6], ['mana', 6]]);
+  assert.deepEqual(turnEffects(result).map(e => [e.kind, e.amount]), [['attack', 1], ['mana', 36]]);
+  assert.equal(result.state.status, 'won');
+});
+test('a knockout pauses retaliation and the selected reserve finishes the turn', () => {
   const {state,move}=createLesson('mana'); state.heroes[0].hp=1; state.heroes[0].guard=0;
-  const result=swapTiles(state,...move);
-  assert.equal(result.state.heroes[0].hp,0); assert.ok(result.state.actor>=1);
+  state.switchCooldown = 2;
+  const result = swapTiles(state, ...move);
+  assert.equal(result.state.heroes[0].hp, 0);
+  assert.equal(result.state.pendingEnemyIndex, 1);
+  assert.equal(swapTiles(result.state, ...move).ok, false);
+  assert.equal(useSkill(result.state, 2).ok, false);
+  assert.equal(switchHero(result.state, 0).ok, false);
+  const next = switchHero(result.state, 2).state;
+  assert.equal(next.pendingEnemyIndex, undefined);
+  assert.equal(next.actor, 2);
+  assert.equal(next.turn, state.turn + 1);
+  assert.equal(next.switchCooldown, 3);
+  assert.ok(next.heroes[2].hp < result.state.heroes[2].hp);
+  assert.equal(next.heroes[1].hp, result.state.heroes[1].hp);
+  state.heroes[2].hp = 0;
+  const automatic = swapTiles(state, ...move).state;
+  assert.equal(automatic.actor, 1);
+  assert.equal(automatic.switchCooldown, 3);
+  state.heroes[1].hp = 0;
+  assert.equal(swapTiles(state, ...move).state.status, 'lost');
   const last=createLesson('mana'); last.state.turn=20;
   assert.equal(swapTiles(last.state,...last.move).state.status,'lost');
 });

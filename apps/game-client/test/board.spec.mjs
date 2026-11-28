@@ -1,9 +1,12 @@
 import { test, expect } from "@playwright/test";
 import {
   createPractice,
+  expireTurn,
   legalMoves,
   swapTiles,
+  switchHero,
 } from "../../../packages/game-core/src/index.ts";
+import { createOpeningBattle } from "../../../packages/game-core/src/opening.ts";
 async function settle(page) {
   await expect(page.locator("#b-board")).toHaveAttribute("aria-busy", "false");
 }
@@ -13,11 +16,11 @@ async function hint(page) {
     .locator(".b-hinted")
     .evaluateAll((nodes) => nodes.map((n) => n.dataset.cell));
 }
-async function swapHint(page) {
+async function swapHint(page, timeout) {
   const [a, b] = await hint(page);
   await page.locator(`[data-cell="${a}"]`).click();
   await page.locator(`[data-cell="${b}"]`).click();
-  await settle(page);
+  await expect(page.locator("#b-board")).toHaveAttribute("aria-busy", "false", { timeout });
 }
 async function readyImages(page) {
   await page.evaluate(async () => {
@@ -25,6 +28,163 @@ async function readyImages(page) {
     await Promise.all([...document.images].map((i) => i.decode()));
   });
 }
+
+test("Pixi and DOM resolve the same cascade and context loss preserves the practice session", async ({ page }) => {
+  const tiles = () => page.locator("[data-cell]").evaluateAll(cells =>
+    cells.map(cell => [cell.dataset.tile, cell.dataset.kind, cell.dataset.special]));
+  await page.goto("/practice?seed=1&renderer=dom");
+  await page.locator('[data-cell="2"]').click();
+  await page.locator('[data-cell="3"]').click();
+  await settle(page);
+  const expected = await tiles();
+  await page.goto("/practice?seed=1");
+  await expect(page.locator("#b-board")).toHaveAttribute("data-renderer", "pixi", { timeout: 15000 });
+  await expect(page.locator(".b-pixi-board")).toBeVisible();
+  await expect(page.locator(".b-gem img")).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('[data-cell="2"]').click();
+  await page.locator('[data-cell="3"]').click();
+  await settle(page);
+  expect(await tiles()).toEqual(expected);
+  await page.locator(".b-pixi-board").evaluate(canvas => {
+    const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
+    gl.getExtension("WEBGL_lose_context").loseContext();
+  });
+  await expect(page.locator("#b-board")).toHaveAttribute("data-renderer", "dom");
+  await expect(page.locator(".b-gem img").first()).toBeVisible();
+  expect(await tiles()).toEqual(expected);
+  await swapHint(page);
+  await expect(page.locator("#b-turn")).toHaveText("3");
+});
+
+async function startDrill(page, drill) {
+  await page.goto("/practice");
+  await page.locator("[data-settings]").click();
+  await page.locator('[name="drill"]').selectOption(drill);
+  await page.getByRole("button", { name: "Apply & train" }).click();
+}
+
+test("Burst drill displays the center bonus and pays it with the other swords", async ({ page }) => {
+  await startDrill(page, "burst");
+  await page.locator('[data-cell="31"]').click();
+  await page.locator('[data-cell="24"]').click();
+  await expect(page.locator('[data-cell="22"] .b-burst-bonus')).toHaveAccessibleName("Bonus Dragon Sword +1");
+  await expect(page.locator('.b-reward-chip[aria-label="Dragon Sword ×6"]')).toBeVisible();
+  await settle(page);
+  await expect(page.locator("#b-turn")).toHaveText("2");
+  await page.locator("[data-reset]").click();
+  await expect(page.locator('[data-cell="22"]')).toHaveAttribute("data-special", "burst");
+});
+
+test("dragging a Prism previews its starting targets and lets the player cancel or confirm", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await startDrill(page, "prism");
+  const source = page.locator('[data-cell="23"]');
+  const neighbor = page.locator('[data-cell="24"]');
+  const count = await page.locator('[data-kind="mana"]').count();
+  const center = async (loc) => {
+    const box = await loc.boundingBox();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  };
+  await page.mouse.move(...await center(source));
+  await page.mouse.down();
+  await page.mouse.move(...await center(neighbor), { steps: 8 });
+  await expect(page.locator(".b-prism-hit")).toHaveCount(count);
+  await page.mouse.up();
+  await expect(page.locator(".b-prism-caption")).toContainText(`Mana ×${count}`);
+  await expect(page.locator("#b-turn")).toHaveText("1");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".b-prism-hit")).toHaveCount(0);
+  await source.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await expect(neighbor).toHaveClass(/b-prism-target/);
+  await page.keyboard.press("Enter");
+  await settle(page);
+  await expect(page.locator("#b-turn")).toHaveText("2");
+  await expect(page.locator(".b-prism-hit")).toHaveCount(0);
+});
+
+test("Prism sends mana after cascades and keeps the same skill buttons through payout", async ({ page }) => {
+  await startDrill(page, "prism");
+  await expect(page.locator("#b-board")).toHaveAttribute("data-renderer","pixi");
+  await page.evaluate(() => { window.practiceSkill=document.querySelector("[data-skill]"); });
+  await page.locator('[data-cell="23"]').click();
+  await page.locator('[data-cell="24"]').click();
+  await page.locator('[data-cell="24"]').click();
+  await page.waitForSelector(".b-mana-flight", {state:"attached"});
+  await expect(page.locator(".b-reward-chip.current")).toHaveAttribute("aria-label", /^Storm Crystal/);
+  await page.locator("[data-motion]").click();
+  await settle(page);
+  await expect(page.locator(".b-mana-flight,.b-board-still")).toHaveCount(0);
+  await expect(page.locator("#b-turn")).toHaveText("2");
+  expect(await page.evaluate(()=>window.practiceSkill===document.querySelector("[data-skill]"))).toBe(true);
+});
+test("touch can change the Prism target before spending the turn", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+  const page = await context.newPage();
+  await startDrill(page, "prism");
+  await page.locator('[data-cell="23"]').tap();
+  await page.locator('[data-cell="24"]').tap();
+  await expect(page.locator(".b-prism-caption")).toContainText("Mana");
+  const target = page.locator('[data-cell="22"]');
+  await target.tap();
+  await expect(target).toHaveClass(/b-prism-target/);
+  await expect(page.locator(".b-prism-caption")).not.toContainText("Mana");
+  await expect(page.locator("#b-turn")).toHaveText("1");
+  await target.tap();
+  await settle(page);
+  await expect(page.locator("#b-turn")).toHaveText("2");
+  await context.close();
+});
+
+test("collects all waves before showing each reward and accepts Motion Off during payout", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/practice?seed=1");
+  const mana = page.locator('[data-mana="0"]');
+  await page.locator('[data-cell="2"]').click();
+  await page.locator('[data-cell="3"]').click();
+  await expect(page.locator(".b-gem-tally")).toContainText("×3");
+  await expect(mana).toContainText("50/100");
+  const current = page.locator(".b-reward-chip.current");
+  await expect(current).toHaveAttribute("aria-label", "Dragon Sword ×6");
+  await expect(mana).toContainText("50/100");
+  await expect(current).toHaveAttribute("aria-label", "Storm Crystal ×6");
+  await page.locator("[data-motion]").click();
+  await settle(page);
+  await expect(mana).toContainText("86/100");
+  await expect(page.locator(".b-reward-tray")).toBeHidden();
+  await expect(page.locator("#b-turn")).toHaveText("2");
+});
+
+test("the lightweight board preserves cells after an illegal swap and a cascade", async ({page}) => {
+  await page.goto("/practice?renderer=dom");
+  const first = page.locator('[data-cell="0"]');
+  const id = await first.getAttribute("data-tile");
+  await first.click();
+  await page.locator('[data-cell="1"]').click();
+  await settle(page);
+  await expect(first).toHaveAttribute("data-tile", id);
+  await expect(page.locator("#b-turn")).toHaveText("1");
+  await swapHint(page);
+  await expect(page.locator("#b-board canvas")).toHaveCount(0);
+  await expect(page.locator(".b-gem:not([hidden])")).toHaveCount(49);
+});
+
+test("woods battle animates with Pixi and completes an enemy turn", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/?preview=campaign&realm=nature&demo=woods");
+  await page.locator('[data-stage="9"]').click();
+  await page.getByRole("link", { name: "Play demo" }).click();
+  await expect(page.locator("#b-target-hud")).toContainText("Elderbloom");
+  await expect(page.locator("#b-board")).toHaveAttribute("data-renderer", "pixi", { timeout: 15000 });
+  // Both the player and the opponent can resolve multiple animated waves.
+  await swapHint(page, 15000);
+  await expect(page.locator("#b-turn")).toHaveText("2");
+});
 
 test("switch cooldown counts three matching turns and the practice toggle changes it without a reset", async ({
   page,
@@ -100,7 +260,7 @@ test("Rage earned from real matches enables the active pet's stronger Ultimate a
   await expect(page.locator("[data-rage]")).toHaveText("100/100");
   await expect(page.locator("[data-ultimate]")).toBeEnabled();
   await expect(page.locator("[data-ultimate]")).toContainText("Inferno Roar");
-  const mana = await page.locator('[data-mana="0"]').innerText();
+  const mana = await page.locator('[data-mana="0"]').textContent();
   await page.locator("[data-motion]").click();
   await page.locator('.b-pet-sprite[data-loaded="true"]').waitFor();
   await page.screenshot({
@@ -273,6 +433,7 @@ test("pet switch recalls/deploys, updates skill and retains each pet's HP/mana",
   await expect(page.locator("#b-skills")).toContainText("Leaf Ward");
   await page.locator('[data-skill="2"]').click();
   await settle(page);
+  await expect(page.locator('summary [data-guard="2"]')).toBeVisible();
   await expect(page.locator('[data-guard="2"]')).toContainText("144");
   await page.locator('[data-actor="0"]').click();
   await settle(page);
@@ -282,6 +443,7 @@ test("pet switch recalls/deploys, updates skill and retains each pet's HP/mana",
   await expect(page.locator("#b-turn")).toHaveText("1");
   await swapHint(page);
   await expect(page.locator("#b-turn")).toHaveText("2");
+  await expect(page.locator("#b-message")).toContainText("shield expired");
   await expect(page.locator("#b-target-hud")).toContainText("∞ HP");
 });
 
@@ -302,9 +464,12 @@ test("multiple ranked dummies receive hit feedback only on the selected target",
   // Sample the short recoil on an animation frame, before slower text assertions.
   await page.waitForFunction((x) => {
     const sprite = document.querySelector('[data-target="2"] img');
-    return sprite.getBoundingClientRect().x > x + 1 &&
+    return (
+      sprite.getBoundingClientRect().x > x + 1 &&
       sprite.getAnimations().length > 0 &&
-      document.querySelector('[data-target="0"] img').getAnimations().length === 0;
+      document.querySelector('[data-target="0"] img').getAnimations().length ===
+        0
+    );
   }, resting.x);
   await expect(page.locator(".b-combat-number")).toHaveText("−146");
   await expect(page.locator(".b-combat-number")).toHaveCSS(
@@ -370,7 +535,24 @@ test("mobile swipe, switching, reduced motion and keyboard stay usable at 390 an
   });
   await settle(page);
   await expect(page.locator("#b-turn")).toHaveText("2");
-  await page.locator('[data-actor="1"]').click();
+  const touch = await context.newCDPSession(page);
+  const wheel = page.locator(".b-switch-wheel");
+  const center = async (locator) => {
+    const rect = await locator.boundingBox();
+    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+  };
+  const startHold = async () => {
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [await center(wheel)] });
+    await expect(wheel).toHaveAttribute("aria-expanded", "true");
+  };
+  const release = () => touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await startHold();
+  await release();
+  await expect(wheel).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#b-player-hud")).toContainText("Emberhorn");
+  await startHold();
+  await touch.send("Input.dispatchTouchEvent", {type: "touchMove", touchPoints: [await center(page.locator('[data-actor="1"]'))]});
+  await release();
   await settle(page);
   await expect(page.locator("#b-skills")).toContainText("Healing Wave");
   await expect(page.locator(".b-combat-fx")).toHaveCount(0);
@@ -425,7 +607,7 @@ test("formation validation and reset preserve single-pet setup; practice remains
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/?preview=home");
-  await page.getByRole("button", { name: "Practice board" }).click();
+  await page.getByRole("button", { name: "Practice", exact: true }).click();
   await expect(page).toHaveURL(/\/practice$/);
   await page.locator("[data-settings]").click();
   for (const pet of ["fire", "water", "nature"])
@@ -445,4 +627,73 @@ test("formation validation and reset preserve single-pet setup; practice remains
   await page.locator("[data-reset]").click();
   await expect(page.locator('[data-hp="0"]')).toContainText("400 / 800");
   await expect(page.locator('[data-mana="0"]')).toContainText("100/100");
+});
+
+test("woods knockout opens the mobile reserve picker and resumes the battle", async ({ page }) => {
+  await page.setViewportSize({ width: 430, height: 850 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  // With only one living reserve the rules deploy it automatically. This fixture
+  // explicitly brings two reserves so the player has a real choice after the KO.
+  await page.addInitScript(() => sessionStorage.setItem("gemora.preview.team", "gem,leafwing,emberhorn"));
+  await page.goto("/?preview=campaign&realm=nature&demo=woods&battle=8");
+  // On this encounter's seeded board, these moves let the enemy knock out Gem.
+  const moves = [[18,25],[5,12],[12,13],[10,11],[16,17],[16,23],[22,29],[4,11],[20,27],[23,30],[31,32],[12,19],[16,17],[20,27],[31,38],[36,37],[11,12]];
+  for (const [from, to] of moves) {
+    const target = page.locator('[data-cell="' + to + '"]');
+    await page.locator('[data-cell="' + from + '"]').click();
+    await target.click();
+    if (await target.evaluate(el => el.classList.contains("b-prism-target"))) await target.click();
+    await settle(page);
+  }
+  await expect(page.locator("[data-cell]").first()).toBeDisabled();
+  await expect(page.locator(".b-switch-label")).toHaveText("Choose a pet");
+  await page.locator('[data-actor="2"]').click();
+  await settle(page);
+  await expect(page.locator("#b-player-hud")).toContainText("Emberhorn");
+  await expect(page.locator(".b-switch-wheel strong")).toHaveText("3");
+  await expect(page.locator("[data-cell]").first()).toBeEnabled();
+});
+
+test("practice clock is unlimited and the pet wheel follows the mobile skill dock", async ({ page }) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.clock.install();
+  await page.goto("/practice");
+  await expect(page.locator(".b-action-dock .b-switch-wheel")).toBeVisible();
+  await expect(page.locator(".b-turn-clock b")).toHaveText("∞");
+  await page.clock.fastForward(60000);
+  await expect(page.locator("#b-turn")).toHaveText("1");
+  await page.setViewportSize({width: 844, height: 390});
+  await expect(page.locator(".b-action-dock .b-switch-wheel")).toBeVisible();
+  const scene = await page.locator("#b-dummy-stage").boundingBox();
+  const board = await page.locator("#b-board").boundingBox();
+  expect(board.x).toBeGreaterThan(scene.x + scene.width);
+  await page.setViewportSize({width: 1080, height: 800});
+  await expect(page.locator(".b-pet-side [data-actor]").first()).toBeVisible();
+});
+
+test("PvE clock expires once, gives the enemy its turn and resets to 45 seconds", async ({page}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install();
+  await page.goto("/?preview=campaign&realm=nature&demo=woods&battle=2");
+  const clock = page.locator(".b-turn-clock b");
+  await expect(clock).toHaveText("45s");
+  const switched = switchHero(createOpeningBattle(2, ["gem", "leafwing"]), 1);
+  const expired = expireTurn(switched.state);
+  await page.clock.fastForward(36000);
+  await expect(clock).toHaveText("9s");
+  await page.locator('[data-actor="1"]').click();
+  await settle(page);
+  // A voluntary story switch spends the turn. The enemy moves both on switch
+  // and on timeout, so compare the final board to the same two core commands.
+  await expect(page.locator("#b-turn")).toHaveText(String(switched.state.turn));
+  await expect(clock).toHaveText("45s");
+  await page.clock.fastForward(45000);
+  await expect(page.locator("#b-turn")).toHaveText(String(expired.state.turn));
+  await settle(page);
+  await expect(clock).toHaveText("45s");
+  expect(await page.locator("[data-cell]").evaluateAll(c => c.map(el => Number(el.dataset.tile)))).toEqual(expired.state.board.map(tile => tile.id));
+  await page.clock.fastForward(12000);
+  await page.locator("[data-reset]").click();
+  await expect(clock).toHaveText("45s");
+  await expect(page.locator("#b-turn")).toHaveText("1");
 });

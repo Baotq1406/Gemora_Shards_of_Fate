@@ -15,16 +15,39 @@ test("landmarks, collection previews and bag to forge", async ({
     );
   });
   await expect(page.locator(".h-landmark")).toHaveCount(5);
+  await expect(page.locator(".h-home")).toHaveAttribute(
+    "data-layout",
+    "panorama",
+  );
+  await expect(page.locator(".h-bridges image")).toHaveCount(0);
+  await expect(page.locator(".h-dock").getByRole("button")).toHaveText([
+    "Shop",
+    "Events",
+    "Mail",
+    "Guide",
+    "Bag",
+  ]);
   await page.screenshot({
     path: info.outputPath("home-landmarks-desktop.png"),
   });
   await page.getByRole("button", { name: "Pets", exact: true }).click();
-  await expect(page.getByRole("dialog")).toContainText("Sample collection");
-  await page.getByRole("button", { name: /Coralfin/ }).click();
-  await expect(page.locator(".h-detail h3")).toHaveText("Coralfin");
-  await expect(
-    page.getByRole("button", { name: "Upgrade", exact: true }),
-  ).toBeDisabled();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading",{name:"Equipment"})).toBeVisible();
+  await dialog.locator('[data-slot="1"]').click();
+  await dialog.getByRole("button",{name:/Wind Feather/}).click();
+  await expect(dialog.locator(".pet-stats")).toContainText("100 → 112");
+  await dialog.locator('[data-pick="coralfin"]').click();
+  await expect(dialog.locator('[data-position="0"]')).toContainText("Gem");
+  await dialog.locator('[data-position="1"]').click();
+  await dialog.locator('[data-pick="coralfin"]').click();
+  await dialog.getByRole("button",{name:"Save changes"}).click();
+  await expect(dialog.getByRole("status")).toHaveText("Changes saved.");
+  await dialog.locator('[data-slot="1"]').click();
+  await dialog.getByRole("button",{name:/Wind Feather/}).click();
+  await page.keyboard.press("Escape");
+  await dialog.getByRole("button",{name:"Discard changes",exact:true}).click();
+  await page.getByRole("button",{name:"Pets",exact:true}).click();
+  await expect(page.locator('[data-slot="1"]')).toContainText('Wind Feather');
   await page.keyboard.press("Escape");
   await expect(
     page.getByRole("button", { name: "Pets", exact: true }),
@@ -58,7 +81,37 @@ test("landmarks, collection previews and bag to forge", async ({
       ),
     ).toBe(true);
   }
+  await page.setViewportSize({ width: 932, height: 430 });
+  await expect(page.locator(".h-home")).toHaveAttribute("data-layout", "route");
+  await expect(page.locator(".h-bridges image")).toHaveCount(4);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await expect(page.locator(".h-bridges image")).toHaveCount(0);
+  await expect(page.locator(".h-scene")).toHaveJSProperty("scrollTop", 0);
   await page.setViewportSize({ width: 390, height: 844 });
+  const dock = page.getByRole("navigation", { name: "Game navigation" });
+  await expect(dock.getByRole("button")).toHaveText([
+    "Shop",
+    "Events",
+    "Mail",
+    "Guide",
+    "Bag",
+  ]);
+  for (const [label, feature] of [
+    ["Shop", "Shard Exchange"],
+    ["Events", "Daily login gift"],
+  ]) {
+    const tab = dock.getByRole("button", { name: label, exact: true });
+    await tab.click();
+    const dialog = page.getByRole("dialog", { name: label, exact: true });
+    await expect(dialog.getByRole("heading", { name: feature })).toBeVisible();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(tab).toBeFocused();
+  }
+  await dock.getByRole("button", { name: "Mail", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Mail" })).toContainText(
+    "Your mailbox is empty in this preview.",
+  );
+  await page.keyboard.press("Escape");
   await page.screenshot({
     path: info.outputPath("home-landmarks-mobile.png"),
     fullPage: true,
@@ -76,6 +129,7 @@ test("landmarks, collection previews and bag to forge", async ({
 test("home landmark hover, touch and upgrade dialog keyboard loop", async ({
   page,
   browser,
+  baseURL,
 }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/?preview=home");
@@ -99,7 +153,7 @@ test("home landmark hover, touch and upgrade dialog keyboard loop", async ({
   await page.getByRole("button", { name: "Pets", exact: true }).click();
   await page.getByRole("button", { name: "Close", exact: true }).focus();
   await page.keyboard.press("Shift+Tab");
-  await expect(page.getByRole("button", { name: /Emberhorn/ })).toBeFocused();
+  await expect(page.locator('[data-slot="3"]')).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(
     page.getByRole("button", { name: "Close", exact: true }),
@@ -110,7 +164,7 @@ test("home landmark hover, touch and upgrade dialog keyboard loop", async ({
     isMobile: true,
   });
   const mobile = await context.newPage();
-  await mobile.goto("http://localhost:8080/?preview=home");
+  await mobile.goto(new URL("/?preview=home", baseURL).href);
   await mobile.getByRole("button", { name: "Bag", exact: true }).tap();
   await expect(
     mobile.getByRole("heading", { name: "Bag", exact: true }),
@@ -128,4 +182,75 @@ test("home landmark hover, touch and upgrade dialog keyboard loop", async ({
   await page.getByRole("button", { name: "Practice", exact: true }).click();
   await expect(page.locator("#b-board [data-cell]")).toHaveCount(49);
   await context.close();
+});
+test("a swipe on an island scrolls the map and Practice returns to the same place", async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 740 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  try {
+    await page.goto(new URL("/?preview=home", baseURL).href);
+    const scene = page.locator(".h-scene");
+    const portal = await page.locator(".h-portal .h-sign").boundingBox();
+    const x = Math.round(portal.x + portal.width / 2);
+    const y = Math.round(portal.y + portal.height / 2);
+    const touch = await context.newCDPSession(page);
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x, y }],
+    });
+    for (const delta of [25, 55, 90, 130]) {
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x, y: y - delta }],
+      });
+    }
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await expect
+      .poll(() => scene.evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(40);
+    await expect(page).toHaveURL(/preview=home/);
+    await expect(
+      page.locator('.h-bridges image[href$="dragon-bridge-diagonal.webp"]'),
+    ).toHaveCount(4);
+    const arena = page.locator(".h-arena .h-sign");
+    await arena.scrollIntoViewIfNeeded();
+    expect(
+      (await arena.boundingBox()).y + (await arena.boundingBox()).height,
+    ).toBeLessThanOrEqual((await page.locator(".h-dock").boundingBox()).y);
+    const practice = page.locator(".h-practice .h-sign");
+    await practice.scrollIntoViewIfNeeded();
+    await practice.evaluate((el) =>
+      el.addEventListener(
+        "click",
+        () => {
+          sessionStorage.setItem(
+            "testPracticeDeparture",
+            String(document.querySelector(".h-scene").scrollTop),
+          );
+        },
+        { once: true },
+      ),
+    );
+    await practice.tap();
+    await page.waitForURL("**/practice");
+    const before = await page.evaluate(() =>
+      Number(sessionStorage.getItem("testPracticeDeparture")),
+    );
+    await page.getByRole("link", { name: "Back to island" }).tap();
+    await expect(page).toHaveURL(/preview=home/);
+    await expect
+      .poll(() => scene.evaluate((el) => el.scrollTop))
+      .toBeCloseTo(before, 0);
+  } finally {
+    await context.close();
+  }
 });
