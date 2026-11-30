@@ -1,0 +1,334 @@
+@font-face {
+  font-family: "Nunito";
+  src: url("../../../game-client/public/fonts/nunito-variable.ttf")
+    format("truetype");
+  font-weight: 200 1000;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Lilita One";
+  src: url("../../../game-client/public/fonts/lilita-one.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+
+.admin-sign-in {
+  display: grid;
+  min-height: 100vh;
+  min-height: 100svh;
+  place-items: center;
+  padding: clamp(24px, 6vw, 84px);
+  color: #203a33;
+  background:
+    radial-gradient(ellipse at 19% 20%, #315e55, transparent 62%),
+    radial-gradient(ellipse at 87% 96%, #2c4943, transparent 44%), #132928;
+  font-family: "Nunito", "Segoe UI", sans-serif;
+}
+
+.sign-in-card {
+  display: grid;
+  width: min(100%, 1060px);
+  min-height: 548px;
+  grid-template-columns: 1.11fr 1fr;
+  overflow: hidden;
+  border: 1px solid #e4c78180;
+  border-radius: 22px;
+  background: #fcf6ea;
+  box-shadow: 0 28px 100px #081d1b7d;
+}
+
+.sign-in-scene {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: end;
+  overflow: hidden;
+  padding: clamp(28px, 4vw, 52px);
+  background: #365967;
+}
+
+.sign-in-island,
+.sign-in-scene::before,
+.sign-in-scene::after {
+  position: absolute;
+  pointer-events: none;
+}
+
+.sign-in-island {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 49% center;
+  filter: saturate(0.82);
+}
+
+.sign-in-scene::before {
+  z-index: 1;
+  inset: 0;
+  content: "";
+  background: linear-gradient(
+    180deg,
+    #162f3214,
+    #17323512 42%,
+    #142e36b3 75%,
+    #10252af7
+  );
+}
+
+.sign-in-scene::after {
+  z-index: 1;
+  inset: 13px;
+  border: 1px solid #fff0bb59;
+  border-radius: 12px;
+  content: "";
+}
+
+.sign-in-wordmark {
+  z-index: 2;
+  display: grid;
+  gap: 9px;
+  color: #fff1cb;
+}
+
+.sign-in-wordmark strong {
+  font-family: "Lilita One", "Nunito", sans-serif;
+  font-size: clamp(48px, 6vw, 84px);
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  line-height: 0.92;
+  text-shadow: 0 3px 16px #10282abb;
+}
+
+.sign-in-wordmark span {
+  color: #f4dd9f;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.27em;
+  text-transform: uppercase;
+}
+
+.sign-in-panel {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  padding: 42px clamp(28px, 4vw, 64px);
+  background: radial-gradient(ellipse at 15% 4%, #fffdf6, transparent 76%);
+}
+
+.sign-in-content {
+  width: min(100%, 356px);
+}
+
+.sign-in-crest {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  margin-bottom: 23px;
+  border: 1px solid #e8d7ac;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #fffcf2, #f6e9ca);
+  box-shadow: 0 3px 7px #735c3310;
+}
+
+.sign-in-crest img {
+  object-fit: contain;
+}
+
+.sign-in-content h1 {
+  margin: 0 0 6px;
+  font-size: clamp(30px, 3.1vw, 42px);
+  font-weight: 950;
+  letter-spacing: -0.045em;
+  line-height: 1.15;
+}
+
+.sign-in-subtitle,
+.sign-in-status {
+  margin: 0;
+  color: #526458;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.sign-in-form,
+.sign-in-status {
+  margin-top: 28px;
+}
+
+.sign-in-form {
+  display: grid;
+  gap: 17px;
+}
+
+.sign-in-field {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.sign-in-field label {
+  color: #30463a;
+  font-size: 14px;
+  font-weight: 850;
+}
+
+.sign-in-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 50px;
+  border: 1px solid #cdc9b7;
+  border-radius: 10px;
+  padding: 0 14px;
+  color: #203a33;
+  background: #fffdf7;
+  font-size: 16px;
+}
+
+.sign-in-field input::placeholder {
+  color: #696d62;
+}
+
+.admin-sign-in :is(input, button):focus-visible {
+  outline: 2px solid #1c7869;
+  outline-offset: 2px;
+}
+
+.sign-in-password {
+  position: relative;
+}
+
+.sign-in-password input {
+  padding-right: 50px;
+}
+
+.sign-in-password input::-ms-reveal {
+  display: none;
+}
+
+.sign-in-reveal {
+  position: absolute;
+  inset: 3px 3px 3px auto;
+  display: grid;
+  width: 44px;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  color: #526458;
+  background: transparent;
+}
+
+.sign-in-reveal:hover:not(:disabled) {
+  color: #164f44;
+  background: #e9eee4;
+}
+
+.sign-in-submit {
+  display: flex;
+  min-height: 50px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 5px;
+  border: 1px solid #145448;
+  border-radius: 10px;
+  color: #fffaf0;
+  background: linear-gradient(160deg, #246f61, #18564c);
+  box-shadow:
+    0 3px 9px #193d3522,
+    inset 0 1px #fff5d036;
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.sign-in-submit:hover:not(:disabled) {
+  background: linear-gradient(160deg, #21675a, #104b41);
+}
+
+.sign-in-submit:disabled,
+.sign-in-reveal:disabled {
+  cursor: wait;
+}
+
+.sign-in-submit svg,
+.sign-in-reveal svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.sign-in-error {
+  margin: 0;
+  border: 1px solid #ead0c2;
+  border-radius: 9px;
+  padding: 10px 12px;
+  color: #832f28;
+  background: #fff1e8;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+@media (max-width: 720px) {
+  .admin-sign-in {
+    padding: 20px 16px;
+  }
+
+  .sign-in-card {
+    width: min(100%, 470px);
+    min-height: auto;
+    grid-template-columns: minmax(0, 1fr);
+    border-radius: 17px;
+  }
+
+  .sign-in-scene {
+    min-height: clamp(136px, 34vw, 186px);
+    padding: 22px 25px;
+  }
+
+  .sign-in-island {
+    object-position: center top;
+  }
+
+  .sign-in-scene::after {
+    inset: 8px;
+    border-radius: 9px;
+  }
+
+  .sign-in-wordmark {
+    gap: 5px;
+  }
+
+  .sign-in-wordmark strong {
+    font-size: 46px;
+  }
+
+  .sign-in-wordmark span {
+    font-size: 9px;
+  }
+
+  .sign-in-panel {
+    padding: 25px clamp(21px, 7vw, 37px) 31px;
+  }
+
+  .sign-in-crest {
+    width: 43px;
+    height: 43px;
+    margin-bottom: 14px;
+    border-radius: 12px;
+  }
+
+  .sign-in-crest img {
+    width: 25px;
+    height: 25px;
+  }
+
+  .sign-in-form,
+  .sign-in-status {
+    margin-top: 23px;
+  }
+}

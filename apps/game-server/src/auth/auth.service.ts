@@ -7,6 +7,7 @@ import { AuthSettings } from "./auth.settings.js";
 import { digest, randomToken } from "./auth.security.js";
 import { GoogleProvider, type GoogleProfile } from "./google.provider.js";
 import { displayNameInput, emailInput, objectInput, passwordInput } from "./auth.validation.js";
+import { hashPassword } from "./password-hash.js";
 
 const userInclude = { profile: true, identities: { select: { provider: true } } } as const;
 type Account = Prisma.UserGetPayload<{ include: typeof userInclude }>;
@@ -45,13 +46,10 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       void this.db.authSession.deleteMany({ where: { expiresAt: { lt: new Date() } } }).catch(() => {});
     }, 3600000).unref();
   }
-  async onModuleInit(): Promise<void> { this.dummyHash = await this.hashPassword(randomToken()); }
+  async onModuleInit(): Promise<void> { this.dummyHash = await hashPassword(randomToken()); }
   onModuleDestroy(): void { clearInterval(this.attemptTimer); clearInterval(this.sessionTimer); this.attempts.clear(); }
   private pruneAttempts(): void {
     for (const [key, attempt] of this.attempts) if (attempt.expiresAt <= Date.now()) this.attempts.delete(key);
-  }
-  private hashPassword(password: string): Promise<string> {
-    return argon2.hash(password, { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
   }
   private async checkPassword(user: Account | null, password: string): Promise<boolean> {
     const matches = await argon2.verify(user?.passwordHash || this.dummyHash, password).catch(() => false);
@@ -61,7 +59,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     const input = objectInput(body, ['displayName', 'email', 'password']);
     const displayName = input.displayName === undefined ? 'Adventurer' : displayNameInput(input.displayName);
     const normalizedEmail = emailInput(input.email);
-    const passwordHash = await this.hashPassword(passwordInput(input.password, true));
+    const passwordHash = await hashPassword(passwordInput(input.password, true));
     try {
       const user = await this.db.user.create({ data: {
         normalizedEmail, passwordHash, role: 'PLAYER', status: 'ACTIVE', profile: { create: { displayName } },

@@ -6,7 +6,7 @@ import {
   switchHero,
   useSkill,
 } from "../src/index.ts";
-import { createStoryBattle, OPENING } from "../src/opening.ts";
+import { createStoryBattle, OPENING } from "../src/campaign/opening.ts";
 
 const foe = { ...OPENING[0], element: "fire", speed: 90, atk: 100 };
 const party = ["emberhorn", "coralfin", "gem"];

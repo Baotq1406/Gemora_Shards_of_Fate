@@ -674,7 +674,8 @@ button:disabled {
   gap: 10px;
   margin-top: 22px;
 }
-.account-panel-actions button {
+/* The dialog also opens inside the preview theme, which sets button text to inherit. */
+.account-panel .account-panel-actions :where(button) {
   min-height: 46px;
   padding: 8px 12px;
   border: 1px solid #446c54;

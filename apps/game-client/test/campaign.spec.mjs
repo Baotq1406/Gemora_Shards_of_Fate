@@ -85,6 +85,7 @@ test("minimal world, five realms and 50 challenges retain safe preview actions",
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/?preview=home");
   await page.getByRole("button", { name: /Adventure PvE/ }).click();
+  await expect(page).toHaveURL(/\?preview=campaign$/);
   await expect(
     page.getByRole("heading", { name: "Adventure", exact: true }),
   ).toBeVisible();
@@ -172,6 +173,8 @@ test("navigation retains scroll and selections; locked direct URLs explain acces
   await page.getByRole("button", { name: "World map", exact: true }).click();
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await page.getByRole("button", { name: /Adventure PvE/ }).click();
+  await expect(page).toHaveURL(/\?preview=campaign$/);
+  await page.getByRole("button", { name: /Whispering Woods, Nature/ }).click();
   await expect(page).toHaveURL(/realm=nature/);
   await page.reload();
   await expect(

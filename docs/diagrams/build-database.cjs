@@ -85,7 +85,7 @@ fs.writeFileSync(path.join(__dirname, 'index.html'), `<!doctype html>
 <html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gemora — Database hiện tại</title><style>
 body{margin:0;background:#f8fafc;color:#0f172a;font:17px/1.6 'Segoe UI',sans-serif}header,footer{padding:20px 32px}nav{display:flex;gap:24px;flex-wrap:wrap}a{color:#1d4ed8}main{overflow:auto;padding:0 24px}img{display:block;width:100%;min-width:1000px;height:auto}p{max-width:1000px}button{font:inherit;padding:6px 12px;border:1px solid #cbd5e1;background:white;border-radius:6px;cursor:pointer}
-</style><header><nav><a href="../DATABASE_REVIEW.md">Giải thích từng trường và đánh giá thiết kế</a><a href="auth-database.svg">SVG</a><a href="auth-database.png">PNG</a><button id="zoom">Phóng to 150%</button></nav></header>
+</style><header><nav><a href="../backend/DATABASE_REVIEW.md">Giải thích từng trường và đánh giá thiết kế</a><a href="auth-database.svg">SVG</a><a href="auth-database.png">PNG</a><button id="zoom">Phóng to 150%</button></nav></header>
 <main><img id="diagram" src="auth-database.svg" alt="User có 0 hoặc 1 PlayerProfile, 0 hoặc 1 Google AuthIdentity và 0 hoặc nhiều AuthSession; các bảng con tham chiếu User.id qua userId."></main>
 <footer><p>Bốn bảng trên phản ánh schema hiện tại. Luồng đăng nhập, xác minh mật khẩu và kiểm tra phiên sẽ được triển khai trong backend. Tài liệu giải thích đầy đủ nằm ở DATABASE_REVIEW.md.</p></footer>
 <script>let large=false;document.getElementById('zoom').onclick=()=>{large=!large;document.getElementById('diagram').style.width=large?'150%':'100%';document.getElementById('zoom').textContent=large?'Vừa chiều rộng':'Phóng to 150%';};</script></html>`);

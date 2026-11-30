@@ -1,4 +1,5 @@
-import { startPlayerPreview } from "./preview/player-preview";
+import { GameManager } from "./app/game-manager";
+import { startPlayerScreen } from "./app/player-screen";
 import { players, type Economy, type Roster } from "./api/players";
 import type { AuthProvidersResponse } from "@gemora/shared-types";
 import { auth } from "./api/auth";
@@ -39,7 +40,6 @@ let sessionVersion = 0;
 let refreshPending = false;
 let linking = false;
 let accountOpen = false;
-let gamePlayerKey = "";
 
 const state: AuthState = {
   mode: "login",
@@ -69,9 +69,7 @@ function prefillDemoLogin(): void {
     Object.assign(state.values, demoLogin);
 }
 
-let gameDispose: (() => void) | undefined;
-let gameUser = "";
-let gameReady = false;
+const game = new GameManager();
 let homeData:
   | { user: string; roster: Roster; economy: Economy; checkedDay: string }
   | undefined;
@@ -135,18 +133,9 @@ function renderLanding(): void {
       return;
     }
     const playerKey = JSON.stringify([user.player, homeData?.checkedDay]);
-    if (
-      gameDispose &&
-      gameUser === user.id &&
-      gameReady === ready &&
-      gamePlayerKey === playerKey
-    )
-      return;
-    const justCreated = gameUser === user.id && !gameReady && ready;
-    gameDispose?.();
-    gameUser = user.id;
-    gameReady = ready;
-    gamePlayerKey = playerKey;
+    const identity = { user: user.id, ready, key: playerKey };
+    if (game.matches(identity)) return;
+    const justCreated = game.wasCreating(user.id) && ready;
     uncertainCreate = false;
     const destination = ready
       ? location.pathname === "/campaign"
@@ -161,126 +150,130 @@ function renderLanding(): void {
       gameUrl.searchParams.set("realm", requestedRealm);
     }
     history.replaceState(null, "", gameUrl);
-    gameDispose = startPlayerPreview(destination, {
-      player: user.player,
-      justCreated,
-      roster: homeData?.roster,
-      economy: homeData?.economy,
-      updateHome: (roster, economy) => {
-        if (homeData?.user !== user.id) return;
-        homeData.roster = roster;
-        if (economy) homeData.economy = economy;
-      },
-      account: openAccount,
-      signOut,
-      create: async (name, avatar) => {
-        if (mutationPending) return;
-        mutationPending = true;
-        const version = ++sessionVersion;
-        try {
-          if (uncertainCreate) {
-            const restored = await auth.me();
-            if (restored.user.id !== user.id)
-              throw new ApiError(
-                401,
-                "Your account changed. Please sign in again.",
-              );
-            if (restored.user.onboardingState === "READY") {
-              session = {
-                status: "authenticated",
-                user: restored.user,
-                message: "",
-              };
-              renderLanding();
-              return;
-            }
-            uncertainCreate = false;
-          }
-          const result = await players.create(name, avatar);
-          if (version !== sessionVersion) return;
-          session = { status: "authenticated", user: result.user, message: "" };
-          renderLanding();
-        } catch (error) {
-          if (version !== sessionVersion) return;
-          if (error instanceof ApiError && error.status === 401) {
-            session = { status: "guest", user: null, message: "" };
-            renderLanding();
-            return;
-          }
-          if (
-            error instanceof ApiError &&
-            (error.status === 0 ||
-              error.status >= 500 ||
-              error.code === "PROFILE_ALREADY_COMPLETED")
-          ) {
-            uncertainCreate = true;
-            try {
-              const result = await auth.me();
-              if (version !== sessionVersion) return;
-              if (result.user.id !== user.id) {
+    game.mount(identity, () =>
+      startPlayerScreen(destination, {
+        player: user.player,
+        justCreated,
+        roster: homeData?.roster,
+        economy: homeData?.economy,
+        updateHome: (roster, economy) => {
+          if (homeData?.user !== user.id) return;
+          homeData.roster = roster;
+          if (economy) homeData.economy = economy;
+        },
+        account: openAccount,
+        signOut,
+        create: async (name, avatar) => {
+          if (mutationPending) return;
+          mutationPending = true;
+          const version = ++sessionVersion;
+          try {
+            if (uncertainCreate) {
+              const restored = await auth.me();
+              if (restored.user.id !== user.id)
+                throw new ApiError(
+                  401,
+                  "Your account changed. Please sign in again.",
+                );
+              if (restored.user.onboardingState === "READY") {
                 session = {
                   status: "authenticated",
-                  user: result.user,
-                  message: "",
-                };
-                renderLanding();
-                return;
-              }
-              if (result.user.onboardingState === "READY") {
-                session = {
-                  status: "authenticated",
-                  user: result.user,
+                  user: restored.user,
                   message: "",
                 };
                 renderLanding();
                 return;
               }
               uncertainCreate = false;
-            } catch {
-              /* Keep reconciliation required before another write. */
             }
-          }
-          throw error;
-        } finally {
-          mutationPending = false;
-        }
-      },
-      avatar: async (key) => {
-        const version = ++sessionVersion;
-        mutationPending = true;
-        try {
-          let player;
-          try {
-            player = (await players.avatar(key)).player;
+            const result = await players.create(name, avatar);
+            if (version !== sessionVersion) return;
+            session = {
+              status: "authenticated",
+              user: result.user,
+              message: "",
+            };
+            renderLanding();
           } catch (error) {
+            if (version !== sessionVersion) return;
+            if (error instanceof ApiError && error.status === 401) {
+              session = { status: "guest", user: null, message: "" };
+              renderLanding();
+              return;
+            }
             if (
               error instanceof ApiError &&
-              (error.status === 0 || error.status >= 500)
-            )
-              player = (await players.home()).player;
-            else throw error;
+              (error.status === 0 ||
+                error.status >= 500 ||
+                error.code === "PROFILE_ALREADY_COMPLETED")
+            ) {
+              uncertainCreate = true;
+              try {
+                const result = await auth.me();
+                if (version !== sessionVersion) return;
+                if (result.user.id !== user.id) {
+                  session = {
+                    status: "authenticated",
+                    user: result.user,
+                    message: "",
+                  };
+                  renderLanding();
+                  return;
+                }
+                if (result.user.onboardingState === "READY") {
+                  session = {
+                    status: "authenticated",
+                    user: result.user,
+                    message: "",
+                  };
+                  renderLanding();
+                  return;
+                }
+                uncertainCreate = false;
+              } catch {
+                /* Keep reconciliation required before another write. */
+              }
+            }
+            throw error;
+          } finally {
+            mutationPending = false;
           }
-          if (version !== sessionVersion || session.user?.id !== user.id)
-            throw new Error("Session changed.");
-          session.user.player = player;
-          return player;
-        } catch (error) {
-          if (error instanceof ApiError && error.status === 401) {
-            session = { status: "guest", user: null, message: "" };
-            renderLanding();
+        },
+        avatar: async (key) => {
+          const version = ++sessionVersion;
+          mutationPending = true;
+          try {
+            let player;
+            try {
+              player = (await players.avatar(key)).player;
+            } catch (error) {
+              if (
+                error instanceof ApiError &&
+                (error.status === 0 || error.status >= 500)
+              )
+                player = (await players.home()).player;
+              else throw error;
+            }
+            if (version !== sessionVersion || session.user?.id !== user.id)
+              throw new Error("Session changed.");
+            session.user.player = player;
+            return player;
+          } catch (error) {
+            if (error instanceof ApiError && error.status === 401) {
+              session = { status: "guest", user: null, message: "" };
+              renderLanding();
+            }
+            throw error;
+          } finally {
+            mutationPending = false;
           }
-          throw error;
-        } finally {
-          mutationPending = false;
-        }
-      },
-    });
+        },
+      }),
+    );
 
     return;
   }
-  gameDispose?.();
-  gameDispose = undefined;
-  gameUser = "";
+  game.clear();
   homeData = undefined;
   if (location.pathname !== "/") history.replaceState(null, "", "/");
   app.innerHTML = `
@@ -329,7 +322,7 @@ function closeAuthModal(): void {
   modalRoot = null;
   document.body.classList.remove("modal-open");
   document.removeEventListener("keydown", handleModalKeydown);
-  if (gameDispose)
+  if (game.active)
     app.querySelector<HTMLButtonElement>('[data-info="Account"]')?.focus();
   else playButton?.focus();
 }
@@ -843,7 +836,7 @@ async function refreshSession(): Promise<void> {
   const next = await readSession();
   refreshPending = false;
   if (version !== sessionVersion) return;
-  if (next.status === "error" && gameDispose) {
+  if (next.status === "error" && game.active) {
     notice = next.message;
     gameNotice(notice, () => void refreshSession());
     return;

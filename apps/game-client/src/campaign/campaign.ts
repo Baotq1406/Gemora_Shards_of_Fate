@@ -1,7 +1,7 @@
 import "./campaign.css";
 import "./minimal.css";
 import "./islands.css";
-import "../map-header.css";
+import "./map-header.css";
 import "./woods-map.css";
 import {
   realms,
@@ -18,7 +18,7 @@ import {
   woodsEncounters,
   previewTeam,
 } from "./woods-demo";
-import { petArt } from "../board/pet-art";
+import { petArt } from "../battle/effects/pet-art";
 import { isBattleSpecies } from "@gemora/game-core/catalog";
 const art = "/art/campaign/";
 const symbols: Record<string, string> = {
@@ -98,20 +98,12 @@ function header(world: boolean, index = 0, roster?: Roster): string {
   return `<header class="d-header${world ? " map-header" : ""}"><button class="d-back d-wood${world ? " map-control" : ""}" data-action="${world ? "home" : "world"}" aria-label="${world ? "Home" : "World map"}" title="${world ? "Home" : "World map"}">${icon("back")}</button><h1 tabindex="-1" ${world ? 'class="d-world-logo map-brand" aria-label="Adventure"' : ""}>${icon(world ? "gem" : r.id)} ${world ? "<span>GEMORA</span>" : r.name}</h1><div class="d-header-right${world ? " map-tools" : ""}">${!world && index === 0 && import.meta.env.DEV && !woodsDemoActive() ? `<a class="d-preview-pill" href="${demoMap}">Test all 10</a>` : ""}${world ? "" : woodsDemoActive() && index === 0 ? "Demo" : `<span class="d-compact-progress" aria-label="${regionCleared(index, roster?.openingCleared)} of 10 cleared">${regionCleared(index, roster?.openingCleared)}/10</span>`}${roster || (!world && index === 0 && woodsDemoActive()) ? "" : `<button class="d-preview-pill${world ? " map-control" : ""}" data-action="preview-info" aria-label="About this preview"><span class="map-control-label">Preview</span> ${icon("info")}</button>`}</div></header>`;
 }
 function worldMarkup(roster?: Roster): string {
-  // Route endpoints use the very same percentages as the island buttons.
-  const route = realms
-    .map(({ island: { x, y } }, i) => {
-      if (!i) return `M${x * 10} ${y * 6.6}`;
-      const prev = realms[i - 1].island;
-      return `Q${prev.x * 10} ${y * 6.6} ${x * 10} ${y * 6.6}`;
-    })
-    .join(" ");
-  return `${header(true, 0, roster)}<section class="d-world d-layered-world" aria-label="World map"><div class="d-world-scene"><svg class="d-world-route" viewBox="0 0 1000 660" preserveAspectRatio="none" aria-hidden="true"><path d="${route}"/></svg><ol class="d-world-regions" aria-label="Elemental realms">${realms
+  return `${header(true, 0, roster)}<section class="d-world d-layered-world" aria-label="World map"><div class="d-world-scene"><svg class="d-world-route" aria-hidden="true"><path/></svg><ol class="d-world-regions" aria-label="Elemental realms">${realms
     .map((r, i) => {
       const cleared = regionCleared(i, roster?.openingCleared);
       const layout = r.island,
         open = regionOpen(i, roster?.openingCleared);
-      return `<li style="--island-x:${layout.x}%;--island-y:${layout.y}%;--island-size:${layout.size}%;--realm-color:${r.color}"><button class="d-island-label ${open ? "is-open" : "is-locked"}" data-realm="${r.id}" aria-label="${r.name}, ${r.element}, ${open ? `${cleared} of 10 cleared` : "locked"}" aria-haspopup="${open ? "false" : "dialog"}"><svg class="d-island-hit" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="${layout.shape}"/></svg><span class="d-island-visual"><img class="d-island-art" src="${art}island-${r.id}-v2.webp" loading="${i === 0 ? "eager" : "lazy"}" decoding="async" srcset="${art}island-${r.id}-v2-small.webp 512w, ${art}island-${r.id}-v2.webp 1024w" sizes="(max-width: 700px) 82vw, 34vw" width="1024" height="1024" alt="" draggable="false">${open ? "" : lockArt()}<span class="d-island-name">${icon(r.id)}<strong>${r.name}</strong>${open ? `<span class="d-island-count">${cleared === 10 ? icon("check") : `${cleared}/10`}</span>` : ""}</span></span></button></li>`;
+      return `<li style="--island-x:${layout.x}%;--island-y:${layout.y}%;--island-size:${layout.size};--realm-color:${r.color}"><button class="d-island-label ${open ? "is-open" : "is-locked"}" data-realm="${r.id}" aria-label="${r.name}, ${r.element}, ${open ? `${cleared} of 10 cleared` : "locked"}" aria-haspopup="${open ? "false" : "dialog"}"><svg class="d-island-hit" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="${layout.shape}"/></svg><span class="d-island-visual"><img class="d-island-art" src="${art}island-${r.id}-v2.webp" loading="${i === 0 ? "eager" : "lazy"}" decoding="async" srcset="${art}island-${r.id}-v2-small.webp 512w, ${art}island-${r.id}-v2.webp 1024w" sizes="(max-width: 700px) 82vw, 34vw" width="1024" height="1024" alt="" draggable="false"><span class="d-island-name">${icon(r.id)}<strong>${r.name}</strong>${open ? `<span class="d-island-count">${cleared === 10 ? icon("check") : `${cleared}/10`}</span>` : lockArt()}</span></span></button></li>`;
     })
     .join(
       "",
@@ -316,7 +308,29 @@ export function bindCampaign(
     },
     { signal },
   );
+  // The route follows the laid-out hit areas across desktop, tablet and phone layouts.
+  const routeObserver = new ResizeObserver(([entry]) => {
+    const scene = entry.target;
+    const origin = scene.getBoundingClientRect();
+    const centers = Array.from(
+      scene.querySelectorAll(".d-island-hit"),
+      (hit) => {
+        const box = hit.getBoundingClientRect();
+        return {
+          x: box.left + box.width / 2 - origin.left,
+          y: box.top + box.height / 2 - origin.top,
+        };
+      },
+    );
+    const path = centers.map(({ x, y }, i) =>
+      i === 0 ? `M${x} ${y}` : `Q${centers[i - 1].x} ${y} ${x} ${y}`,
+    );
+    scene
+      .querySelector(".d-world-route path")
+      ?.setAttribute("d", path.join(" "));
+  });
   const draw = () => {
+    routeObserver.disconnect();
     cancelAnimationFrame(frame);
     realmIndex = realms.findIndex(
       (r) => r.id === new URL(location.href).searchParams.get("realm"),
@@ -339,6 +353,8 @@ export function bindCampaign(
         ? worldMarkup(state.roster)
         : regionMarkup(realmIndex, state.roster)) +
       `<dialog class="d-dialog" aria-labelledby="d-detail-title"><div class="d-dialog-toolbar"><button class="d-dialog-close d-wood" aria-label="Close details">${icon("close")}</button></div><div class="d-dialog-content"></div></dialog>`;
+    const scene = host.querySelector(".d-world-scene");
+    if (scene) routeObserver.observe(scene);
     sheet = host.querySelector<HTMLDialogElement>(".d-dialog")!;
     if (realmIndex >= 0) {
       const selected = state.selections![realms[realmIndex].id];
@@ -612,6 +628,7 @@ export function bindCampaign(
   return () => {
     cancelAnimationFrame(frame);
     saveScroll();
+    routeObserver.disconnect();
     controller.abort();
     if (sheet?.open) sheet.close();
     document.body.classList.remove("d-modal-open");

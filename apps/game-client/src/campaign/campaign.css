@@ -249,7 +249,6 @@
   filter: drop-shadow(0 1px #785637);
 }
 .d-realm-tabs button[aria-current="page"] {
-  background: #ffe28a;
   outline: 2px solid #fff7ba;
   outline-offset: 2px;
 }

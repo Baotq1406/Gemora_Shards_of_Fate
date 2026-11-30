@@ -11,6 +11,7 @@
     "build": "npm run lint && tsc && vite build"
   },
   "dependencies": {
+    "@gemora/game-core": "0.0.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1"
   },

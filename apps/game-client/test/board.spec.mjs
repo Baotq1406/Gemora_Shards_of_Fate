@@ -1,12 +1,13 @@
 import { test, expect } from "@playwright/test";
 import {
   createPractice,
+  createLesson,
   expireTurn,
   legalMoves,
   swapTiles,
   switchHero,
 } from "../../../packages/game-core/src/index.ts";
-import { createOpeningBattle } from "../../../packages/game-core/src/opening.ts";
+import { createOpeningBattle } from "../../../packages/game-core/src/campaign/opening.ts";
 async function settle(page) {
   await expect(page.locator("#b-board")).toHaveAttribute("aria-busy", "false");
 }
@@ -57,85 +58,84 @@ test("Pixi and DOM resolve the same cascade and context loss preserves the pract
   await expect(page.locator("#b-turn")).toHaveText("3");
 });
 
-async function startDrill(page, drill) {
-  await page.goto("/practice");
+async function startDrill(page, drill, renderer = "pixi") {
+  await page.goto("/practice?renderer=" + renderer);
   await page.locator("[data-settings]").click();
   await page.locator('[name="drill"]').selectOption(drill);
   await page.getByRole("button", { name: "Apply & train" }).click();
 }
 
-test("Burst drill displays the center bonus and pays it with the other swords", async ({ page }) => {
-  await startDrill(page, "burst");
+for (const renderer of ["dom", "pixi"]) {
+  for (const drill of ["row", "column", "burst", "prism"]) {
+    test(renderer + " activates the " + drill + " direct match before turn handoff", async ({ page }) => {
+      const errors = [];
+      page.on("pageerror", error => errors.push(error.message));
+      if (renderer === "pixi") await page.setViewportSize({ width: 390, height: 844 });
+      await startDrill(page, drill, renderer);
+      await expect(page.locator("#b-board")).toHaveAttribute("data-renderer", renderer);
+      await expect(page.locator('[data-special="none"]')).toHaveCount(49);
+      const {state, move} = createLesson(drill);
+      const expected = swapTiles(state, ...move);
+      await page.locator('[data-cell="' + move[0] + '"]').click();
+      await page.locator('[data-cell="' + move[1] + '"]').click();
+      const createsDouble = drill === "row" || drill === "column";
+      const double = page.locator('[data-special="double"]');
+      if (createsDouble) {
+        await expect(double).toHaveCount(1);
+        await expect(double).toHaveAccessibleName(/Double value \(×2\)/);
+      } else {
+        await expect(page.locator('[data-match-special="' + drill + '"]')).toHaveAccessibleName(
+          drill === "prism" ? "Fate Prism" : "Burst 3x3"
+        );
+      }
+      await settle(page);
+      await expect(page.locator("#b-turn")).toHaveText("2");
+      await expect(double).toHaveCount(createsDouble ? 1 : 0);
+      expect(await page.locator("[data-cell]").evaluateAll(cells => cells.map(cell => Number(cell.dataset.tile))))
+        .toEqual(expected.state.board.map(tile => tile.id));
+      expect(errors).toEqual([]);
+      await page.locator("[data-reset]").click();
+      await expect(page.locator('[data-special="none"]')).toHaveCount(49);
+      await expect(page.locator("#b-turn")).toHaveText("1");
+    });
+  }
+}
+
+test("Prism sends mana from the whole board after cascades and preserves skill buttons", async ({ page }) => {
+  await startDrill(page, "prism");
+  await expect(page.locator("#b-board")).toHaveAttribute("data-renderer", "pixi");
+  await page.evaluate(() => { window.practiceSkill = document.querySelector("[data-skill]"); });
   await page.locator('[data-cell="31"]').click();
   await page.locator('[data-cell="24"]').click();
-  await expect(page.locator('[data-cell="22"] .b-burst-bonus')).toHaveAccessibleName("Bonus Dragon Sword +1");
-  await expect(page.locator('.b-reward-chip[aria-label="Dragon Sword ×6"]')).toBeVisible();
-  await settle(page);
-  await expect(page.locator("#b-turn")).toHaveText("2");
-  await page.locator("[data-reset]").click();
-  await expect(page.locator('[data-cell="22"]')).toHaveAttribute("data-special", "burst");
-});
-
-test("dragging a Prism previews its starting targets and lets the player cancel or confirm", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await startDrill(page, "prism");
-  const source = page.locator('[data-cell="23"]');
-  const neighbor = page.locator('[data-cell="24"]');
-  const count = await page.locator('[data-kind="mana"]').count();
-  const center = async (loc) => {
-    const box = await loc.boundingBox();
-    return [box.x + box.width / 2, box.y + box.height / 2];
-  };
-  await page.mouse.move(...await center(source));
-  await page.mouse.down();
-  await page.mouse.move(...await center(neighbor), { steps: 8 });
-  await expect(page.locator(".b-prism-hit")).toHaveCount(count);
-  await page.mouse.up();
-  await expect(page.locator(".b-prism-caption")).toContainText(`Mana ×${count}`);
-  await expect(page.locator("#b-turn")).toHaveText("1");
-  await page.keyboard.press("Escape");
-  await expect(page.locator(".b-prism-hit")).toHaveCount(0);
-  await source.focus();
-  await page.keyboard.press("Enter");
-  await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("Enter");
-  await expect(neighbor).toHaveClass(/b-prism-target/);
-  await page.keyboard.press("Enter");
-  await settle(page);
-  await expect(page.locator("#b-turn")).toHaveText("2");
-  await expect(page.locator(".b-prism-hit")).toHaveCount(0);
-});
-
-test("Prism sends mana after cascades and keeps the same skill buttons through payout", async ({ page }) => {
-  await startDrill(page, "prism");
-  await expect(page.locator("#b-board")).toHaveAttribute("data-renderer","pixi");
-  await page.evaluate(() => { window.practiceSkill=document.querySelector("[data-skill]"); });
-  await page.locator('[data-cell="23"]').click();
-  await page.locator('[data-cell="24"]').click();
-  await page.locator('[data-cell="24"]').click();
-  await page.waitForSelector(".b-mana-flight", {state:"attached"});
-  await expect(page.locator(".b-reward-chip.current")).toHaveAttribute("aria-label", /^Storm Crystal/);
+  await page.waitForSelector(".b-mana-flight", { state: "attached" });
+  await expect(page.locator(".b-reward-chip.current")).toHaveAttribute("aria-label", "Storm Crystal ×14");
   await page.locator("[data-motion]").click();
   await settle(page);
   await expect(page.locator(".b-mana-flight,.b-board-still")).toHaveCount(0);
-  await expect(page.locator("#b-turn")).toHaveText("2");
-  expect(await page.evaluate(()=>window.practiceSkill===document.querySelector("[data-skill]"))).toBe(true);
+  await expect(page.locator('[data-mana="0"]')).toContainText("100/100");
+  expect(await page.evaluate(() => window.practiceSkill === document.querySelector("[data-skill]"))).toBe(true);
 });
-test("touch can change the Prism target before spending the turn", async ({ browser }) => {
+
+test("touch and keyboard complete a direct Prism match in one swap and show the current rules", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
   const page = await context.newPage();
   await startDrill(page, "prism");
-  await page.locator('[data-cell="23"]').tap();
+  await page.locator('[data-cell="31"]').tap();
   await page.locator('[data-cell="24"]').tap();
-  await expect(page.locator(".b-prism-caption")).toContainText("Mana");
-  const target = page.locator('[data-cell="22"]');
-  await target.tap();
-  await expect(target).toHaveClass(/b-prism-target/);
-  await expect(page.locator(".b-prism-caption")).not.toContainText("Mana");
-  await expect(page.locator("#b-turn")).toHaveText("1");
-  await target.tap();
   await settle(page);
   await expect(page.locator("#b-turn")).toHaveText("2");
+  await expect(page.locator('[data-kind="prism"]')).toHaveCount(0);
+  await expect(page.locator('[data-mana="0"]')).toContainText("100/100");
+  await page.locator("[data-reset]").click();
+  await page.locator('[data-cell="31"]').focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await settle(page);
+  await expect(page.locator("#b-turn")).toHaveText("2");
+  await page.getByText("Match rules", { exact: true }).click();
+  await expect(page.locator(".b-match-guide")).toContainText("all sigils of the matched kind");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await context.close();
 });
 
@@ -632,19 +632,21 @@ test("formation validation and reset preserve single-pet setup; practice remains
 test("woods knockout opens the mobile reserve picker and resumes the battle", async ({ page }) => {
   await page.setViewportSize({ width: 430, height: 850 });
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install();
   // With only one living reserve the rules deploy it automatically. This fixture
   // explicitly brings two reserves so the player has a real choice after the KO.
   await page.addInitScript(() => sessionStorage.setItem("gemora.preview.team", "gem,leafwing,emberhorn"));
   await page.goto("/?preview=campaign&realm=nature&demo=woods&battle=8");
-  // On this encounter's seeded board, these moves let the enemy knock out Gem.
-  const moves = [[18,25],[5,12],[12,13],[10,11],[16,17],[16,23],[22,29],[4,11],[20,27],[23,30],[31,32],[12,19],[16,17],[20,27],[31,38],[36,37],[11,12]];
-  for (const [from, to] of moves) {
-    const target = page.locator('[data-cell="' + to + '"]');
-    await page.locator('[data-cell="' + from + '"]').click();
-    await target.click();
-    if (await target.evaluate(el => el.classList.contains("b-prism-target"))) await target.click();
+  // Let the enemy act through real turn timeouts. A fixed swap transcript becomes
+  // stale when the enemy policy changes, although the reserve picker still works.
+  let battle = createOpeningBattle(8, ["gem", "leafwing", "emberhorn"]);
+  for (let turn = 0; battle.heroes[0].hp > 0 && turn < 30; turn++) {
+    battle = expireTurn(battle).state;
+    await page.clock.fastForward(45000);
     await settle(page);
+    await expect(page.locator("#b-turn")).toHaveText(String(battle.turn));
   }
+  expect(battle.heroes[0].hp).toBe(0);
   await expect(page.locator("[data-cell]").first()).toBeDisabled();
   await expect(page.locator(".b-switch-label")).toHaveText("Choose a pet");
   await page.locator('[data-actor="2"]').click();

@@ -68,7 +68,11 @@ export const players = {
       { stage },
     ),
   completeOpening: (stage: number, moves: OpeningMove[], battleId?: string) =>
-    request<Roster>("/players/me/opening/complete", { stage, moves, battleId }),
+    request<Roster & { reward?: "leafwing" }>("/players/me/opening/complete", {
+      stage,
+      moves,
+      battleId,
+    }),
   avatar: (avatarKey: string) =>
     request<{ player: PlayerIdentity }>("/players/me/avatar", { avatarKey }),
   saveTeam: (

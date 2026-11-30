@@ -7,7 +7,7 @@ cho phép User.passwordHash NULL và áp dụng migration mới vào gemora_dev.
 12/12 test tích hợp đạt; đã kiểm chứng nâng cấp giữ dữ liệu cũ và dựng DB sạch.
 Phần database trong mục 4 đã triển khai.
 
-**Tiến độ API 05/11/2026:** đã có register/login/me/logout, Google start/callback/link và proxy cho game-client. Kiểm thử HTTP với database riêng và xác minh chữ ký Google bằng khóa thử đã đạt. Giao diện đang chờ nối API. Xác minh Google thật cần OAuth client của dự án. Xem [hướng dẫn cấu hình và thử API](../docs/AUTH_SETUP.md).
+**Tiến độ API 05/11/2026:** đã có register/login/me/logout, Google start/callback/link và proxy cho game-client. Kiểm thử HTTP với database riêng và xác minh chữ ký Google bằng khóa thử đã đạt. Giao diện đang chờ nối API. Xác minh Google thật cần OAuth client của dự án. Xem [hướng dẫn cấu hình và thử API](../docs/backend/AUTH_SETUP.md).
 
 Kế hoạch này thay thế phạm vi auth trong [kế hoạch trước](prd-auth-and-database-migrations.md). Google nằm trong đợt đầu theo yêu cầu mới. Các mục JWT/access-refresh token và Google ở giai đoạn sau trong tài liệu tổng thể không áp dụng cho đợt auth này.
 
@@ -231,4 +231,4 @@ Kiểm tra trình duyệt: đăng ký local; local login sai/đúng; Google mớ
 - Thời hạn 7 ngày và chính sách một Google/User là mặc định đề xuất, có thể điều chỉnh trước khi viết migration/API.
 - Trước public: bổ sung xác minh email local, khôi phục tài khoản, điều khoản/quyền riêng tư và hoàn tất cấu hình phát hành Google phù hợp. Không tự gộp tài khoản local chưa xác minh chỉ dựa vào email Google.
 
-Tài liệu liên quan: [schema đang chạy](../apps/game-server/prisma/schema.prisma), [đánh giá database hiện tại](../docs/DATABASE_REVIEW.md), [hướng dẫn backend](../apps/game-server/README.md).
+Tài liệu liên quan: [schema đang chạy](../apps/game-server/prisma/schema.prisma), [đánh giá database hiện tại](../docs/backend/DATABASE_REVIEW.md), [hướng dẫn backend](../apps/game-server/README.md).

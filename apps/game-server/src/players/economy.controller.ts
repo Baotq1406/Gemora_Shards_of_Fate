@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, Inject, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiQuery, ApiTags } from '@nestjs/swagger';
 import { isPetSpecies } from '@gemora/game-core/catalog';
-import { ApiContract, object } from '../api-contracts.js';
+import { ApiContract, object } from '../api/api-contracts.js';
 import { AuthSecurity } from '../auth/auth.security.js';
 import { SessionGuard, type AuthenticatedRequest } from '../auth/session.guard.js';
 import { objectInput } from '../auth/auth.validation.js';

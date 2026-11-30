@@ -136,7 +136,7 @@ Mở http://localhost:8081. Nếu cổng 8081 đang bận, Vite có thể chọn
 6. Với tài khoản mới, đặt tên nhân vật 3–16 ký tự ở màn tạo nhân vật rồi chọn **Let's play** để vào Home. Tên phải hợp lệ và chưa bị sử dụng.
 7. Tải lại trang để kiểm tra khôi phục phiên. Có thể đăng xuất qua **Account → Sign out**.
 
-Đăng nhập Google là tùy chọn. Làm theo [hướng dẫn cấu hình Google](AUTH_SETUP.md), điền Client ID/Secret và dùng redirect URI `http://localhost:8080/api/v1/auth/google/callback`. Khởi động lại API sau khi đổi `.env`. `google: true` chỉ thể hiện đã có cấu hình; cần thử đăng nhập để xác nhận thông tin OAuth hợp lệ.
+Đăng nhập Google là tùy chọn. Làm theo [hướng dẫn cấu hình Google](backend/AUTH_SETUP.md), điền Client ID/Secret và dùng redirect URI `http://localhost:8080/api/v1/auth/google/callback`. Khởi động lại API sau khi đổi `.env`. `google: true` chỉ thể hiện đã có cấu hình; cần thử đăng nhập để xác nhận thông tin OAuth hợp lệ.
 
 ## 5. Mở lại hằng ngày và cập nhật mã nguồn
 
@@ -166,7 +166,7 @@ Sau đó khởi động lại các app theo mục 3. Migration đồng bộ cấ
 
 Build UI tạo thư mục `dist` trong từng app, không tự mở web server. Để dùng local theo hướng dẫn này, chạy các lệnh `dev`. Không chạy `dev:server` và `start:server` cùng lúc trên cổng 3000. Tài liệu này không thay thế hướng dẫn triển khai production.
 
-Test tích hợp cần database riêng có tên kết thúc bằng `_test`; xem [hướng dẫn backend](../apps/game-server/README.md) và [hướng dẫn kiểm thử auth](AUTH_SETUP.md). Không trỏ test vào `gemora_dev`.
+Test tích hợp cần database riêng có tên kết thúc bằng `_test`; xem [hướng dẫn backend](../apps/game-server/README.md) và [hướng dẫn kiểm thử auth](backend/AUTH_SETUP.md). Không trỏ test vào `gemora_dev`.
 
 ## 7. Xử lý lỗi thường gặp
 
@@ -191,4 +191,4 @@ Nếu chủ động đổi cổng API, cập nhật cả `PORT` trong `.env` và
 - [README dự án](../README.md)
 - [Cấu trúc dự án](PROJECT_STRUCTURE.md)
 - [Database và migration backend](../apps/game-server/README.md)
-- [Đăng nhập email và cấu hình Google](AUTH_SETUP.md)
+- [Đăng nhập email và cấu hình Google](backend/AUTH_SETUP.md)

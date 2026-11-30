@@ -1,0 +1,153 @@
+.b-victory {
+  box-sizing: border-box;
+  width: min(550px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 32px clamp(8px, 3vw, 26px) 10px;
+  border: 0;
+  margin: auto;
+  background: transparent;
+  color: #fff1c2;
+  text-align: center;
+}
+
+.b-victory::backdrop {
+  background: rgb(0 0 0 / 62%);
+}
+
+.b-victory-crest {
+  position: relative;
+  isolation: isolate;
+  margin: 0 auto;
+  max-width: 460px;
+}
+
+.b-victory-crest::before,
+.b-victory-crest::after {
+  position: absolute;
+  z-index: -1;
+  top: -12px;
+  width: 36%;
+  height: 100%;
+  content: "";
+  background: linear-gradient(145deg, #f2cb72 5%, #347e71 35%, #123a38 74%);
+  clip-path: polygon(0 0, 29% 16%, 52% 38%, 62% 28%, 100% 66%, 95% 100%, 47% 82%, 23% 63%, 7% 34%);
+}
+
+.b-victory-crest::before { left: 0; }
+.b-victory-crest::after { right: 0; transform: scaleX(-1); }
+
+.b-victory h2 {
+  position: relative;
+  width: min(74%, 330px);
+  margin: auto;
+  padding: clamp(13px, 2.5vw, 21px) 0;
+  border: 2px solid #edc977;
+  border-radius: 38px 38px 50% 50% / 22px 22px 16px 16px;
+  outline: none;
+  background: linear-gradient(#265954, #102d2d);
+  box-shadow: inset 0 0 0 4px #554827, 0 5px #65401f, 0 10px 36px #001c18;
+  color: #fff0b3;
+  font: 800 clamp(32px, 9vw, 60px) / 1 Georgia, serif;
+  text-shadow: 0 3px #65401f;
+  letter-spacing: .04em;
+}
+
+.b-victory-crystal {
+  position: absolute;
+  z-index: 1;
+  top: -26px;
+  left: calc(50% - 17px);
+  width: 34px;
+  height: 39px;
+  background: conic-gradient(from 40deg, #b9fff0, #26b6a8, #0b6a72, #59e4cf, #b9fff0);
+  clip-path: polygon(50% 0, 100% 44%, 50% 100%, 0 44%);
+}
+
+.b-victory-stars {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(8px, 2vw, 18px);
+  margin: 15px auto 12px;
+  filter: drop-shadow(0 4px 0 #613c1f) drop-shadow(0 0 12px #f5ba434d);
+}
+
+.b-victory-stars span {
+  width: clamp(40px, 12vw, 62px);
+  aspect-ratio: 1;
+  background: #68716a;
+  clip-path: polygon(50% 0, 65% 32%, 100% 38%, 75% 63%, 81% 98%, 50% 81%, 19% 98%, 25% 63%, 0 38%, 35% 32%);
+}
+
+.b-victory-stars span.earned {
+  background: conic-gradient(from 16deg, #ffe3a1, #fbb845, #dc8427, #ffce61, #fff4c4, #ffe3a1);
+}
+
+.b-victory-stars span:nth-child(2) {
+  width: clamp(50px, 15vw, 76px);
+  margin-top: -9px;
+}
+
+.b-victory-message {
+  margin: 0 0 14px;
+  text-shadow: 0 2px 5px #000;
+}
+
+.b-victory-message:empty,
+.b-victory-actions:empty { display: none; }
+
+.b-victory-actions {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+}
+
+.b-victory-actions :is(a, button) {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  box-sizing: border-box;
+  min-height: 46px;
+  padding: 8px 12px;
+  border: 1px solid #b49a68;
+  border-radius: 10px;
+  background: #1e3d39;
+  box-shadow: 0 3px #132925;
+  color: #fff1c2;
+  font: inherit;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.b-victory-actions .b-victory-primary {
+  background: linear-gradient(#ffdf89, #e8ab49);
+  box-shadow: 0 3px #895522;
+  color: #342517;
+}
+
+.b-victory-actions :is(a, button):hover { filter: brightness(1.12); }
+.b-victory-actions :is(a, button):focus-visible { outline: 2px solid #fff1c2; outline-offset: 3px; }
+
+@media (max-width: 540px) {
+  .b-victory-actions { flex-wrap: wrap; }
+  .b-victory-actions .b-victory-primary { order: -1; flex-basis: 100%; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .b-victory-motion::backdrop { animation: b-victory-fade 180ms ease-out both; }
+  .b-victory-motion .b-victory-crest { animation: b-victory-unfold 240ms 180ms ease-out both; }
+  .b-victory-motion .b-victory-crystal { animation: b-victory-glint 330ms 230ms ease-out; }
+  .b-victory-motion .b-victory-stars span { animation: b-victory-star 230ms 420ms both; }
+  .b-victory-motion .b-victory-stars span:nth-child(2) { animation-delay: 520ms; }
+  .b-victory-motion .b-victory-stars span:nth-child(3) { animation-delay: 620ms; }
+}
+
+@keyframes b-victory-fade { from { opacity: 0; } }
+@keyframes b-victory-unfold { from { opacity: 0; transform: scale(.55, .92); } }
+@keyframes b-victory-glint { 35% { filter: brightness(1.85); } }
+@keyframes b-victory-star {
+  from { opacity: 0; transform: scale(.55); }
+  64% { opacity: 1; transform: scale(1.16); }
+  to { opacity: 1; transform: scale(1); }
+}

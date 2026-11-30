@@ -19,6 +19,8 @@ if (!process.env.TEST_DATABASE_URL || !new URL(process.env.TEST_DATABASE_URL).pa
 }
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 process.env.APP_ORIGIN = 'http://localhost:8080';
+const adminOrigin = 'http://localhost:8081';
+process.env.ADMIN_ORIGIN = adminOrigin;
 process.env.GOOGLE_CLIENT_ID = 'test-client';
 process.env.GOOGLE_CLIENT_SECRET = 'test-secret';
 process.env.GOOGLE_REDIRECT_URI = 'http://localhost:8080/api/v1/auth/google/callback';
@@ -196,6 +198,37 @@ beforeEach(async () => {
 });
 afterEach(async () => { await app.close(); });
 after(async () => { await db.user.deleteMany({ where: { normalizedEmail: { startsWith: prefix } } }); await db.$disconnect(); });
+
+test('dashboard origin permits login/logout and admin access follows the database role', async () => {
+  const admin = new Browser();
+  const player = new Browser();
+  const visitor = new Browser();
+  const adminMe = '/../admin/me';
+  const adminEmail = email();
+  const adminUser = await db.user.create({
+    data: { normalizedEmail: adminEmail, passwordHash: await argon2.hash(password), role: 'ADMIN' },
+  });
+  const playerUser = await register(player);
+  await login(player, playerUser.email);
+  assert.equal((await player.request('/me')).status, 200);
+  assert.equal((await player.request(adminMe)).status, 403);
+  assert.equal((await visitor.request(adminMe)).status, 401);
+
+  assert.equal((await visitor.request('/register', 'POST', { email: email(), password }, adminOrigin)).status, 403);
+  assert.equal((await player.request('/google/link', 'POST', { password }, adminOrigin)).status, 403);
+  const body = { email: adminEmail, password };
+  assert.equal((await admin.request('/login', 'POST', body, 'http://localhost:8082')).status, 403);
+  assert.equal((await admin.request('/login', 'POST', body, adminOrigin)).status, 200);
+  const response = await admin.request(adminMe);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await response.json(), { admin: { id: adminUser.id, email: adminEmail, role: 'ADMIN' } });
+
+  await db.user.update({ where: { id: adminUser.id }, data: { role: 'PLAYER' } });
+  assert.equal((await admin.request(adminMe)).status, 403);
+  assert.equal((await admin.request('/logout', 'POST', {}, adminOrigin)).status, 204);
+  assert.equal((await admin.request(adminMe)).status, 401);
+});
 
 test('registration validates input, normalizes email, hashes password and does not grant admin', async () => {
   const browser = new Browser(), address = email();

@@ -114,6 +114,41 @@ test('Google linking confirms password and handles conflict safely', async ({ pa
   await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
 });
 
+for (const width of [390, 1440]) {
+  test(`home scenery and account button colors at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    let google = true;
+    await mockApi(page, {
+      me: route => route.fulfill({ json: { user } }),
+      providers: route => route.fulfill({ json: { password: true, google } }),
+    });
+    for (google of [true, false]) {
+      await page.goto('/home');
+      const header = page.locator('.h-header');
+      await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(header).toHaveCSS('background-image', 'none');
+      await expect(page.locator('.h-home')).toHaveCSS('background-image', /url\(/);
+      await page.getByRole('button', { name: 'Settings', exact: true }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Account', exact: true }).click();
+      const link = page.locator('.account-panel-actions [data-link]');
+      if (google) {
+        await expect(link).toBeEnabled();
+        await expect(link).toHaveCSS('color', 'rgb(255, 251, 234)');
+        await link.hover();
+        await expect(link).toHaveCSS('background-color', 'rgb(55, 105, 79)');
+        await page.keyboard.press('Tab');
+        await expect(link).toBeFocused();
+        await expect(link).toHaveCSS('outline-style', 'solid');
+        await expect(link).toHaveCSS('color', 'rgb(255, 251, 234)');
+      } else {
+        await expect(link).toBeDisabled();
+        await expect(link).toHaveCSS('color', 'rgb(94, 104, 94)');
+        await expect(link).toHaveCSS('background-color', 'rgb(233, 233, 223)');
+      }
+    }
+  });
+}
+
 test('real database: register, login, reload, logout and independent browser sessions', async ({ page, browser }) => {
   test.skip(!process.env.TEST_DATABASE_URL, 'Requires migrated _test database and built backend.');
   const email = `browser-${Date.now()}@example.test`;

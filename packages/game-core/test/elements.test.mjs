@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ELEMENTS, elementMultiplier, createLesson, createPractice, createHero, swapTiles, useSkill, useUltimate, DEFAULT_PRACTICE } from "../src/index.ts";
-import { dealDamage } from "../src/elements.ts";
-import { applyOpeningMove, createOpeningBattle, winsOpening } from "../src/opening.ts";
+import { dealDamage } from "../src/combat/elements.ts";
+import { applyOpeningMove, createOpeningBattle, winsOpening } from "../src/campaign/opening.ts";
 
 test("all 36 directed matchups, including mutual light/dark and both neutral directions", () => {
   const strong = ["fire/nature", "nature/water", "water/fire", "light/dark", "dark/light"];
@@ -52,7 +52,7 @@ test("opening uses only equipped species and validates the move log", () => {
   }
 });
 test("a timed-out turn replays in a victory proof and never advances practice", () => {
-  const proof = [["timeout"],["swap",6,13],["swap",32,33],["swap",21,28],["swap",14,21],["swap",12,13],["swap",17,24],["skill"]];
+  const proof = [["timeout"], ["swap",3,10], ["swap",32,33], ["swap",21,28], ["swap",5,6]];
   assert.equal(winsOpening(1, ["gem"], proof), true);
   const practice = createPractice(1);
   assert.equal(applyOpeningMove(practice, ["timeout"]).ok, false);

@@ -9,6 +9,21 @@ function pattern(cells, kind = 'attack') {
   cells.forEach(i => state.board[i].kind = kind);
   return state;
 }
+
+/** Older serialized boards may still contain activatable modifiers. */
+function legacyLesson(kind) {
+  const state = pattern([]);
+  for (const cell of [22, 23, 31]) state.board[cell].kind = 'attack';
+  state.board[24].kind = 'heal';
+  if (kind === 'prism') {
+    state.board[23].kind = state.board[23].special = 'prism';
+    state.board[24].kind = 'mana';
+    return {state, move: [23, 24]};
+  }
+  state.board[22].special = kind;
+  return {state, move: [31, 24]};
+}
+
 test('100 seeded boards start stable, playable, unique, and reproducible', () => {
   for (let seed=0;seed<100;seed++) {
     const state=createBattle(seed);
@@ -73,18 +88,9 @@ test('match detection recognizes four, five and L/T priorities', () => {
   assert.ok(findMatches(pattern([0,1,2,3,4]).board).some(m=>m.special==='prism'));
   assert.ok(findMatches(pattern([0,1,2,7,14]).board).some(m=>m.special==='burst'));
 });
-test('new special is retained and its cell is not rewarded twice', () => {
-  const state=pattern([0,1,2,10]); state.board[3].kind='heal';
-  const result=swapTiles(state,10,3);
-  assert.equal(result.ok,true);
-  const first=result.frames.find(f=>f.stage==='clear');
-  assert.equal(first.state.board[3].special,'row');
-  assert.ok(!first.removed.includes(3));
-  assert.equal(new Set(first.removed).size,first.removed.length);
-});
 test('charge/burst collect mixed actions, intersections are counted only once', () => {
   for(const special of ['row','column','burst']) {
-    const {state,move}=createLesson(special);
+    const {state,move}=legacyLesson(special);
     state.board[23].special='burst';
     const result=swapTiles(state,...move);
     assert.equal(result.ok,true);
@@ -95,7 +101,7 @@ test('charge/burst collect mixed actions, intersections are counted only once', 
   }
 });
 test('prism clears the selected function, awarding mana without a color element requirement', () => {
-  const {state,move}=createLesson('prism'); state.actor=2;
+  const {state,move}=legacyLesson('prism'); state.actor=2;
   const count=state.board.filter(t=>t.kind==='mana').length;
   const result=swapTiles(state,...move), first=result.frames.find(f=>f.stage==='clear');
   assert.equal(result.ok,true);
@@ -107,7 +113,7 @@ test('prism clears the selected function, awarding mana without a color element 
 });
 test('each detonated Burst adds one reward of its own kind at the center, edge or corner', () => {
   for (const [center, area] of [[16, 9], [2, 6], [0, 4]]) {
-    const {state, move} = createLesson('prism');
+    const {state, move} = legacyLesson('prism');
     state.board[center].kind = 'mana';
     state.board[center].special = 'burst';
     const clear = swapTiles(state, ...move).frames.find(f => f.stage === 'clear');
@@ -124,7 +130,7 @@ test('each detonated Burst adds one reward of its own kind at the center, edge o
   }
 });
 test('a line triggering two overlapping Bursts awards both centers once', () => {
-  const {state, move} = createLesson('row');
+  const {state, move} = legacyLesson('row');
   state.board[25].special = 'burst';
   state.board[26].special = 'burst';
   const clear = swapTiles(state, ...move).frames.find(f => f.stage === 'clear');

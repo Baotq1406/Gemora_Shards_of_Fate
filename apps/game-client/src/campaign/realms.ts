@@ -25,8 +25,8 @@ export const realms: Realm[] = [
     boss: "Elderbloom",
     previewCleared: 3,
     island: {
-      x: 20,
-      y: 65,
+      x: 15,
+      y: 69,
       size: 34,
       shape: "8,32 22,15 48,2 76,14 94,38 93,67 69,91 45,98 17,79 4,54",
     },
@@ -45,7 +45,7 @@ export const realms: Realm[] = [
     previewCleared: 0,
     island: {
       x: 29,
-      y: 26,
+      y: 24,
       size: 29,
       shape: "15,21 42,3 73,12 91,35 98,58 82,80 49,97 18,82 3,51",
     },
@@ -73,7 +73,7 @@ export const realms: Realm[] = [
     boss: "Cindermaw",
     previewCleared: 0,
     island: {
-      x: 51,
+      x: 50,
       y: 49,
       size: 32,
       shape: "35,5 63,3 75,29 94,51 96,71 67,88 48,97 22,83 4,57 17,32",
@@ -102,8 +102,8 @@ export const realms: Realm[] = [
     boss: "Solara",
     previewCleared: 0,
     island: {
-      x: 80,
-      y: 25,
+      x: 71,
+      y: 24,
       size: 31,
       shape: "28,15 53,2 71,17 91,26 99,59 80,84 46,97 17,79 2,57 9,30",
     },
@@ -131,8 +131,8 @@ export const realms: Realm[] = [
     boss: "Nyxwing",
     previewCleared: 0,
     island: {
-      x: 81,
-      y: 68,
+      x: 85,
+      y: 69,
       size: 33,
       shape: "14,20 42,6 77,4 94,30 96,61 74,84 49,96 20,83 4,56",
     },

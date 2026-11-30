@@ -261,6 +261,26 @@ p {
   color: var(--muted);
   font-size: 10px;
 }
+.admin-profile strong {
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sign-out-button {
+  flex: 0 0 auto;
+  font-size: 12px;
+}
+.sign-out-button:disabled {
+  cursor: wait;
+}
+.admin-session-notice {
+  border: 1px solid #f1ced5;
+  border-radius: 8px;
+  padding: 12px 15px;
+  color: #8c2840;
+  background: #fdebef;
+}
 .avatar,
 .large-avatar {
   display: grid;
@@ -530,6 +550,10 @@ td small {
   color: #9a641e;
   background: #fff1dc;
 }
+.element-normal {
+  color: #554d65;
+  background: #f0edf3;
+}
 .element-fire {
   color: #b6453f;
   background: #ffebe8;
@@ -714,6 +738,9 @@ td small {
 }
 .detail-list {
   margin: 24px 0;
+}
+.pet-detail-list {
+  margin: 0;
 }
 .detail-list div {
   display: flex;

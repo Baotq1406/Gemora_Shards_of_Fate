@@ -8,7 +8,7 @@ import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/database/prisma.service.js';
 import { AuthSettings } from '../src/auth/auth.settings.js';
 import { configureApp } from '../src/configure-app.js';
-import { docsEnabled } from '../src/api-docs.js';
+import { docsEnabled } from '../src/api/api-docs.js';
 
 test('docs configuration defaults to private in production and rejects invalid flags', () => {
   assert.equal(docsEnabled({}), true);
@@ -39,7 +39,7 @@ test('OpenAPI covers the real routes, payloads, cookies, redirects and disabled 
         if (!enabled) continue;
         const spec = await (await fetch(base + '/api/docs-json')).json();
         assert.deepEqual(Object.entries(spec.paths).flatMap(([path, methods]) => Object.keys(methods as object).map(method => `${method} ${path}`)).sort(), [
-          'get /api/v1/health', 'get /api/v1/health/ready',
+          'get /api/v1/health', 'get /api/v1/health/ready', 'get /api/v1/admin/me',
           'get /api/v1/auth/providers', 'post /api/v1/auth/register', 'post /api/v1/auth/login',
           'get /api/v1/auth/me', 'post /api/v1/auth/logout', 'get /api/v1/auth/google/start',
           'get /api/v1/auth/google/callback', 'post /api/v1/auth/google/link',
@@ -54,6 +54,10 @@ test('OpenAPI covers the real routes, payloads, cookies, redirects and disabled 
         assert.deepEqual(register.requestBody.content['application/json'].schema.required, ['email', 'password']);
         assert.ok(register.responses['201'].content['application/json'].schema.properties.user.properties.player.nullable);
         assert.deepEqual(spec.paths['/api/v1/auth/me'].get.security, [{ session: [] }]);
+        const adminMe = spec.paths['/api/v1/admin/me'].get;
+        assert.deepEqual(adminMe.security, [{ session: [] }]);
+        assert.ok(adminMe.responses['401']);
+        assert.ok(adminMe.responses['403']);
         assert.ok(spec.paths['/api/v1/auth/google/start'].get.responses['302'].headers.Location);
         assert.ok(spec.paths['/api/v1/auth/google/callback'].get.responses['303']);
         assert.equal(spec.paths['/api/v1/auth/logout'].post.responses['204'].content, undefined);

@@ -1,4 +1,8 @@
-export type PageId = "overview" | "players" | "heroes" | "stages" | "battles";
+import type { Element } from "@gemora/game-core";
+import { petCatalog, type PetSpecies } from "@gemora/game-core/catalog";
+
+export type PageId =
+  "overview" | "players" | "pets" | "stages" | "battles" | "services";
 export type PreviewState = "normal" | "loading" | "empty" | "error";
 export type PlayerStatus = "ACTIVE" | "LOCKED";
 export type ContentStatus = "DRAFT" | "PUBLISHED";
@@ -14,13 +18,10 @@ export interface Player {
   lastActive: string;
 }
 
-export interface Hero {
-  id: string;
+export interface Pet {
+  species: PetSpecies;
   name: string;
-  element: "Fire" | "Water" | "Nature" | "Light" | "Dark";
-  role: "Striker" | "Tank" | "Support" | "Healer";
-  status: ContentStatus;
-  updatedAt: string;
+  element: Element;
 }
 
 export interface Stage {
@@ -50,14 +51,19 @@ export const pageMeta: Record<
     description: "Recent activity across Gemora",
     icon: "⌂",
   },
+  services: {
+    label: "Service status",
+    description: "Check the Game API and PostgreSQL connection",
+    icon: "◉",
+  },
   players: {
     label: "Players",
     description: "Search accounts and review their status",
     icon: "♙",
   },
-  heroes: {
-    label: "Heroes",
-    description: "Manage hero content in the prototype",
+  pets: {
+    label: "Pets",
+    description: "Browse Gemora’s pet catalog",
     icon: "✦",
   },
   stages: {
@@ -129,56 +135,13 @@ export const initialPlayers: Player[] = [
   },
 ];
 
-export const initialHeroes: Hero[] = [
-  {
-    id: "H-FIR-01",
-    name: "Kael",
-    element: "Fire",
-    role: "Striker",
-    status: "PUBLISHED",
-    updatedAt: "09/21/2026",
+// Clone the shared catalog entries so preview edits stay inside the dashboard.
+export const initialPets: Pet[] = (Object.keys(petCatalog) as PetSpecies[]).map(
+  (species) => {
+    const { name, element } = petCatalog[species];
+    return { species, name, element };
   },
-  {
-    id: "H-WAT-01",
-    name: "Mira",
-    element: "Water",
-    role: "Healer",
-    status: "PUBLISHED",
-    updatedAt: "09/21/2026",
-  },
-  {
-    id: "H-NAT-01",
-    name: "Sylas",
-    element: "Nature",
-    role: "Tank",
-    status: "PUBLISHED",
-    updatedAt: "09/20/2026",
-  },
-  {
-    id: "H-LIG-01",
-    name: "Aurelia",
-    element: "Light",
-    role: "Support",
-    status: "DRAFT",
-    updatedAt: "09/22/2026",
-  },
-  {
-    id: "H-DAR-01",
-    name: "Noctis",
-    element: "Dark",
-    role: "Striker",
-    status: "DRAFT",
-    updatedAt: "09/22/2026",
-  },
-  {
-    id: "H-FIR-02",
-    name: "Brann",
-    element: "Fire",
-    role: "Tank",
-    status: "DRAFT",
-    updatedAt: "09/19/2026",
-  },
-];
+);
 
 export const initialStages: Stage[] = [
   {

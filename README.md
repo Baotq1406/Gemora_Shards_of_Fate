@@ -8,7 +8,7 @@ tài khoản và API đăng ký/đăng nhập. Popup xác thực đã kết nố
 khôi phục phiên khi tải lại và hỗ trợ đăng xuất, liên kết Google. Gameplay và Admin
 vẫn chưa kết nối dữ liệu game thật.
 
-[Hướng dẫn chạy API và cấu hình Google](docs/AUTH_SETUP.md) có các bước tạo OAuth client và thử đăng nhập trên localhost.
+[Hướng dẫn chạy API và cấu hình Google](docs/backend/AUTH_SETUP.md) có các bước tạo OAuth client và thử đăng nhập trên localhost.
 
 [Hướng dẫn chạy backend và đồng bộ database](apps/game-server/README.md) là hướng dẫn
 áp dụng cho mã hiện tại: tạo database local, cấu hình .env, chạy migration và kiểm tra kết nối.
@@ -26,55 +26,45 @@ UI sân luyện dùng English, giữ nguyên màu khi animation chạy. Thanh sk
 skill thường và Ultimate (100 Rage, mạnh gấp đôi, không tốn mana). Sau đổi pet phải
 chờ 3 lượt ghép hợp lệ; có checkbox bật/tắt cooldown ngay trong phòng tập.
 Chạy `npm.cmd run dev:game`, mở `http://localhost:8080/practice`.
-[Tài liệu bàn cờ và asset](docs/BOARD_ASSETS.md) ghi luật, thông số và cách kiểm tra.
+[Tài liệu bàn cờ và asset](docs/art/BOARD_ASSETS.md) ghi luật, thông số và cách kiểm tra.
 Đây là trận luyện tập trên client, chưa lưu tiến trình hoặc cấp thưởng server.
 
 Để vừa làm vừa học, đọc [hướng dẫn chi tiết cấu trúc và các file setup](docs/PROJECT_STRUCTURE.md).
 Tài liệu giải thích từng file hiện có, các công cụ của client và ranh giới giữa các workspace.
 
-[Hướng dẫn PostgreSQL và Prisma](docs/POSTGRESQL_PRISMA_GUIDE.md) giải thích vai trò
+[Hướng dẫn PostgreSQL và Prisma](docs/backend/POSTGRESQL_PRISMA_GUIDE.md) giải thích vai trò
 của database/ORM và cách cài trên Windows, cấu hình backend, tạo migration, seed
 và kiểm tra kết nối. Đây là bài học tham khảo; schema và lệnh chạy thực tế nằm trong
 hướng dẫn backend phía trên.
 
 [Sơ đồ database hiện tại](docs/diagrams/index.html) thể hiện bốn bảng User,
-PlayerProfile, AuthSession và AuthIdentity. [Bản giải thích và đánh giá database](docs/DATABASE_REVIEW.md)
+PlayerProfile, AuthSession và AuthIdentity. [Bản giải thích và đánh giá database](docs/backend/DATABASE_REVIEW.md)
 mô tả từng trường, khóa và quan hệ. Bộ sơ đồ cũ đã được gỡ ngày 04/11/2026 để thiết kế lại.
 
-[PRD của Gemora](docs/PRD.md) xác định mục tiêu, gameplay, phạm vi MVP,
+[PRD của Gemora](docs/gameplay/PRD.md) xác định mục tiêu, gameplay, phạm vi MVP,
 yêu cầu hệ thống và tiêu chí nghiệm thu. Đây là đặc tả dự kiến, chưa phải các tính năng đã triển khai.
 
-[GDD](docs/GDD.md) mô tả trải nghiệm, vòng lặp, luật chơi, tiến trình và định hướng
-hình ảnh/âm thanh. [Tài liệu kiến trúc](docs/ARCHITECTURE.md) mô tả kiến trúc mục tiêu,
+[GDD](docs/gameplay/GDD.md) mô tả trải nghiệm, vòng lặp, luật chơi, tiến trình và định hướng
+hình ảnh/âm thanh. [Tài liệu kiến trúc](docs/architecture/ARCHITECTURE.md) mô tả kiến trúc mục tiêu,
 ranh giới module, luồng dữ liệu, bảo mật, kiểm thử và lộ trình triển khai từ skeleton hiện tại.
 
-[Kế hoạch UI cơ bản](docs/UI_IMPLEMENTATION_PLAN.md) mô tả và ghi nhận prototype
+[Kế hoạch UI cơ bản](docs/client/UI_IMPLEMENTATION_PLAN.md) mô tả và ghi nhận prototype
 màn chào game, popup đăng nhập/đăng ký với lựa chọn Google và Admin Dashboard.
 
 CodeGraph đã được khởi tạo và lập chỉ mục mã nguồn hiện tại. Thư mục `.codegraph/`
 là dữ liệu sinh tự động, đã được bỏ qua trong Git. Quy tắc ignore dùng chung nằm
 ở `.gitignore` gốc; mã nguồn, assets, tài liệu và lockfile vẫn được giữ để chia sẻ.
 
-```text
-Gemora_Shards_of_Fate/
-├── apps/
-│   ├── game-client/       # Landing/auth, Home và bàn luyện tập 7×7
-│   ├── game-server/       # NestJS, Prisma, migration auth và health API
-│   └── admin-dashboard/   # React dashboard với dữ liệu mẫu
-├── packages/
-│   ├── shared-types/     # Hợp đồng API tài khoản trong src/auth.d.ts
-│   └── game-core/        # Luật bàn cờ, chức năng quân, special và trận luyện tập
-├── docs/
-│   ├── GDD.md            # Thiết kế gameplay và phạm vi trải nghiệm MVP
-│   ├── PRD.md            # Đặc tả sản phẩm và phạm vi MVP
-│   ├── ARCHITECTURE.md   # Kiến trúc chi tiết và lộ trình triển khai
-│   ├── UI_IMPLEMENTATION_PLAN.md # Đặc tả và trạng thái triển khai UI
-│   └── PROJECT_STRUCTURE.md # Hướng dẫn cấu trúc và setup
-├── .editorconfig
-├── .gitignore
-├── package.json
-└── README.md
-```
+| Thư mục | Trách nhiệm |
+| --- | --- |
+| `apps/game-client/` | Giao diện game, bản đồ, đội hình và trận đấu DOM/PixiJS |
+| `apps/game-server/` | API NestJS, auth, dữ liệu người chơi và Prisma |
+| `apps/admin-dashboard/` | Giao diện quản trị, panel và trạng thái dịch vụ |
+| `packages/game-core/` | Luật bàn, chiến đấu, pet, campaign và AI |
+| `packages/shared-types/` | Hợp đồng API dùng chung |
+| `docs/` | Tài liệu theo gameplay, client, backend, admin, art và hồ sơ đồ án |
+| `assets/source/` | Master ảnh và frame nguồn |
+| `scripts/` | Công cụ đóng gói và kiểm tra asset |
 
 `package.json` ở gốc khai báo npm workspaces và các lệnh chạy/build UI. Dependency
 được khóa trong `package-lock.json`. Game client dùng Vite/TypeScript và giữ PixiJS

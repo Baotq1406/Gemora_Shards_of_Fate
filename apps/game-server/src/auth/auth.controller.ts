@@ -2,10 +2,10 @@ import { Body, Controller, Get, HttpCode, Inject, Post, Query, Req, Res, UseGuar
 import type { Request, Response } from "express";
 import { AuthFlowError, AuthService, publicUser } from "./auth.service.js";
 import { AuthSettings } from "./auth.settings.js";
-import { AuthSecurity, SESSION_COOKIE, OAUTH_COOKIE, readToken, setToken, clearToken } from "./auth.security.js";
+import { AllowAdminOrigin, AuthSecurity, SESSION_COOKIE, OAUTH_COOKIE, readToken, setToken, clearToken } from "./auth.security.js";
 import { SessionGuard, type AuthenticatedRequest } from "./session.guard.js";
 import { ApiQuery, ApiTags } from '@nestjs/swagger';
-import { ApiContract, linkBody, loginBody, object, providersResponse, redirectHeader, registerBody, sessionHeader, userResponse } from '../api-contracts.js';
+import { ApiContract, linkBody, loginBody, object, providersResponse, redirectHeader, registerBody, sessionHeader, userResponse } from '../api/api-contracts.js';
 
 @Controller('auth')
 @ApiTags('Auth')
@@ -22,6 +22,7 @@ export class AuthController {
   register(@Body() body: unknown) { return this.auth.register(body); }
 
   @Post('login')
+  @AllowAdminOrigin()
   @ApiContract('Đăng nhập bằng email', { body: loginBody, response: userResponse, headers: sessionHeader, description: 'Sau khi thành công, trình duyệt lưu cookie phiên HttpOnly và tự gửi cho các API tiếp theo.', errors: [400, 401, 403, 413, 429] })
   @HttpCode(200)
   async login(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
@@ -37,6 +38,7 @@ export class AuthController {
   me(@Req() req: AuthenticatedRequest) { return { user: publicUser(req.auth.user) }; }
 
   @Post('logout')
+  @AllowAdminOrigin()
   @ApiContract('Đăng xuất', { body: object({}), status: 204, headers: sessionHeader, description: 'Gửi JSON {}. Thu hồi phiên và xóa cookie. Không có nội dung phản hồi; cũng thành công khi không còn phiên.', errors: [403, 413, 429] })
   @HttpCode(204)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {

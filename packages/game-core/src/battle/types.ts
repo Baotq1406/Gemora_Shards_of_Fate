@@ -1,0 +1,83 @@
+import type { CombatStats, Species } from "../pets/stats.ts";
+import type { Element } from "../combat/elements.ts";
+import type { ActionKind, Board, MatchBonus } from "../board/types.ts";
+import type { PracticeOptions, PracticeMetrics } from "../practice/settings.ts";
+
+export type Hero = CombatStats & {
+  name: string;
+  species: Species;
+  element: Element;
+  hp: number;
+  maxHp: number;
+  atk: number;
+  guard: number;
+  mana: number;
+  usedSkill: boolean;
+};
+export type Enemy = {
+  /** Search policy only. All PvE enemies resolve the same match rules as players. */
+  matchAI?: "B" | "C";
+  speed?: number;
+  mana?: number;
+  rage?: number;
+  pattern?: "heavy" | "shield";
+  element: Element;
+  guard?: number;
+  name: string;
+  hp: number;
+  maxHp: number;
+  atk: number;
+  def: number;
+  immortal?: boolean;
+};
+export type Battle = {
+  story?: boolean;
+  enemyMoving?: boolean;
+  board: Board;
+  heroes: Hero[];
+  enemies: Enemy[];
+  actor: number;
+  target: number;
+  rage: number;
+  switchCooldown: number;
+  /** Next enemy to resolve after the player chooses a replacement. */
+  pendingEnemyIndex?: number;
+  turn: number;
+  seed: number;
+  nextId: number;
+  status: "active" | "won" | "lost";
+  practice?: { options: PracticeOptions; metrics: PracticeMetrics };
+};
+export type Effect = {
+  kind: ActionKind | "enemy" | "expire" | "skill" | "shuffle";
+  amount: number;
+  target: number;
+  text: string;
+  blocked?: number;
+};
+export type Frame = {
+  stage:
+    | "deploy"
+    | "enemy-preview"
+    | "swap"
+    | "shuffle"
+    | "clear"
+    | "fall"
+    | "action"
+    | "enemy"
+    | "ready"
+    | "skill";
+  collected?: [ActionKind, number][];
+  bonuses?: MatchBonus[];
+  move?: [number, number];
+  state: Battle;
+  removed: number[];
+  effects: Effect[];
+  ultimate?: boolean;
+};
+export type Outcome = {
+  ok: boolean;
+  state: Battle;
+  frames: Frame[];
+  reason?: string;
+};

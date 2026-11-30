@@ -1,7 +1,7 @@
 import { Controller, Get, Inject, ServiceUnavailableException } from "@nestjs/common";
 import { PrismaService } from "./database/prisma.service.js";
 import { ApiTags } from '@nestjs/swagger';
-import { ApiContract, object } from './api-contracts.js';
+import { ApiContract, object } from './api/api-contracts.js';
 
 @Controller("health")
 @ApiTags('Health')
@@ -28,7 +28,10 @@ export class HealthController {
       await this.prisma.checkEconomySchema();
       return { status: "ok", database: "ready" };
     } catch {
-      throw new ServiceUnavailableException("The database is not ready. Check the connection and migrations.");
+      throw new ServiceUnavailableException({
+        code: "database_not_ready",
+        message: "The database is not ready. Check the connection and migrations.",
+      });
     }
   }
 }

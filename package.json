@@ -18,6 +18,7 @@
     "db:migrate:apply": "npm run db:migrate:apply -w @gemora/game-server",
     "db:status": "npm run db:status -w @gemora/game-server",
     "db:check": "npm run db:check -w @gemora/game-server",
+    "admin:create": "npm run admin:create -w @gemora/game-server --",
     "test:db": "npm run test:db -w @gemora/game-server",
     "test:auth": "npm run test:auth -w @gemora/game-server",
     "dev:game": "npm run dev -w @gemora/game-client",

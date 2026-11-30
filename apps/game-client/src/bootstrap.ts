@@ -14,12 +14,12 @@ if (
         location.replace(demoMap);
         return;
       }
-      const { startBoardPreview } = await import("./board/board-preview");
+      const { startBattleScreen } = await import("./battle/battle-screen");
       const team = previewTeam();
-      const { demoEquipment } = await import("./preview/pet-equipment");
+      const { demoEquipment } = await import("./team/pet-equipment");
       const { combatStats } = await import("@gemora/game-core");
       const gear = await demoEquipment().list();
-      startBoardPreview({
+      startBattleScreen({
         stage,
         demo,
         team,
@@ -39,19 +39,19 @@ if (
   window.location.pathname === "/campaign" &&
   new URLSearchParams(location.search).has("battle")
 ) {
-  void import("./board/opening-board").then(({ startOpeningBoard }) =>
+  void import("./campaign/opening-board").then(({ startOpeningBoard }) =>
     startOpeningBoard(),
   );
 } else if (preview === "board" || window.location.pathname === "/practice") {
-  void import("./board/board-preview").then(({ startBoardPreview }) =>
-    startBoardPreview(),
+  void import("./battle/battle-screen").then(({ startBattleScreen }) =>
+    startBattleScreen(),
   );
 } else if (
   import.meta.env.DEV &&
   (preview === "create-player" || preview === "home" || preview === "campaign")
 ) {
-  void import("./preview/player-preview").then(({ startPlayerPreview }) => {
-    startPlayerPreview(preview);
+  void import("./app/player-screen").then(({ startPlayerScreen }) => {
+    startPlayerScreen(preview);
   });
 } else {
   void import("./main");

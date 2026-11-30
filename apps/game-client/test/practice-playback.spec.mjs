@@ -49,16 +49,16 @@ test("practice loads Pixi on demand and a context loss during a rotated board's 
   expect(errors).toEqual([]);
 });
 
-// The five-wave move leaves ample time to interrupt an actual fall. Use the rules
+// The four-wave move leaves ample time to interrupt an actual fall. Use the rules
 // as the oracle so a shared bug in both renderers cannot pass a parity comparison.
 for (const renderer of ["dom", "pixi"]) {
-  test(`skipping the first cascade on ${renderer} commits all five waves once`, async ({
+  test(`skipping the first cascade on ${renderer} commits all four waves once`, async ({
     page,
   }) => {
     const outcome = swapTiles(createPractice(1), 31, 32);
     expect(
       outcome.frames.filter((frame) => frame.stage === "fall"),
-    ).toHaveLength(5);
+    ).toHaveLength(4);
     await page.goto(`/practice?seed=1&renderer=${renderer}`);
     const board = page.locator("#b-board");
     await expect(board).toHaveAttribute("data-renderer", renderer);

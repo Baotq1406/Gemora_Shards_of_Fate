@@ -50,6 +50,7 @@ for (const width of [1280, 390]) test(`starter grant and forest encounters at ${
   await page.locator('[data-dismiss]').click();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name:'Adventure PvE' }).click();
+  await expect(page).toHaveURL(/\/campaign$/);
   await page.locator('[data-action=continue]').click();
   await page.locator('[data-stage="0"]').click();
   await page.getByRole('link', {name:'Play'}).click();
@@ -66,10 +67,9 @@ for (const width of [1280, 390]) test(`starter grant and forest encounters at ${
   await expect(page.locator('#b-board')).toHaveAttribute('data-renderer','pixi');
   await win(page, createOpeningBattle(1, ['gem']));
   if (width === 390) await page.getByRole('button', {name:'Retry saving victory'}).click();
-  await page.getByRole('link', { name:'Return to Whispering Woods' }).click();
-  await expect(page.locator('[data-stage="1"]')).toBeFocused();
-  await page.locator('[data-stage="1"]').click();
-  await page.getByRole('link', {name:'Play'}).click();
+  await expect(page.getByRole('img', { name: '3 out of 3 stars' })).toBeVisible();
+  await page.getByRole('link', { name:'Next' }).click();
+  await expect(page).toHaveURL(/battle=2/);
   await expect(page.locator('[data-matchup]')).toHaveText('Neutral ×1');
   if (await page.locator('.b-switch-wheel').isVisible()) await page.locator('.b-switch-wheel').press('Enter');
   await page.locator('[data-actor="1"]').click();
@@ -78,10 +78,86 @@ for (const width of [1280, 390]) test(`starter grant and forest encounters at ${
   await page.screenshot({path: testInfo.outputPath('element-matchup.png')});
   const second = applyOpeningMove(createOpeningBattle(2, ['gem','leafwing']), ['switch',1]).state;
   await win(page, second);
-  await page.getByRole('link', {name:'Return to Whispering Woods'}).click();
+  await page.getByRole('link', {name:'Back to Map'}).click();
+  await expect(page.locator('[data-stage="1"]')).toBeFocused();
   await page.reload();
   await expect(page.locator('.d-compact-progress')).toHaveText('2/10');
   const saved = await (await page.request.get('/api/v1/players/me/home')).json();
   expect(saved.roster.pets.map(p => [p.species,p.slot])).toEqual([['gem',1],['leafwing',2]]);
   expect(errors).toEqual([]);
+});
+
+test('Woods demo victory supports retry, next, and returning to the selected encounter', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const demo = '/?preview=campaign&realm=nature&demo=woods';
+  await page.goto(demo + '&battle=1#stage=1&scroll=0&width=390');
+  await expect(page.locator('#b-board')).toHaveAttribute('data-renderer', 'pixi');
+  const battle = createOpeningBattle(1, ['gem', 'leafwing']);
+  await win(page, battle);
+  const result = page.getByRole('dialog', { name: 'Victory' });
+  await expect(result.getByRole('img', { name: '3 out of 3 stars' })).toBeVisible();
+  await expect(result.getByRole('link', { name: 'Next' })).toBeInViewport();
+  await expect(result.getByRole('link', { name: 'Back to Map' })).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(result).toBeVisible();
+
+  await result.getByRole('link', { name: 'Retry', exact: true }).click();
+  await expect(page.locator('#b-board')).toHaveAttribute('data-renderer', 'pixi');
+  await expect(result).toBeHidden();
+  await expect(page.locator('#b-turn')).toHaveText('1');
+  await win(page, battle);
+  await result.getByRole('link', { name: 'Next' }).click();
+  await expect(page).toHaveURL(/battle=2$/);
+  await page.getByRole('link', { name: 'Back to Whispering Woods' }).click();
+  await expect(page.locator('[data-stage="1"]')).toBeFocused();
+});
+
+test('Woods victory offers the map as the primary action after stage ten', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/?preview=campaign&realm=nature&demo=woods&battle=9');
+  await expect(page.locator('#b-board')).toHaveAttribute('data-renderer', 'pixi');
+  const result = page.getByRole('dialog', { name: 'Victory' });
+  await win(page, createOpeningBattle(9, ['gem', 'leafwing']));
+  await result.getByRole('link', { name: 'Next' }).click();
+  await expect(page).toHaveURL(/battle=10$/);
+  await expect(page.locator('#b-board')).toHaveAttribute('data-renderer', 'pixi');
+  await win(page, createOpeningBattle(10, ['gem', 'leafwing']));
+  await expect(result.getByRole('link', { name: 'Next' })).toHaveCount(0);
+  await expect(result.getByRole('link', { name: 'Back to Map' })).toHaveClass('b-victory-primary');
+  await result.getByRole('link', { name: 'Back to Map' }).click();
+  await expect(page.locator('[data-stage="9"]')).toBeFocused();
+});
+
+test('Story victory keeps the result open when saving fails and enables Next after retry', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const battleId = randomUUID();
+  let attempts = 0;
+  let submitted;
+  await page.route('**/api/v1/players/me/opening/start', route =>
+    route.fulfill({ json: { battleId, team: ['gem'], builds: {} } }),
+  );
+  await page.route('**/api/v1/players/me/opening/complete', async route => {
+    attempts++;
+    const body = route.request().postDataJSON();
+    expect(body.battleId).toBe(battleId);
+    if (attempts === 1) {
+      submitted = body;
+      await route.abort('failed');
+      return;
+    }
+    expect(body).toEqual(submitted);
+    await route.fulfill({ json: { openingCleared: 1, pets: [], reward: 'leafwing' } });
+  });
+  await page.goto('/campaign?realm=nature&battle=1');
+  await expect(page.locator('#b-board')).toHaveAttribute('data-renderer', 'pixi');
+  await win(page, createOpeningBattle(1, ['gem']));
+  const result = page.getByRole('dialog', { name: 'Victory' });
+  await expect(result.getByRole('img', { name: '3 out of 3 stars' })).toBeVisible();
+  await expect(result.getByRole('link', { name: 'Next' })).toHaveCount(0);
+  await result.getByRole('button', { name: 'Retry saving victory' }).click();
+  await expect(result.getByRole('status')).toHaveText('Leafwing joined your collection!');
+  await expect(result.getByRole('link', { name: 'Next' })).toBeVisible();
+  expect(attempts).toBe(2);
 });

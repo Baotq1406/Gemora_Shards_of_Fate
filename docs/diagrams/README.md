@@ -4,7 +4,7 @@ Bộ 9 sơ đồ cũ và mã dựng bộ sơ đồ đó đã được gỡ ngày
 
 - [Mở sơ đồ có nút phóng to](index.html)
 - [SVG](auth-database.svg) · [PNG](auth-database.png)
-- [Giải thích toàn bộ cột và quan hệ, các điểm cần đánh giá](../DATABASE_REVIEW.md)
+- [Giải thích toàn bộ cột và quan hệ, các điểm cần đánh giá](../backend/DATABASE_REVIEW.md)
 
 Sơ đồ hiện tại chỉ mô tả User, PlayerProfile, AuthSession, AuthIdentity theo schema đã triển khai.
 Database/gameplay rộng hơn sẽ được thiết kế lại sau; không dùng sơ đồ này làm ERD của toàn bộ game.

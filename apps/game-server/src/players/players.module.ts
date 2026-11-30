@@ -5,7 +5,7 @@ import { isBattleSpecies } from '@gemora/game-core/catalog';
 import { dailyLogin, economySnapshot } from './economy.js';
 import { equipment, grantStarterGear, equippedTeam, type BattleSnapshot } from './equipment.js';
 import { EconomyController } from './economy.controller.js';
-import { openingBody, rosterSchema, gearList, gearBody, startResponse } from '../api-contracts.js';
+import { openingBody, openingResponse, rosterSchema, gearList, gearBody, startResponse } from '../api/api-contracts.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { AuthService, publicUser } from '../auth/auth.service.js';
 import { AuthSecurity, readToken } from '../auth/auth.security.js';
@@ -13,7 +13,7 @@ import { SessionGuard, type AuthenticatedRequest } from '../auth/session.guard.j
 import { objectInput } from '../auth/auth.validation.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { ApiQuery, ApiTags } from '@nestjs/swagger';
-import { ApiContract, avatarKey as avatarSchema, homeResponse, object, onboardingBody, playerSchema, userResponse } from '../api-contracts.js';
+import { ApiContract, avatarKey as avatarSchema, homeResponse, object, onboardingBody, playerSchema, userResponse } from '../api/api-contracts.js';
 
 const validId = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value);
 const avatars = ['crystal-dragon', 'moon', 'sun', 'leaf', 'crystal'];
@@ -153,7 +153,7 @@ class PlayersController {
   }
 
   @Post('opening/complete') @HttpCode(200)
-  @ApiContract('Complete a campaign encounter', { session: true, body: openingBody, response: rosterSchema, errors: [400, 401, 403, 409] })
+  @ApiContract('Complete a campaign encounter', { session: true, body: openingBody, response: openingResponse, errors: [400, 401, 403, 409] })
   async completeOpening(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
     const profile = publicUser(req.auth.user).player;
     if (!profile) fail(403, 'PROFILE_REQUIRED', 'Create your player first.');
@@ -171,9 +171,13 @@ class PlayersController {
       if (!start) fail(409,'INVALID_START','Start the encounter again.');
       const {team, builds} = start.team as unknown as BattleSnapshot;
       if (!team.length || !winsOpening(stage, team, moves, builds)) fail(400, 'INVALID_VICTORY', 'The submitted moves did not win this encounter.');
+      const earnsLeafwing = stage === 1 && !current.pets.some(pet => pet.species === 'leafwing');
       if (stage === 1) await grantPet(tx, profile.id, 'leafwing');
       await tx.playerProfile.update({ where: { id: profile.id }, data: { openingCleared: stage } });
-      return roster(tx, profile.id);
+      const updated = await roster(tx, profile.id);
+      return earnsLeafwing && updated.pets.some(pet => pet.species === 'leafwing')
+        ? { ...updated, reward: 'leafwing' }
+        : updated;
     });
   }
 

@@ -1,0 +1,96 @@
+.service-status {
+  max-width: 860px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.service-status-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 22px;
+}
+
+.service-status-toolbar p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.service-status-toolbar button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.service-status-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.service-status-row {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) max-content minmax(128px, 1fr);
+  align-items: center;
+  gap: 10px 16px;
+  min-height: 76px;
+  border-top: 1px solid var(--border);
+  padding: 16px 22px;
+}
+
+.service-status-pill {
+  width: fit-content;
+  border-radius: 999px;
+  padding: 5px 10px;
+  color: #5b5369;
+  background: #f1eef6;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.service-status-pill[data-status="healthy"] {
+  color: var(--success);
+  background: #e3f5eb;
+}
+
+.service-status-pill[data-status="degraded"] {
+  color: #854b00;
+  background: #fff1d8;
+}
+
+.service-status-pill[data-status="unreachable"] {
+  color: var(--danger);
+  background: #fdebef;
+}
+
+.service-status-time {
+  display: grid;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 560px) {
+  .service-status-toolbar,
+  .service-status-row {
+    padding-inline: 14px;
+  }
+
+  .service-status-row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .service-status-time {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    align-items: baseline;
+    text-align: left;
+  }
+}

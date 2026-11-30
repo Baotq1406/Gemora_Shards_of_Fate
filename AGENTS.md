@@ -4,6 +4,7 @@
 
 - Choose patterns that fit the gameplay and its expected extensions. Reuse existing types and behavior. Prefer composition and small, explicit interfaces at boundaries such as rules, rendering and storage.
 - Document responsibilities, lifecycle, invariants and non-obvious decisions in code, including the reason for constraints that future maintainers must preserve. Keep comments accurate when behavior changes.
+- Before creating a file, identify the feature or subsystem that owns it and place it in that feature's existing folder. Keep closely related code, types and styles together, use clear names, and follow `docs/PROJECT_STRUCTURE.md`. Create a new folder only when it represents a clear responsibility. Put shared code at the narrowest common boundary used by its callers, and update imports, links and the structure guide when ownership or paths change. Optimize the layout for finding, maintaining and extending features.
 - Before making an important change with meaningful trade-offs, explain the options, strengths, weaknesses and recommendation, and ask the user to choose. Proceed with decisions the user has already approved.
 
 ## Required asset delivery workflow
