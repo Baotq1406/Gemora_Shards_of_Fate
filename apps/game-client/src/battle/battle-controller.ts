@@ -9,15 +9,67 @@ type Activity = "playback" | "switching" | "saving";
  */
 export class BattleController {
   private active?: { phase: Activity; stop: AbortController };
+  private pauseRequested = false;
+  private releasePause?: () => void;
+  private pauseWait?: Promise<void>;
 
-  constructor(private readonly lifetime: AbortSignal) {
-    lifetime.addEventListener("abort", () => this.active?.stop.abort(), {
-      once: true,
-    });
+  constructor(
+    private readonly lifetime: AbortSignal,
+    private readonly suspension?: { allowed: () => boolean; show: () => void },
+  ) {
+    lifetime.addEventListener(
+      "abort",
+      () => {
+        this.active?.stop.abort();
+        this.resume();
+      },
+      {
+        once: true,
+      },
+    );
   }
 
   get busy() {
-    return !!this.active || this.lifetime.aborted;
+    return !!this.active || this.pauseRequested || this.lifetime.aborted;
+  }
+
+  get paused() {
+    return !!this.pauseWait;
+  }
+
+  get pausing() {
+    return this.pauseRequested && !this.paused;
+  }
+
+  requestPause() {
+    if (!this.suspension || this.lifetime.aborted) return;
+    this.pauseRequested = true;
+    if (!this.active) void this.checkpoint();
+  }
+
+  resume() {
+    this.pauseRequested = false;
+    this.releasePause?.();
+    this.releasePause = undefined;
+    this.pauseWait = undefined;
+  }
+
+  /** Suspend only between complete presentation steps. Never abort a frame to
+   * pause it: core already computed the outcome and it must be committed once.
+   * Terminal frames take priority so victory saving cannot wait behind a menu. */
+  async checkpoint() {
+    if (!this.pauseRequested || this.lifetime.aborted) return;
+    if (!this.suspension?.allowed()) {
+      this.resume();
+      return;
+    }
+    if (!this.pauseWait) {
+      this.pauseWait = new Promise<void>((resolve) => {
+        this.releasePause = resolve;
+      });
+      this.suspension.show();
+    }
+    await this.pauseWait;
   }
 
   begin(phase: Activity): AbortSignal {
@@ -47,6 +99,7 @@ export class BattleController {
       for (const frame of frames) {
         if (ticket.aborted) break;
         await present(frame, ticket);
+        if (this.pauseRequested) await this.checkpoint();
       }
       if (!this.lifetime.aborted) commit();
     } finally {

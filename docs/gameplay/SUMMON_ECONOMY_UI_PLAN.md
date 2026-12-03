@@ -1,4 +1,23 @@
-# Đá Thất Sắc và Đền Triệu Hồi
+# Đền Triệu Hồi
+
+## Tỷ lệ Prism Shrine từ 03/12/2026
+
+| Hạng | Rồng | Trang bị | Tổng ở lượt thường |
+| --- | ---: | ---: | ---: |
+| 5★ | 0,3% | 0,6% | 0,9% |
+| 4★ | 6% | 4% | 10% |
+| 3★ | 29,5% | 59,6% | 89,1% |
+
+Sau 9 lượt liên tiếp ra 3★, nếu chưa đến mốc bảo hiểm rồng, lượt kế có 0,3% rồng 5★, 0,6% trang bị 5★, 59,46% rồng 4★ và 39,64% trang bị 4★. Trang bị 5★ đặt lại bộ đếm 4★+ và cộng một lượt vào tiến độ bảo hiểm rồng. Sau 79 lượt chưa nhận rồng 5★, lượt kế chắc chắn có rồng 5★ và đặt lại cả hai bộ đếm. Tài khoản còn trong chu kỳ bảo hiểm 50 cũ hoàn thành chu kỳ đó khi nhận rồng 5★. Các phần thưởng trong cùng nhóm và cùng hạng có cơ hội như nhau. Trang bị trùng tạo thêm bản có thể lắp cho pet.
+
+Màn xem thử dùng chung luật với server. Các lượt xem thử miễn phí tích lũy trong phiên ở sảnh. Mở trứng, Skip và Replay đều dùng lại kết quả đã quay.
+
+
+**Luật bản demo từ 01/12/2026.** Gacha tiêu 10 trứng bảy màu mỗi lượt hoặc 100 trứng cho 10 lượt. Trứng là vật phẩm `RAINBOW_GACHA_EGG` trong kho. Vàng nằm trong ví `GOLD` và dành cho nâng cấp, mua vật phẩm về sau. Số dư Prism Stones của demo cũ đã được xóa.
+
+Người chơi nhận quà trong **Events → Điểm danh 7 ngày**. Mỗi ngày 1–6 nhận 10 trứng và 100 vàng. Ngày 7 nhận 30 trứng và 300 vàng. Đổi ngày lúc 00:00 giờ Việt Nam. Bỏ lỡ một ngày hoặc hoàn tất chu kỳ sẽ bắt đầu lại từ ngày 1 ở lần nhận tiếp theo.
+
+## Đề xuất ban đầu ngày 25/11/2026 (lưu tham khảo)
 
 Đề xuất cho bản thử nghiệm Gemora, 25/11/2026. Hai thông số đầu vào là **10 đá đổi một lượt nhận một pet** và **đăng nhập nhận 3 đá mỗi ngày**. Các nguồn thưởng bổ sung, giá đổi mảnh và bố cục dưới đây là phương án để playtest.
 
@@ -30,11 +49,11 @@ Một đền thường trực dùng danh sách 10 loài trong [kế hoạch rost
 
 | Độ hiếm | Các loài dự kiến | Tỷ lệ lượt thường | Mỗi loài ở lượt thường |
 | --- | --- | ---: | ---: |
-| 3★ | Emberhorn, Coralfin, Leafwing, Glimwing | 70% | 17,5% |
-| 4★ | Ashclaw, Frostshell, Thornpaw, Duskfox | 27% | 6,75% |
-| 5★ | Auralis, Noctyra | 3% | 1,5% |
+| 3★ | Emberhorn, Coralfin, Leafwing, Glimwing | 80% | 20% |
+| 4★ | Ashclaw, Frostshell, Thornpaw, Duskfox | 18% | 4,5% |
+| 5★ | Auralis, Noctyra | 2% | 1% |
 
-- Sau 9 lượt liên tiếp chưa có 4★ trở lên, lượt tiếp theo nhận 4★ với xác suất 90% hoặc 5★ với xác suất 10%.
+- Sau 9 lượt liên tiếp chưa có 4★ trở lên, lượt tiếp theo nhận 4★ với xác suất 98% hoặc 5★ với xác suất 2%.
 - Sau 49 lượt liên tiếp chưa có 5★, lượt tiếp theo chắc chắn nhận 5★. Quy tắc này ưu tiên khi cả hai mốc cùng đến hạn. Các loài trong cùng hạng có cơ hội bằng nhau.
 - Nhận 4★ đặt lại bộ đếm 4★+. Nhận 5★ đặt lại cả hai bộ đếm, kể cả khi nhận pet trùng. Đổi pet bằng mảnh và nhận pet cốt truyện không tác động hai bộ đếm.
 - Quay x10 xử lý tuần tự. Nếu lượt 3 và lượt 8 của cùng một gói ra cùng một loài mới, lượt 3 mở khóa và lượt 8 cấp mảnh. Tiến độ bảo đảm tiếp tục từ sau kết quả cuối cùng.

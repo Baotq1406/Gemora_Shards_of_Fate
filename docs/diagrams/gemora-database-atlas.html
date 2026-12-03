@@ -20,12 +20,12 @@ const tables={
  PlayerProfile:['Hồ sơ người chơi','Chủ sở hữu chung của tài sản. Mỗi tài khoản có tối đa một hồ sơ.','id · PK|userId · UNIQUE|playerName|openingCleared','User 1 → 0..1 PlayerProfile','current'],
  OwnedPet:['Bộ sưu tập pet','Mỗi hồ sơ giữ một bản ghi cho mỗi loài. Level và slot đội hình thuộc về pet đã sở hữu.','profileId + species · PK|level|slot','PlayerProfile 1 → N OwnedPet','current'],
  PlayerGrant:['Quà một lần','Đánh dấu đã cấp Gem khởi đầu hoặc Leafwing ở màn đầu.','profileId + reward · PK|grantedAt','PlayerProfile 1 → N PlayerGrant','current'],
- PlayerWallet:['Ví tiền','Mỗi loại tiền có một số dư riêng. Prism Stones dùng để triệu hồi.','profileId + currencyCode · PK|balance','PlayerProfile 1 → N PlayerWallet'],
- InventoryStack:['Túi vật phẩm','Số lượng cộng dồn của từng vật phẩm, gồm Memory Shards từ pet trùng.','profileId + itemCode · PK|quantity','PlayerProfile 1 → N InventoryStack|ItemDefinition 1 → N InventoryStack'],
- ItemDefinition:['Danh mục vật phẩm','Tên, loại và mã ổn định dùng chung cho mọi túi đồ.','itemCode · PK|displayName|category','ItemDefinition 1 → N InventoryStack'],
+ PlayerWallet:['Ví tiền','Ví giữ vàng cho nâng cấp và mua vật phẩm.','profileId + currencyCode · PK|balance','PlayerProfile 1 → N PlayerWallet'],
+ InventoryStack:['Túi vật phẩm','Số lượng cộng dồn của từng vật phẩm, gồm trứng gacha bảy màu và Memory Shards từ pet trùng.','profileId + itemCode · PK|quantity','PlayerProfile 1 → N InventoryStack|ItemDefinition 1 → N InventoryStack'],
+ ItemDefinition:['Danh mục vật phẩm','Tên, loại và mã ổn định dùng chung cho mọi túi đồ.','code · PK|name','ItemDefinition 1 → N InventoryStack'],
  EconomyTransaction:['Giao dịch kinh tế','Một lần nhận quà hoặc triệu hồi có mã yêu cầu riêng trong hồ sơ. Dùng mã này để trả lại kết quả khi gửi lại.','id · PK|profileId · FK|requestKey|kind|createdAt','PlayerProfile 1 → N EconomyTransaction|EconomyTransaction 1 → N EconomyEntry|EconomyTransaction 1 → N SummonPull'],
- EconomyEntry:['Biến động tài sản','Ghi từng khoản cộng hoặc trừ. Một lần quay pet trùng có thể vừa tiêu đá vừa cộng mảnh.','id · PK|transactionId · FK|assetCode|delta','EconomyTransaction 1 → N EconomyEntry'],
- DailyClaim:['Quà đăng nhập','Một dòng cho mỗi hồ sơ, loại quà và ngày game. Đề xuất đổi ngày lúc 00:00 giờ Việt Nam.','profileId + rewardCode + gameDate · PK|transactionId · FK','PlayerProfile 1 → N DailyClaim|DailyClaim N → 1 EconomyTransaction'],
+ EconomyEntry:['Biến động tài sản','Ghi từng khoản cộng hoặc trừ. Một lần quay pet trùng có thể vừa tiêu trứng vừa cộng mảnh.','id · PK|transactionId · FK|assetCode|delta','EconomyTransaction 1 → N EconomyEntry'],
+ DailyClaim:['Quà đăng nhập','Một dòng cho mỗi hồ sơ, loại quà và ngày game. Mốc cycleDay từ 1 đến 7. Đổi ngày lúc 00:00 giờ Việt Nam.','profileId + rewardCode + gameDate · PK|cycleDay|transactionId · FK','PlayerProfile 1 → N DailyClaim|DailyClaim N → 1 EconomyTransaction'],
  SummonPull:['Kết quả triệu hồi','Mỗi lượt có kết quả đã chốt. Quay ×10 sẽ có 10 dòng có thứ tự trong cùng giao dịch.','id · PK|transactionId · FK|position|bannerVersion|species|duplicate|shardsGranted','EconomyTransaction 1 → N SummonPull'],
  PlayerBannerState:['Bộ đếm bảo đảm','Lưu tiến trình bảo đảm 4★+ và 5★ theo người chơi và nhóm banner. Mốc cụ thể chờ playtest.','profileId + bannerPool · PK|pullsSince4Plus|pullsSince5','PlayerProfile 1 → N PlayerBannerState'],
  PlayerMail:['Hộp thư quà','Giữ gói quà cho đến khi người chơi bấm nhận. Ghi thời điểm nhận cùng giao dịch cấp quà.','id · PK|profileId · FK|rewards|expiresAt|claimedAt','PlayerProfile 1 → N PlayerMail']
@@ -52,18 +52,18 @@ function draw(){
 function renderGraph(){const [,root,children]=groups[Number(group.value)];graph.innerHTML='<svg class="lines" aria-hidden="true"></svg>';[root,...children].forEach((key,i)=>{const b=document.createElement('button');b.className='node';b.dataset.key=key;b.dataset.kind=tables[key][4]?'current':'plan';b.style.gridColumn=i?'2':'1';b.style.gridRow=i?String(i):'1 / span '+children.length;b.innerHTML='<b>'+key+'</b><small>'+tables[key][0]+'</small>';b.onclick=()=>showDetails(key);graph.append(b)});showDetails(root);requestAnimationFrame(draw)}
 group.onchange=renderGraph;new ResizeObserver(draw).observe(graph);
 const scenarios=[
- ['Quà đăng nhập','Nhận 3 Prism Stones',[
- ['Mở sảnh lần đầu trong ngày','Server xác định ngày game theo giờ Việt Nam và kiểm tra DailyClaim.','9 đá','Chưa nhận'],
- ['Cấp quà','Ghi DailyClaim, cộng 3 đá vào ví và ghi nhật ký trong cùng giao dịch.','12 đá','Đã nhận'],
- ['Đăng nhập lại','Cùng hồ sơ và ngày game đã có dấu nhận. Số dư giữ ở 12 đá.','12 đá','Đã nhận']]],
+ ['Điểm danh','Nhận 10 trứng và 100 vàng ở ngày 1',[
+ ['Mở lịch điểm danh','Server xác định ngày game theo giờ Việt Nam và kiểm tra DailyClaim.','0 trứng','0 vàng'],
+ ['Bấm Nhận quà','Server ghi mốc 1, cộng trứng vào kho, vàng vào ví và ghi hai dòng biến động.','10 trứng','100 vàng'],
+ ['Mở lại lịch','Mốc 1 hiển thị Đã nhận. Quà kế tiếp mở lúc 00:00.','10 trứng','100 vàng']]],
  ['Pet mới','Triệu hồi Emberhorn lần đầu',[
- ['Gửi yêu cầu ×1','Server khóa hồ sơ, kiểm tra mã yêu cầu, banner và số dư.','12 đá','Đã có Gem'],
- ['Quay và cấp pet','Server trừ 10 đá, tạo Emberhorn level 1, lưu kết quả và bộ đếm trong cùng giao dịch.','2 đá','Gem + Emberhorn'],
- ['Hiển thị kết quả','Client phát hiệu ứng NEW. Gửi lại cùng mã sẽ trả về Emberhorn đã lưu.','2 đá','Gem + Emberhorn']]],
+ ['Gửi yêu cầu ×1','Server khóa hồ sơ, kiểm tra mã yêu cầu, banner và số dư.','12 trứng','Đã có Gem'],
+ ['Quay và cấp pet','Server trừ 10 trứng, tạo Emberhorn level 1, lưu kết quả và bộ đếm trong cùng giao dịch.','2 trứng','Gem + Emberhorn'],
+ ['Hiển thị kết quả','Client phát hiệu ứng NEW. Gửi lại cùng mã sẽ trả về Emberhorn đã lưu.','2 trứng','Gem + Emberhorn']]],
  ['Pet trùng','Quay lại Emberhorn',[
- ['Kiểm tra ví','Ví dụ bắt đầu với 12 đá, 5 mảnh và một Emberhorn đã sở hữu.','12 đá','5 mảnh'],
- ['Đổi bản trùng','Kết quả là Emberhorn. Trừ 10 đá và cộng N Mảnh ký ức. N sẽ chốt sau playtest.','2 đá','5 + N mảnh'],
- ['Mở túi đồ','Level và slot cũ của Emberhorn được giữ nguyên. Lịch sử ghi số mảnh thực nhận.','2 đá','5 + N mảnh']]],
+ ['Kiểm tra kho trứng','Ví dụ bắt đầu với 12 trứng, 5 mảnh và một Emberhorn đã sở hữu.','12 trứng','5 mảnh'],
+ ['Đổi bản trùng','Kết quả là Emberhorn. Trừ 10 trứng và cộng N Mảnh ký ức. N sẽ chốt sau playtest.','2 trứng','5 + N mảnh'],
+ ['Mở túi đồ','Level và slot cũ của Emberhorn được giữ nguyên. Lịch sử ghi số mảnh thực nhận.','2 trứng','5 + N mảnh']]],
  ['Quà một lần','Nhận Leafwing sau màn mở đầu',[
  ['Hoàn thành màn 1','Server xác nhận người chơi thắng màn mở đầu.','—','Gem'],
  ['Ghi nhận phần thưởng','Lưu PlayerGrant và cấp Leafwing cùng giao dịch cập nhật tiến trình.','—','Gem + Leafwing'],
@@ -75,13 +75,13 @@ const scenarios=[
 ];
 let scenario=0,step=0;
 function renderFlow(){const [label,title,steps]=scenarios[scenario];$('scenarios').innerHTML='';scenarios.forEach(([name],i)=>{const b=document.createElement('button');b.textContent=name;b.classList.toggle('on',i===scenario);b.setAttribute('aria-pressed',String(i===scenario));b.onclick=()=>{scenario=i;step=0;renderFlow()};$('scenarios').append(b)});
-const cur=steps[step];$('flow').innerHTML='<div class="flowcard"><h3>'+title+'</h3><div class="flowlayout"><div>'+steps.map(([n,d],i)=>'<div class="step '+(i===step?'on':'')+'"><strong>'+n+'</strong><p>'+d+'</p></div>').join('')+'</div><div class="receipt"><strong>Trạng thái ở bước '+(step+1)+'</strong><dl><div><dt>Ví Prism Stones</dt><dd>'+cur[2]+'</dd></div><div><dt>'+(scenario===2?'Túi đồ':'Kết quả')+'</dt><dd>'+cur[3]+'</dd></div></dl><div class="controls"><button id="prev">Quay lại</button><button class="action" id="next">'+(step===2?'Xem lại':'Bước tiếp')+'</button></div></div></div></div>';
+const cur=steps[step];$('flow').innerHTML='<div class="flowcard"><h3>'+title+'</h3><div class="flowlayout"><div>'+steps.map(([n,d],i)=>'<div class="step '+(i===step?'on':'')+'"><strong>'+n+'</strong><p>'+d+'</p></div>').join('')+'</div><div class="receipt"><strong>Trạng thái ở bước '+(step+1)+'</strong><dl><div><dt>Trứng gacha</dt><dd>'+cur[2]+'</dd></div><div><dt>'+(scenario===2?'Túi đồ':'Kết quả')+'</dt><dd>'+cur[3]+'</dd></div></dl><div class="controls"><button id="prev">Quay lại</button><button class="action" id="next">'+(step===2?'Xem lại':'Bước tiếp')+'</button></div></div></div></div>';
 $('prev').disabled=step===0;$('prev').onclick=()=>{step--;renderFlow()};$('next').onclick=()=>{step=(step+1)%3;renderFlow()};
 }
 const milestones=[
- ['Ví tiền và quà hằng ngày','PlayerWallet · EconomyTransaction · EconomyEntry · DailyClaim','Đăng nhập trên hai thiết bị chỉ nhận tổng cộng 3 đá trong cùng ngày.'],
- ['Túi đồ và triệu hồi ×1','InventoryStack · ItemDefinition · OwnedPet · SummonPull','Một lượt tiêu 10 đá. Pet mới vào bộ sưu tập, pet trùng cộng mảnh. Thử cả thiếu đá và gửi lại yêu cầu.'],
- ['Bảo đảm và triệu hồi ×10','PlayerBannerState · SummonPull','100 đá mua 10 kết quả tuần tự. Kiểm tra mốc bảo đảm, pet trùng trong cùng lượt ×10 và cập nhật bộ đếm.'],
+ ['Ví tiền và quà hằng ngày','PlayerWallet · EconomyTransaction · EconomyEntry · DailyClaim','Nhận trên hai thiết bị chỉ cấp một lần. Đủ bảy ngày nhận 90 trứng và 900 vàng.'],
+ ['Túi đồ và triệu hồi ×1','InventoryStack · ItemDefinition · OwnedPet · SummonPull','Một lượt tiêu 10 trứng. Pet mới vào bộ sưu tập, pet trùng cộng mảnh. Thử cả thiếu trứng và gửi lại yêu cầu.'],
+ ['Bảo đảm và triệu hồi ×10','PlayerBannerState · SummonPull','100 trứng mua 10 kết quả tuần tự. Kiểm tra mốc bảo đảm, pet trùng trong cùng lượt ×10 và cập nhật bộ đếm.'],
  ['Hộp thư và shop đổi mảnh','PlayerMail · InventoryStack · OwnedPet','Thử thư hết hạn, nhận lại thư và đổi mảnh lấy pet. Mọi khoản thay đổi đều có nhật ký.']
 ];
 const statuses=['Dự kiến','Đang làm','Hoàn tất'];let current={},loaded=false;

@@ -26,11 +26,12 @@ export function createOpeningBattle(
   stage: number,
   team: Species[],
   builds?: TeamBuild,
+  seed?: number,
 ): Battle {
   const encounter = OPENING[stage - 1];
   if (!encounter || !team.length || team.length > 3)
     throw new Error("Invalid opening encounter");
-  return createStoryBattle(encounter, team, builds);
+  return createStoryBattle(encounter, team, builds, undefined, seed);
 }
 
 export function createStoryBattle(
@@ -38,8 +39,11 @@ export function createStoryBattle(
   team: Species[],
   builds?: TeamBuild,
   onOpening?: (turn: Outcome) => void,
+  seed = encounter.seed,
 ): Battle {
-  const state = createBattle(encounter.seed);
+  // The caller owns the initial seed. The encounter default preserves old
+  // battle tickets and authored fixtures. RNG remains deterministic for replay.
+  const state = createBattle(seed);
   state.story = true;
   state.heroes = team.map((species) => {
     const hero = createHero(species);
@@ -88,9 +92,10 @@ export function winsOpening(
   team: Species[],
   moves: unknown,
   builds?: TeamBuild,
+  seed?: number,
 ): boolean {
   if (!Array.isArray(moves) || moves.length > 160) return false;
-  let state = createOpeningBattle(stage, team, builds);
+  let state = createOpeningBattle(stage, team, builds, seed);
   for (const move of moves) {
     if (!Array.isArray(move)) return false;
     const [kind, ...values] = move;

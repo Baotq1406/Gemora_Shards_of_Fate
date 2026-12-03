@@ -12,6 +12,19 @@ Cập nhật ngày 30/11/2026. Tài liệu này mô tả vị trí mã nguồn h
 | Icon, theme và bố cục các màn ngoài trận | `apps/game-client/src/app/` |
 | Tạo nhân vật, avatar | `apps/game-client/src/onboarding/` |
 | Công trình, chuyển động đảo, thư và dịch vụ sảnh | `apps/game-client/src/home/` |
+| Chọn sự kiện, danh sách và nội dung sự kiện | `apps/game-client/src/home/events.ts`, `events.css` |
+| Lịch điểm danh, số trứng và vàng | `apps/game-client/src/home/check-in.ts`, `reward-card.ts`, `check-in-progress.ts`, `check-in.css` |
+| Bag, Forge enhancement, dismantling and PvE catalyst drops | `apps/game-client/src/home/inventory.ts`, `inventory.css`; bag limits in `packages/game-core/src/economy.ts`, transactional grants in `apps/game-server/src/players/economy.ts`. |
+| Shared claimed stamp for reward cards | `apps/game-client/src/app/claimed-stamp-overlay.ts`, `claimed-stamp-overlay.css` |
+| Lobby resource counters and check-in reward flights | `apps/game-client/src/home/reward-wallet.ts`, `reward-wallet.css` |
+| Cài đặt chuyển động và Show FPS | `apps/game-client/src/app/display-settings.ts` |
+| Đo nhịp khung hình trình duyệt ở sảnh và trong trận | `apps/game-client/src/app/frame-rate.ts`, nhãn trận đấu trong `src/battle/battle-screen.ts` |
+| FPS của lần ghép gần nhất | `apps/game-client/src/battle/rendering/board-frame-rate.ts` |
+| Định mức gacha và quà bảy ngày | `packages/game-core/src/economy.ts` (`@gemora/game-core/economy`) |
+| Prism Shrine và hiệu ứng mở thưởng | `apps/game-client/src/home/prism-shrine.ts` quản lý lượt quay thử. `shrine-reveal.ts` và `shrine-reveal.css` hiển thị kết quả. |
+| Icon vật phẩm chibi | Bản cắt PNG ở `assets/source/items/chibi/`, ảnh WebP của client ở `apps/game-client/public/art/items/`. |
+| Ngày điểm danh và giao dịch phát, tiêu tài sản | `apps/game-server/src/players/check-in.ts`, `economy.ts` |
+| Bố cục sảnh PC, vị trí công trình trên nền quảng trường | `apps/game-client/src/home/home-panorama-pc.css` |
 | Popup đội hình, chỉ số, trang bị | `apps/game-client/src/team/` |
 | Hướng dẫn hệ | `apps/game-client/src/guide/` |
 | Bản đồ, chọn màn, tải đội hình để vào PvE | `apps/game-client/src/campaign/` |
@@ -20,7 +33,7 @@ Cập nhật ngày 30/11/2026. Tài liệu này mô tả vị trí mã nguồn h
 | Vòng đời màn đã đăng nhập | `apps/game-client/src/app/game-manager.ts` |
 | Renderer DOM và PixiJS | `apps/game-client/src/battle/rendering/` |
 | Hiệu ứng chiến đấu, clip và hình pet | `apps/game-client/src/battle/effects/` |
-| HUD, đồng hồ, đổi pet, Victory | `apps/game-client/src/battle/ui/` |
+| HUD, đồng hồ, đổi pet, Victory và menu Pause PvE | `apps/game-client/src/battle/ui/` |
 | Gọi API phía client | `apps/game-client/src/api/` |
 | Điều phối lượt, refill, cascade và trả snapshot | `packages/game-core/src/battle/` |
 | Kiểu ngọc, tìm cụm ghép, tìm nước đi hợp lệ | `packages/game-core/src/board/` |
@@ -38,6 +51,11 @@ Cập nhật ngày 30/11/2026. Tài liệu này mô tả vị trí mã nguồn h
 | Panel chi tiết và chỉnh sửa quản trị | `apps/admin-dashboard/src/panels/` |
 | Thành phần giao diện quản trị dùng chung | `apps/admin-dashboard/src/components/` |
 | Trạng thái dịch vụ | `apps/admin-dashboard/src/service-status/` |
+| Hợp đồng dữ liệu tra cứu người chơi | `packages/shared-types/src/admin-players.d.ts`, tái xuất từ `apps/game-server/src/admin/player-contracts.ts` |
+| API tra cứu và hồ sơ chỉ đọc | `apps/game-server/src/admin/admin-players.service.ts`, `admin-players.schemas.ts` |
+| Điều hướng admin bằng URL | `apps/admin-dashboard/src/navigation.ts` |
+| Danh sách và hồ sơ người chơi trên admin | `apps/admin-dashboard/src/pages/PlayersPage.tsx`, `players-api.ts`, `players.css` và `src/panels/PlayerProfilePanel.tsx` |
+| Dữ liệu mẫu kiểm thử quản trị | `apps/game-server/test/admin-player-fixtures.ts`, `apps/game-server/scripts/prepare-admin-players.ts` |
 
 `player-screen.ts` sở hữu trạng thái màn ngoài trận, các request và hàm hủy khi rời màn. `onboarding/create-player.ts` dựng markup của form. Màn trận đấu dùng chung cho `/practice` và PvE, cấu hình từng chế độ nằm ở điểm khởi tạo. Renderer và animation nhận snapshot từ core, vòng đời và khóa thao tác thuộc `battle-controller.ts`.
 

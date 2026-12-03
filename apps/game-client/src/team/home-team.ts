@@ -1,8 +1,15 @@
+import { equipmentRoomError } from "@gemora/game-core/economy";
 import { combatStats, SPECIES, type Species } from "@gemora/game-core";
 import { isBattleSpecies } from "@gemora/game-core/catalog";
 import type { GearItem, Roster } from "../api/players";
 import { errorMessage } from "../api/http";
-import { previewEquip, stats, format } from "./pet-equipment";
+import {
+  bonusText,
+  equipmentIcon,
+  previewEquip,
+  stats,
+  format,
+} from "./pet-equipment";
 import { escapeHtml as esc, type OpenHomeDialog } from "../home/home-services";
 import "./pet-builder.css";
 
@@ -19,6 +26,7 @@ export function showTeam(
   resume?: () => void,
   enemySpeed?: number,
   listWorn?: () => Promise<GearItem[]>,
+  summon?: () => void,
 ) {
   const eligible = pets.flatMap((p) =>
     isBattleSpecies(p.species) ? [p.species] : [],
@@ -32,6 +40,16 @@ export function showTeam(
     '<h2 id="g-dialog-title">Pets</h2><div class="pet-builder"><p role="status">Loading pets…</p></div>',
     async (overlay, close) => {
       const host = overlay.querySelector<HTMLElement>(".pet-builder")!;
+      const summonButton = document.createElement("button");
+      if (summon) {
+        summonButton.className = "g-text-button";
+        summonButton.textContent = "Summon";
+        host.before(summonButton);
+        summonButton.onclick = () => {
+          close();
+          summon();
+        };
+      }
       const finish = () => {
         close();
         resume?.();
@@ -101,6 +119,7 @@ export function showTeam(
       });
       observer.observe(document.body, { childList: true });
       function draw() {
+        summonButton.disabled = busy || dirty();
         if (!pet) {
           host.textContent = "No battle-ready pets.";
           return;
@@ -117,7 +136,7 @@ export function showTeam(
         host.innerHTML = `<fieldset ${busy ? "disabled" : ""}><div class="kit-slots">${positions.map((v, i) => `<button data-position="${i}" aria-pressed="${pick === i}" ${i > team.length ? "disabled" : ""}><small>${v}</small><b>${team[i] ? SPECIES[team[i]].name : "+ Add pet"}</b></button>`).join("")}</div>
       ${enemySpeed !== undefined ? `<p>Lead ${spd} SPD · Enemy ${enemySpeed} SPD · ${spd === enemySpeed ? "Speed tie" : spd > enemySpeed ? "You move first" : "Enemy moves first"}</p>` : ""}
       <div class="build-columns"><section><h3>${pick === null ? "Collection" : "Choose pet for " + positions[pick]}</h3>${pets.map((p) => `<button class="build-pet" data-pick="${p.species}" aria-pressed="${pet === p.species}" ${!isBattleSpecies(p.species) ? "disabled" : ""}><b>${esc(p.name)}</b><small>${esc(p.element)} · Lv. ${p.level} · ${!isBattleSpecies(p.species) ? "Collection only" : (positions[team.indexOf(p.species)] ?? "Off team")}</small></button>`).join("")}${pick !== null ? `<button data-cancel>Cancel selection</button>${team.length > 1 && team[pick] ? "<button data-remove>Remove from team</button>" : ""}` : ""}</section>
-      <section><h3>${SPECIES[pet].name} <small>· ${SPECIES[pet].element}</small></h3><h4>Equipment</h4><div class="kit-slots">${[1, 2, 3].map((n) => `<button data-slot="${n}" aria-haspopup="dialog"><small>Slot ${n}</small><b>${esc(worn(n)?.name ?? "+ Equip")}</b></button>`).join("")}</div>
+      <section><h3>${SPECIES[pet].name} <small>· ${SPECIES[pet].element}</small></h3><h4>Equipment</h4><div class="kit-slots">${[1, 2, 3].map((n) => `<button data-slot="${n}" aria-haspopup="dialog"><small>Slot ${n}</small><b>${equipmentIcon(worn(n)?.itemCode)}${esc(worn(n)?.name ?? "+ Equip")}${worn(n)?.level ? " +" + worn(n)!.level : ""}</b></button>`).join("")}</div>
       <h4>Stats</h4><div class="pet-stats">${stats.map(([k, label]) => `<span>${label}<b>${format(k, base[k])}${base[k] !== current[k] ? " → " + format(k, current[k]) : ""}</b></span>`).join("")}</div></section></div>
       ${changes.length ? `<small>${changes.join("<br>")}</small>` : ""}<p role="status">${esc(message)}</p><footer>${confirm ? "<b>Discard changes?</b><button data-keep>Keep editing</button><button data-discard>Discard changes</button>" : `<button data-undo ${dirty() ? "" : "disabled"}>Undo changes</button>${resume && !dirty() ? "<button data-return>Back to encounter</button>" : ""}<button data-save class="g-primary" ${dirty() && team.length ? "" : "disabled"}>Save changes</button>`}</footer></fieldset>`;
       }
@@ -125,20 +144,6 @@ export function showTeam(
         return x.equippedSpecies && isBattleSpecies(x.equippedSpecies)
           ? SPECIES[x.equippedSpecies].name + " / " + x.equipSlot
           : "Bag";
-      }
-      function bonusText(x: GearItem) {
-        const b = x.bonus;
-        return [
-          [b.atkFlat, " ATK"],
-          [b.hpFlat, " HP"],
-          [b.speedFlat, " SPD"],
-          [b.critRateBp / 100, "% Crit"],
-          [b.critDamageBp / 100, "% Crit DMG"],
-          [b.dodgeRateBp / 100, "% Dodge"],
-        ]
-          .filter(([n]) => n)
-          .map(([n, l]) => "+" + n + l)
-          .join(" · ");
       }
       function openEquipment(slot: number) {
         const picker = document.createElement("dialog");
@@ -167,7 +172,7 @@ export function showTeam(
             visible
               .map(
                 (x) =>
-                  `<button data-id="${esc(x.id)}"><strong>${esc(x.name)}</strong><span>${bonusText(x)}</span><small>${locationOf(x)}${worn(slot)?.id === x.id ? " · Current" : ""}</small></button>`,
+                  `<button data-id="${esc(x.id)}"><strong>${equipmentIcon(x.itemCode)}${esc(x.name)}${x.level ? " +" + x.level : ""}</strong><span>${bonusText(x)}</span><small>${locationOf(x)}${worn(slot)?.id === x.id ? " · Current" : ""}</small></button>`,
               )
               .join("") || "<p>No matching equipment.</p>";
           picker.querySelector("[data-count]")!.textContent = matches.length
@@ -214,8 +219,15 @@ export function showTeam(
             renderItems();
             return;
           }
-          if (d.id || "empty" in d)
-            items = previewEquip(items, pet, slot, d.id ?? null);
+          if (d.id || "empty" in d) {
+            const next = previewEquip(items, pet, slot, d.id ?? null);
+            const used = items.filter((item) => !item.equippedSpecies).length;
+            message = equipmentRoomError(
+              used,
+              next.filter((item) => !item.equippedSpecies).length - used,
+            );
+            if (!message) items = next;
+          }
           picker.close();
         };
         renderItems();

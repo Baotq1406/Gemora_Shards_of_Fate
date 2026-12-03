@@ -1,0 +1,4 @@
+ALTER TYPE "EconomyKind" ADD VALUE 'ENHANCE';
+ALTER TYPE "EconomyKind" ADD VALUE 'PVE_REWARD';
+ALTER TABLE "OwnedEquipment" ADD COLUMN "level" SMALLINT NOT NULL DEFAULT 0 CHECK ("level" BETWEEN 0 AND 9);
+INSERT INTO "ItemDefinition" (code,name) VALUES ('WILD_DRAKE_SCALE','Wild Drake Scale');

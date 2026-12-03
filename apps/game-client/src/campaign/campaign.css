@@ -434,13 +434,6 @@
   background-image: url("/art/campaign/bosses.webp");
   height: 270px;
 }
-.d-node .d-boss-on-map {
-  position: absolute;
-  width: 155px;
-  height: 205px;
-  bottom: 50px;
-  pointer-events: none;
-}
 .d-map-controls {
   display: flex;
   justify-content: center;
@@ -832,10 +825,6 @@
   .d-node-gem > b {
     font-size: 29px;
   }
-  .d-node .d-boss-on-map {
-    width: 130px;
-    height: 175px;
-  }
   .d-map-companion {
     width: 61px;
     height: 80px;
@@ -885,3 +874,5 @@
   .d-just-opened .d-node-gem { animation: d-unlock 650ms ease-out; }
   @keyframes d-unlock { 50% { transform: scale(1.14); filter: brightness(1.35); } }
 }
+
+.d-scale-drop { display:flex; align-items:center; justify-content:center; gap:6px; }

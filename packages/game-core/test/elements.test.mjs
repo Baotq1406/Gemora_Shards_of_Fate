@@ -17,6 +17,22 @@ test("resolve each target separately, round once after DEF, then consume its shi
   assert.deepEqual(targets.map(t => dealDamage(117, "fire", t).amount), [102, 55, 76]);
   assert.deepEqual(targets.map(t => t.guard), [0, 0, 0]);
 });
+
+test("temporary shield absorbs damage before persistent shield, including full depletion", () => {
+  const target = { element: "normal", hp: 300, guard: 80, persistentGuard: 50 };
+  assert.deepEqual(dealDamage(20, "normal", target), { amount: 0, blocked: 20, matchup: "" });
+  assert.equal(target.guard, 60);
+  assert.equal(target.persistentGuard, 50);
+  dealDamage(30, "normal", target);
+  assert.equal(target.guard, 30);
+  assert.equal(target.persistentGuard, 30);
+  const hit = dealDamage(45, "normal", target);
+  assert.equal(hit.blocked, 30);
+  assert.equal(hit.amount, 15);
+  assert.equal(target.guard, 0);
+  assert.equal(target.persistentGuard, 0);
+  assert.equal(target.hp, 285);
+});
 test("sword, skill and Ultimate use actor affinity; retaliation checks the reverse direction", () => {
   const { state, move } = createLesson("attack");
   state.heroes[0].element = "light";
@@ -32,11 +48,18 @@ test("sword, skill and Ultimate use actor affinity; retaliation checks the rever
   assert.equal(useSkill(state, 0).frames[0].effects[0].amount, 292);
   assert.equal(useUltimate(state, 0).frames[0].effects[0].amount, 585);
 });
-test("Gem has a neutral offensive kit and Leafwing shields consistently against all targets", () => {
+test("Gem's ward and neutral Ultimate, and Leafwing's shield, work against all target elements", () => {
   for (const targetElement of ELEMENTS) {
     const setup = { ...DEFAULT_PRACTICE, targetElement };
     const gem = createPractice(1, { ...setup, pets:["normal"] });
-    assert.equal(useSkill(gem, 0).frames[0].effects[0].amount, 184);
+    const ward = useSkill(gem, 0);
+    assert.equal(ward.frames[0].effects[0].kind, "guard");
+    assert.equal(ward.state.heroes[0].guard, 50);
+    assert.equal(ward.state.heroes[0].nextAttackMultiplier, 1.35);
+    ward.state.rage = 100;
+    const ultimate = useUltimate(ward.state);
+    assert.equal(ultimate.frames[0].effects[0].amount, 368);
+    assert.equal(ultimate.state.heroes[0].nextAttackMultiplier, 1.35);
     const leaf = createPractice(1, { ...setup, pets:["nature"] });
     assert.equal(useSkill(leaf, 0).state.heroes[0].guard, 144);
   }

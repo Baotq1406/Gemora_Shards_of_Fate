@@ -9,6 +9,7 @@ export type SymbolName =
   | "heroes"
   | "shop"
   | "events"
+  | "summon"
   | "mail"
   | "settings"
   | "arrow"
@@ -31,6 +32,8 @@ const paths: Record<SymbolName, string> = {
   shop: '<path d="M4 10v10h16V10M3 8l2-5h14l2 5v1a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0V8Zm6 0 1-5m5 5-1-5M8 20v-6h5v6"/>',
   events:
     '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-9 2 1 2 2 .4-1.5 1.5.3 2.1-1.8-1-1.8 1 .3-2.1L9 14.4l2-.4Z"/>',
+  summon:
+    '<path d="m12 2 5 6-5 7-5-7 5-6Z" fill="#e1b6f3"/><path d="m12 2-1 6 1 7M5 14c-5 2-2 7 7 7s12-5 7-7M19 3v4m-2-2h4"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6M4 17l5-5m6 0 5 5"/>',
   heroes:
     '<circle cx="12" cy="7" r="3"/><path d="M6 21v-4a6 6 0 0 1 12 0v4M3 18v-3a4 4 0 0 1 3-4m15 7v-3a4 4 0 0 0-3-4"/>',

@@ -1,9 +1,12 @@
 import {
   combatStats,
+  enhancedBonus,
   type EquipmentBonus,
   type Species,
   type TeamBuild,
 } from "@gemora/game-core";
+import { ConflictException } from "@nestjs/common";
+import { bagCapacity, equipmentRoomError } from "@gemora/game-core/economy";
 import { equippedSpecies } from "@gemora/game-core/catalog";
 import type { Prisma } from "../generated/prisma/client.js";
 import { roster } from "./roster.js";
@@ -16,7 +19,20 @@ export const starterGear = [
   "VITAL_SEED",
 ];
 
+/** The profile lock serializes capacity checks with equipment and economy writes. */
+export async function requireEquipmentRoom(tx: Tx, profileId: string, incoming: number) {
+  if (incoming <= 0) return;
+  const used = await tx.ownedEquipment.count({ where: { profileId, equippedSpecies: null } });
+  const message = equipmentRoomError(used, incoming);
+  if (message) throw new ConflictException({ code: "EQUIPMENT_BAG_FULL", message });
+}
+
 export async function grantStarterGear(tx: Tx, profileId: string) {
+  const claimed = await tx.playerGrant.findUnique({ where: { profileId_reward: { profileId, reward: "starter-equipment" } } });
+  if (claimed) return;
+  // Defer an old profile's missing grant until space opens. It must still be able to open Bag.
+  const used = await tx.ownedEquipment.count({ where: { profileId, equippedSpecies: null } });
+  if (used + starterGear.length > bagCapacity) return;
   const grant = await tx.playerGrant.createMany({
     data: { profileId, reward: "starter-equipment" },
     skipDuplicates: true,
@@ -34,7 +50,7 @@ export async function equipment(tx: Tx, profileId: string, wornOnly = false) {
     include: { definition: { include: { item: { select: { name: true } } } } },
   });
   return copies.map(
-    ({ id, itemCode, equippedSpecies, equipSlot, definition }) => {
+    ({ id, itemCode, equippedSpecies, equipSlot, level, definition }) => {
       const { item, itemCode: _code, ...bonus } = definition;
       return {
         id,
@@ -42,7 +58,9 @@ export async function equipment(tx: Tx, profileId: string, wornOnly = false) {
         name: item.name,
         equippedSpecies,
         equipSlot,
-        bonus,
+        level,
+        baseBonus: bonus,
+        bonus: enhancedBonus(bonus, level),
       };
     },
   );
@@ -65,4 +83,6 @@ export async function equippedTeam(tx: Tx, profileId: string) {
 export interface BattleSnapshot {
   team: Species[];
   builds: TeamBuild;
+  /** Initial RNG seed, absent on tickets created before per-battle seeds. */
+  seed?: number;
 }

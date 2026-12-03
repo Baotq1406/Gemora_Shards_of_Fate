@@ -1,14 +1,48 @@
 import {
   SPECIES,
+  enhancedBonus,
   type CombatStats,
   type Species,
   type EquipmentBonus,
 } from "@gemora/game-core";
 import type { GearItem } from "../api/players";
 
+import { upgradeRecipe, shrineEquipment } from "@gemora/game-core/economy";
+
+// Demo saves use display names, while the server uses uppercase item codes.
+const shrineCodes = new Set<string>(Object.values(shrineEquipment).flat());
+export function equipmentIcon(itemCode?: string) {
+  const code = itemCode?.toUpperCase().replace(/ /g, "_");
+  if (!code || !shrineCodes.has(code)) return "";
+  const asset = code.toLowerCase().replace(/_/g, "-");
+  return `<img class="gear-icon" src="/art/items/${asset}.webp" alt="">`;
+}
+
+export function bonusText(x: GearItem) {
+  const b = x.bonus;
+  return [
+    [b.atkFlat, " ATK"],
+    [b.hpFlat, " HP"],
+    [b.speedFlat, " SPD"],
+    [b.critRateBp / 100, "% Crit"],
+    [b.critDamageBp / 100, "% Crit DMG"],
+    [b.dodgeRateBp / 100, "% Dodge"],
+  ]
+    .filter(([n]) => n)
+    .map(([n, l]) => "+" + n + l)
+    .join(" · ");
+}
+
 export interface EquipmentStore {
   list(): Promise<GearItem[]>;
   replace(items: GearItem[]): void;
+  bagCount(): number;
+  addRewards(codes: string[]): void;
+  stones(): number;
+  scales(): number;
+  grantScale(): void;
+  enhance(id: string, level: number): void;
+  dismantle(id: string, amount: number): void;
 }
 
 export const stats = [
@@ -78,10 +112,80 @@ export function demoEquipment(): EquipmentStore {
     )
       items = previewEquip(items, species as Species, Number(slot), id);
   }
+  const key = "gemora.preview.inventory.v1";
+  let stones = 0;
+  let scales = 0;
+  // Upgrade old sessions after restoring their equipment assignments.
+  const saved = sessionStorage.getItem(key);
+  if (saved) {
+    try {
+      const state = JSON.parse(saved);
+      if (Array.isArray(state.items) && Number.isSafeInteger(state.stones)) {
+        items = state.items;
+        stones = state.stones;
+        scales = state.scales ?? 0;
+      }
+    } catch {
+      /* An invalid preview save falls back to the starter set. */
+    }
+  }
+  const persist = () =>
+    sessionStorage.setItem(key, JSON.stringify({ items, stones, scales }));
   return {
     list: async () => items,
+    bagCount: () => items.filter((i) => !i.equippedSpecies).length,
+    stones: () => stones,
+    scales: () => scales,
+    grantScale() {
+      scales++;
+      persist();
+    },
+    enhance(id, level) {
+      const copy = items.find((item) => item.id === id);
+      const recipe = upgradeRecipe(level);
+      if (
+        !copy ||
+        (copy.level ?? 0) !== level ||
+        !recipe ||
+        stones < recipe.stones ||
+        scales < recipe.scales
+      )
+        throw new Error("Check the equipment level and materials.");
+      copy.baseBonus ??= { ...copy.bonus };
+      copy.level = recipe.next;
+      copy.bonus = enhancedBonus(copy.baseBonus, copy.level);
+      stones -= recipe.stones;
+      scales -= recipe.scales;
+      persist();
+    },
+    addRewards(codes) {
+      for (const code of codes) {
+        const sample = samples.find(
+          ([name]) => name.toUpperCase().replace(/ /g, "_") === code,
+        );
+        items.push({
+          id: crypto.randomUUID(),
+          itemCode: code,
+          name: sample?.[0] ?? "Prism Relic",
+          bonus: { ...bonus, ...(sample?.[1] ?? { atkFlat: 20, hpFlat: 160 }) },
+          equipSlot: null,
+          equippedSpecies: null,
+        });
+      }
+      persist();
+    },
+    dismantle(id, amount) {
+      const copy = items.find(
+        (item) => item.id === id && !item.equippedSpecies,
+      );
+      if (!copy) throw new Error("Choose an unequipped item.");
+      items = items.filter((item) => item.id !== id);
+      stones += amount;
+      persist();
+    },
     replace: (next) => {
       items = next;
+      persist();
       sessionStorage.setItem(
         "gemora.preview.gear",
         items

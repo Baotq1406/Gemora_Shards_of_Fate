@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:players": "node --test test/players.test.mjs",
     "dev": "vite",
     "start": "npm run dev",
     "typecheck": "tsc --noEmit",
@@ -11,11 +12,13 @@
     "build": "npm run lint && tsc && vite build"
   },
   "dependencies": {
+    "@gemora/shared-types": "0.0.0",
     "@gemora/game-core": "0.0.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.0",
     "@eslint/js": "^9.21.0",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",

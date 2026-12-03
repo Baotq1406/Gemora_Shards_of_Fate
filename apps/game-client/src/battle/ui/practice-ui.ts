@@ -6,6 +6,7 @@ import {
   SPECIES,
   ELEMENTS,
   matchupText,
+  type Element as PetElement,
   type Species,
   type PracticeOptions,
 } from "@gemora/game-core";
@@ -15,6 +16,10 @@ import { PETS, petArt } from "../effects/pet-art";
 const num = (n: number) => n.toLocaleString("en-US");
 const icon = (kind: string) =>
   `<img src="/art/board/icons/${kind}.svg" width="16" height="16" alt="">`;
+const elementName = (element: PetElement) =>
+  element[0].toUpperCase() + element.slice(1);
+const elementBadge = (element: PetElement) =>
+  `<span class="b-pet-element" data-element="${element}">${elementName(element)}</span>`;
 const meter = (value: number, max: number, cls: string) =>
   `<span class="b-meter ${cls}"><i style="width:${Math.max(0, Math.min(100, (value / max) * 100))}%"></i></span>`;
 
@@ -104,7 +109,7 @@ export function renderPracticeHud(
         `data-mana="${state.actor}"`,
       ),
     ],
-    `<span>${pet.role}</span><span>HP ${num(hero.hp)} / ${num(hero.maxHp)}</span><span>MP ${hero.mana}/100</span><span>ATK ${hero.atk}</span>${state.story ? `<span>SPD ${hero.speed} · Crit ${hero.critRateBp / 100}% · Crit DMG ${hero.critDamageBp / 100}% · Dodge ${hero.dodgeRateBp / 100}%</span>` : ""}`,
+    `<span>${pet.role}</span><span>HP ${num(hero.hp)} / ${num(hero.maxHp)}</span><span>MP ${hero.mana}/100</span><span>ATK ${hero.atk}</span>${hero.persistentGuard ? `<span>Persistent shield: ${hero.persistentGuard}</span>` : ""}${hero.nextAttackMultiplier ? `<span data-next-attack>Next attack +${Math.round((hero.nextAttackMultiplier - 1) * 100)}%</span>` : ""}${state.story ? `<span>SPD ${hero.speed} · Crit ${hero.critRateBp / 100}% · Crit DMG ${hero.critDamageBp / 100}% · Dodge ${hero.dodgeRateBp / 100}%</span>` : ""}`,
     shieldValue(hero.guard, `data-guard="${state.actor}"`),
   );
   renderStatCard(
@@ -125,7 +130,7 @@ export function renderPracticeHud(
   const stage = root.querySelector<HTMLElement>("#b-pet-stage")!;
   if (stage.dataset.pet !== hero.species) {
     stage.dataset.pet = hero.species;
-    stage.innerHTML = `<div class="b-fighter-tag"><i></i> ACTIVE PET</div><div class="b-pet-figure" data-stage-hero="${state.actor}"><div class="b-ground-shadow"></div><div class="b-pet-motion"><img class="b-pet-art" src="${hero.species === "gem" ? petArt("gem") : `/art/companions/battle/${pet.art}-still.webp`}" width="256" height="256" alt="${hero.name}"><span class="b-pet-sprite" aria-hidden="true" data-art="${pet.art}"></span></div></div><div class="b-fighter-name">${hero.name}<small>${pet.role}</small></div>`;
+    stage.innerHTML = `<div class="b-fighter-tag"><i></i> ACTIVE PET</div><div class="b-pet-figure" data-stage-hero="${state.actor}"><div class="b-ground-shadow"></div><div class="b-pet-motion"><img class="b-pet-art" src="${hero.species === "gem" ? petArt("gem") : `/art/companions/battle/${pet.art}-still.webp`}" width="256" height="256" alt="${hero.name}"><span class="b-pet-sprite" aria-hidden="true" data-art="${pet.art}"></span></div></div><div class="b-fighter-name"><span class="b-active-pet-name">${hero.name}${elementBadge(hero.element)}</span></div>`;
   }
   stage.querySelector<HTMLElement>("[data-stage-hero]")!.dataset.stageHero =
     String(state.actor);
@@ -136,7 +141,7 @@ export function renderPracticeHud(
   const dummyKey = `${enemySprite ?? options.tier}-${state.enemies.length}`;
   if (dummyStage.dataset.setup !== dummyKey) {
     dummyStage.dataset.setup = dummyKey;
-    dummyStage.innerHTML = `<div class="b-fighter-tag b-target-tag">${isPractice ? "TRAINING TARGET" : "OPPONENT"}</div><div class="b-dummy-group" data-count="${state.enemies.length}">${state.enemies.map((e, i) => `<button class="b-dummy" data-target="${i}" aria-label="Target ${e.name}"><span class="b-target-arrow">▼</span><span class="b-ground-shadow"></span><img src="${enemySprite ?? "/art/training/dummy-v1.webp"}" width="640" height="640" alt="${e.name}">${atlas ? `<span aria-hidden="true" class="b-enemy-clip" data-enemy-atlas="${atlas}"></span>` : ""}<span class="b-dummy-index">${i + 1}</span></button>`).join("")}</div><div class="b-fighter-name">${isPractice ? tier.name : enemy.name}<small>${isPractice ? "Infinite HP · Try your skills" : enemy.element.toUpperCase()}</small></div>`;
+    dummyStage.innerHTML = `<div class="b-fighter-tag b-target-tag">${isPractice ? "TRAINING TARGET" : "OPPONENT"}</div><div class="b-dummy-group" data-count="${state.enemies.length}">${state.enemies.map((e, i) => `<button class="b-dummy" data-target="${i}" aria-label="Target ${e.name}"><span class="b-target-arrow">▼</span><span class="b-ground-shadow"></span><img src="${enemySprite ?? "/art/training/dummy-v1.webp"}" width="640" height="640" alt="${e.name}">${atlas ? `<span aria-hidden="true" class="b-enemy-clip" data-enemy-atlas="${atlas}"></span>` : ""}<span class="b-dummy-index">${i + 1}</span></button>`).join("")}</div><div class="b-fighter-name">${isPractice ? tier.name : enemy.name}<small>${isPractice ? "Infinite HP" : enemy.element.toUpperCase()}</small></div>`;
   }
   dummyStage
     .querySelectorAll<HTMLButtonElement>("[data-target]")
@@ -162,7 +167,7 @@ export function renderPracticeHud(
       : "Hold and slide to switch pets";
   const wheelChanged = updateMarkup(
     nav,
-    `<button type="button" class="b-switch-wheel" aria-label="${wheelLabel}" aria-expanded="${replacing && !busy}" aria-controls="b-switch-slots" ${disabled || wait || !reserves.length || replacing ? "disabled" : ""}><img src="${petArt(hero.species)}" alt="" draggable="false"><svg class="b-switch-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.7 10a7.5 7.5 0 0 1 13.7-2.2l1.1 1.8m0-4v4h-4M19.3 14a7.5 7.5 0 0 1-13.7 2.2l-1.1-1.8m0 4v-4h4"/></svg>${wait ? `<strong>${wait}</strong>` : ""}</button><span class="b-switch-label" data-switch-status>${replacing ? "Choose a pet" : wait ? `SWITCH IN ${wait} TURN${wait === 1 ? "" : "S"}` : state.story ? "SWITCH · END TURN" : "SWITCH PET"}</span><div class="b-switch-slots" id="b-switch-slots">${state.heroes.map((h, i) => `<button class="b-switch-pet ${i === state.actor ? "is-active" : ""}" data-actor="${i}" data-hero-card="${i}" data-reserve="${reserves.indexOf(h)}" aria-label="Switch to ${h.name}${wait && i !== state.actor ? ` · ${wait} turns remaining` : ""}" aria-pressed="${i === state.actor}" title="${h.name} · ${h.hp}/${h.maxHp} HP · ${h.mana}/100 MP${wait && i !== state.actor ? ` · Wait ${wait} turns` : ""}" ${disabled || h.hp <= 0 || (wait > 0 && i !== state.actor) ? "disabled" : ""}><img src="${petArt(h.species)}" width="64" height="64" alt=""><span>${h.name}<em>${h.hp}/${h.maxHp} HP</em></span>${meter(h.hp, h.maxHp, "b-hp-meter")}${wait && i !== state.actor ? `<small class="b-switch-wait">${wait}T</small>` : ""}</button>`).join("")}</div>${isPractice ? `<label class="b-switch-rule" title="Practice only: wait 3 completed matching turns after switching. Disable to clear the wait immediately."><input type="checkbox" data-switch-rule ${options.switchCooldown ? "checked" : ""} ${busy ? "disabled" : ""}>3-turn switch cooldown</label>` : ""}`,
+    `<button type="button" class="b-switch-wheel" aria-label="${wheelLabel}" aria-expanded="${replacing && !busy}" aria-controls="b-switch-slots" ${disabled || wait || !reserves.length || replacing ? "disabled" : ""}><img src="${petArt(hero.species)}" alt="" draggable="false"><svg class="b-switch-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.7 10a7.5 7.5 0 0 1 13.7-2.2l1.1 1.8m0-4v4h-4M19.3 14a7.5 7.5 0 0 1-13.7 2.2l-1.1-1.8m0 4v-4h4"/></svg>${wait ? `<strong>${wait}</strong>` : ""}</button><span class="b-switch-label" data-switch-status>${replacing ? "Choose a pet" : wait ? `SWITCH IN ${wait} TURN${wait === 1 ? "" : "S"}` : state.story ? "SWITCH · END TURN" : "SWITCH PET"}</span><div class="b-switch-slots" id="b-switch-slots">${state.heroes.map((h, i) => `<button class="b-switch-pet ${i === state.actor ? "is-active" : ""}" data-actor="${i}" data-hero-card="${i}" data-reserve="${reserves.indexOf(h)}" aria-label="Switch to ${h.name}, ${elementName(h.element)}${wait && i !== state.actor ? ` · ${wait} turns remaining` : ""}" aria-pressed="${i === state.actor}" title="${h.name} · ${h.hp}/${h.maxHp} HP · ${h.mana}/100 MP${wait && i !== state.actor ? ` · Wait ${wait} turns` : ""}" ${disabled || h.hp <= 0 || (wait > 0 && i !== state.actor) ? "disabled" : ""}><img src="${petArt(h.species)}" width="64" height="64" alt=""><span class="b-switch-pet-name">${h.name}${elementBadge(h.element)}<em>${h.hp}/${h.maxHp} HP</em></span>${meter(h.hp, h.maxHp, "b-hp-meter")}${wait && i !== state.actor ? `<small class="b-switch-wait">${wait}T</small>` : ""}</button>`).join("")}</div>${isPractice ? `<label class="b-switch-rule" title="Practice only: wait 3 completed matching turns after switching. Disable to clear the wait immediately."><input type="checkbox" data-switch-rule ${options.switchCooldown ? "checked" : ""} ${busy ? "disabled" : ""}><span>Switch cooldown</span><span class="b-switch-duration">3 turns</span></label>` : ""}`,
   );
   if (wheelChanged) nav.classList.remove("wheel-open");
   const skills = root.querySelector<HTMLElement>("#b-skills")!;
@@ -183,7 +188,10 @@ export function renderPracticeHud(
           ? `Need ${40 - hero.mana} MP`
           : "Ready";
     const id = ultimate ? "b-ultimate-description" : "b-skill-description";
-    const power = `${Math.round(skill.power * 100)}% ${SPECIES[hero.species].skillType === "damage" ? "ATK" : SPECIES[hero.species].skillType}`;
+    const power =
+      "nextAttackMultiplier" in skill
+        ? `${skill.guard} shield / +${Math.round((skill.nextAttackMultiplier - 1) * 100)}% hit`
+        : `${Math.round(skill.power * 100)}% ${SPECIES[hero.species].skillType === "damage" ? "ATK" : SPECIES[hero.species].skillType}`;
     const index = Number(ultimate);
     let button = skills.children[index] as HTMLButtonElement | undefined;
     if (!button || button.dataset.species !== hero.species) {
@@ -247,5 +255,5 @@ export function settingsMarkup(options: PracticeOptions): string {
     )
     .join(
       "",
-    )}</select></label><label>Target element<select name="targetElement">${ELEMENTS.map((el) => `<option value="${el}" ${el === (options.targetElement ?? "normal") ? "selected" : ""}>${el[0].toUpperCase() + el.slice(1)}</option>`).join("")}</select></label><label>Target count<select name="count">${[1, 2, 3].map((n) => `<option value="${n}" ${n === options.count ? "selected" : ""}>${n} target${n > 1 ? "s" : ""}</option>`).join("")}</select></label><label>Starting HP<select name="hp">${[50, 75, 100].map((n) => `<option value="${n}" ${n === options.hpPercent ? "selected" : ""}>${n}% HP</option>`).join("")}</select></label><label>Starting mana<select name="mana">${[0, 50, 100].map((n) => `<option value="${n}" ${n === options.mana ? "selected" : ""}>${n} / 100</option>`).join("")}</select></label></div><label class="b-settings-rule"><input type="checkbox" data-settings-cooldown ${options.switchCooldown ? "checked" : ""}>3-turn switch cooldown</label><p class="b-config-notice">Dummies are immortal and never attack. Apply starts a new session. Changes to the switch cooldown take effect immediately.</p><p id="b-form-error" role="alert"></p><div class="b-dialog-actions"><button type="button" class="b-button" data-close>Cancel</button><button type="submit" class="b-button b-primary">Apply & train</button></div></form>`;
+    )}</select></label><label>Target element<select name="targetElement">${ELEMENTS.map((el) => `<option value="${el}" ${el === (options.targetElement ?? "normal") ? "selected" : ""}>${el[0].toUpperCase() + el.slice(1)}</option>`).join("")}</select></label><label>Target count<select name="count">${[1, 2, 3].map((n) => `<option value="${n}" ${n === options.count ? "selected" : ""}>${n} target${n > 1 ? "s" : ""}</option>`).join("")}</select></label><label>Starting HP<select name="hp">${[50, 75, 100].map((n) => `<option value="${n}" ${n === options.hpPercent ? "selected" : ""}>${n}% HP</option>`).join("")}</select></label><label>Starting mana<select name="mana">${[0, 50, 100].map((n) => `<option value="${n}" ${n === options.mana ? "selected" : ""}>${n} / 100</option>`).join("")}</select></label></div><label class="b-settings-rule"><input type="checkbox" data-settings-cooldown ${options.switchCooldown ? "checked" : ""}>Switch cooldown (3 turns)</label><p class="b-config-notice">Dummies are immortal and never attack. Apply starts a new session. Changes to the switch cooldown take effect immediately.</p><p id="b-form-error" role="alert"></p><div class="b-dialog-actions"><button type="button" class="b-button" data-close>Cancel</button><button type="submit" class="b-button b-primary">Apply & train</button></div></form>`;
 }

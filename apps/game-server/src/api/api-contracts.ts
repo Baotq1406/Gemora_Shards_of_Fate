@@ -32,24 +32,27 @@ const statsSchema = object({atk:integer,maxHp:integer,speed:integer,critRateBp:i
 export const openingResponse = object({
   ...rosterSchema.properties,
   reward: string({ enum: ['leafwing'] }),
+  scalesGranted: integer,
 }, ['openingCleared', 'pets']);
 const bonusSchema = object({atkFlat:integer,hpFlat:integer,speedFlat:integer,critRateBp:integer,critDamageBp:integer,dodgeRateBp:integer});
 export const gearBody = object({species:string(),slot:{...integer,minimum:1,maximum:3},itemId:{...uuid,nullable:true}});
-export const gearList: SchemaObject = {type:'array',items:object({id:uuid,itemCode:string(),name:string(),equippedSpecies:{...string(),nullable:true},equipSlot:{...integer,nullable:true},bonus:bonusSchema})};
-export const startResponse = object({battleId:uuid,team:{type:'array',items:string()},builds:{type:'object',additionalProperties:statsSchema}});
+export const gearList: SchemaObject = {type:'array',items:object({id:uuid,itemCode:string(),name:string(),equippedSpecies:{...string(),nullable:true},equipSlot:{...integer,nullable:true},level:integer,baseBonus:bonusSchema,bonus:bonusSchema})};
+export const startResponse = object({battleId:uuid,seed:{type:'integer',minimum:0,maximum:4294967295},team:{type:'array',items:string()},builds:{type:'object',additionalProperties:statsSchema}});
 export const openingBody = object({ battleId: uuid, stage: { ...integer, minimum: 1, maximum: 10 }, moves: { type: 'array', maxItems: 160, items: { type: 'array', items: { oneOf: [string(), integer] } } } }, ['battleId','stage','moves']);
-export const homeResponse = object({ player: playerSchema, roster: rosterSchema,
-  dailyGift: object({ gameDate: string({ format: 'date-time' }), awarded: integer }),
-  economy: object({ balances: object({ PRISM_STONE: integer, GOLD: integer }),
+export const economySchema = object({ balances: object({ GOLD: integer }),
+    checkIn: object({ gameDate: string({ format: 'date' }), serverTime: string({ format: 'date-time' }), nextResetAt: string({ format: 'date-time' }), claimedDays: integer,
+      canClaim: { type: 'boolean' }, rewards: { type: 'array', items: object({ eggs: integer, gold: integer }) } }),
     inventory: { type: 'array', items: object({ itemCode: string(), quantity: integer, item: object({ name: string() }) }) },
-    banner: object({ pool: string(), version: string(), pullsSince4Plus: integer, pullsSince5: integer }),
-  }), features: object({
+    banner: object({ pool: string(), version: string(), fiveWithin: integer, pullsSince4Plus: integer, pullsSince5: integer }),
+  });
+export const homeResponse = object({ player: playerSchema, roster: rosterSchema, economy: economySchema, features: object({
   adventure: string({ enum: ['opening'] }), arena: string({ enum: ['coming_soon'] }), team: string({ enum: ['available'] }), heroes: string({ enum: ['available'] }), inventory: string({ enum: ['available'] })
 }) });
 const errorSchema = object({ statusCode: { type: 'integer' }, message: string(), code: string({ description: 'Chỉ có ở một số lỗi nghiệp vụ.' }) }, ['statusCode', 'message']);
 const errors: Record<number, string> = {
   400: 'Dữ liệu không hợp lệ.', 401: 'Chưa đăng nhập, phiên hết hạn hoặc thông tin xác thực không đúng.',
   403: 'Origin không khớp APP_ORIGIN, thiếu Content-Type application/json hoặc chưa tạo nhân vật (PROFILE_REQUIRED).',
+  404: 'The requested resource was not found.',
   409: 'Email/tên đã được sử dụng hoặc nhân vật đã được tạo.', 413: 'Payload vượt 16 KB.',
   429: 'Vượt giới hạn gọi API; xem Retry-After.', 500: 'Lỗi xử lý nội bộ.', 503: 'Dịch vụ chưa sẵn sàng.',
 };

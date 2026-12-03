@@ -1,0 +1,387 @@
+body .g-dialog:has(.shrine-detail:not([hidden]) .shrine-results) {
+  width: min(960px, 100%);
+  background: linear-gradient(145deg, #293b3e, #17282d 65%);
+  border: 1px solid #817658;
+}
+body .g-dialog:has(.shrine-detail:not([hidden]) .shrine-card:only-child) {
+  width: min(408px, 100%);
+}
+.prism-shrine .shrine-detail:has(.shrine-results) {
+  --result-padding: clamp(14px, 2.5vw, 28px);
+  padding: var(--result-padding);
+}
+.shrine-results {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+.shrine-card {
+  --tint: #b6decf;
+  --shade: #365751;
+  --open-time: 820ms;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  min-height: 174px;
+  padding: 10px 6px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--tint) 54%, #14292b);
+  box-shadow: inset 0 0 0 3px #13202744;
+  background: radial-gradient(ellipse at 50% 26%, var(--shade), #1b2b30 83%);
+}
+.shrine-card[data-stars="3"] {
+  --tint: #adddff;
+  --shade: #2e4e68;
+  --light: #58aaff;
+}
+.shrine-card[data-stars="4"] {
+  --tint: #ddbcff;
+  --shade: #514360;
+  --light: #b687ff;
+  --open-time: 1000ms;
+  --chest-rock: 5deg;
+}
+.shrine-card[data-stars="5"] {
+  --tint: #ffda82;
+  --shade: #725334;
+  --light: #ffbe4b;
+  --open-time: 1260ms;
+  --chest-rock: 12deg;
+}
+.shrine-card[data-reward-kind="gear"][data-stars="3"] {
+  --open-time: 700ms;
+}
+.shrine-card:only-child {
+  grid-column: 1 / -1;
+  min-height: 244px;
+}
+.shrine-face {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  line-height: 1.24;
+}
+.shrine-card .shrine-face img {
+  display: block;
+  width: 88px;
+  height: 88px;
+  object-fit: contain;
+}
+.shrine-card:only-child .shrine-face img {
+  width: 132px;
+  height: 132px;
+}
+.shrine-face strong {
+  color: #fff5da;
+}
+.shrine-face small {
+  color: var(--tint);
+}
+.prism-shrine .shrine-reveal-button {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 5px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: #ffe5ac;
+}
+.prism-shrine .shrine-reveal-button:focus-visible {
+  outline-offset: -4px;
+}
+.shrine-hatch,
+.shrine-chest {
+  display: block;
+  position: relative;
+  width: 100px;
+  height: 100px;
+  transform-origin: 50% 82%;
+}
+.shrine-card:only-child :is(.shrine-hatch, .shrine-chest) {
+  width: 148px;
+  height: 148px;
+}
+.shrine-reveal-label {
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+.shrine-shell {
+  position: absolute;
+  inset: 0;
+  background: url("/art/items/rainbow-gacha-egg.webp") center / contain
+    no-repeat;
+}
+/* Both masks meet along the same crack so the resting silhouette stays intact. */
+.shrine-shell.lid {
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 45%,
+    76% 52%,
+    64% 43%,
+    50% 57%,
+    36% 47%,
+    24% 55%,
+    0 48%
+  );
+  --dx: -18%;
+  --dy: -52%;
+  --spin: -25deg;
+}
+.shrine-shell.base {
+  clip-path: polygon(
+    0 48%,
+    24% 55%,
+    36% 47%,
+    50% 57%,
+    64% 43%,
+    76% 52%,
+    100% 45%,
+    100% 100%,
+    0 100%
+  );
+  --dx: 12%;
+  --dy: 33%;
+  --spin: 15deg;
+}
+.shrine-chest {
+  width: min(108px, 100%);
+}
+.shrine-chest :is(.shrine-chest-lid, .shrine-chest-base) {
+  position: absolute;
+  inset: 50% 0 auto;
+  aspect-ratio: 1096 / 760;
+  translate: 0 -50%;
+  background: url("/art/items/shrine-gear-chest.webp") center / 100% 100%
+    no-repeat;
+}
+.shrine-chest-base {
+  visibility: hidden;
+}
+/* Follow the brass seam around the latch so it stays attached to the base. */
+.shrine-card[data-phase="opening"] .shrine-chest-lid {
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 55%,
+    53% 55%,
+    49.2% 49.3%,
+    45.4% 55%,
+    0 55%
+  );
+  transform-origin: 50% 55%;
+  animation: shrine-lift-lid var(--open-time) ease-in-out both;
+}
+.shrine-card[data-phase="opening"] .shrine-chest-base {
+  visibility: visible;
+  clip-path: polygon(
+    0 55%,
+    45.4% 55%,
+    49.2% 49.3%,
+    53% 55%,
+    100% 55%,
+    100% 100%,
+    0 100%
+  );
+  animation: shrine-drop-base var(--open-time) ease-out both;
+}
+.shrine-flash {
+  pointer-events: none;
+  position: absolute;
+  width: min(90%, 185px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(
+    closest-side,
+    var(--tint) 4%,
+    var(--light, var(--tint)) 26%,
+    transparent 94%
+  );
+}
+.shrine-flash::before {
+  content: "";
+  position: absolute;
+  inset: 17%;
+  border-radius: 50%;
+  border: 1px solid var(--tint);
+  outline: 1px dashed var(--tint);
+  outline-offset: 5px;
+}
+.shrine-card[data-phase="opening"] .shrine-reveal-label {
+  visibility: hidden;
+}
+.shrine-card[data-phase="opening"] .shrine-hatch {
+  animation: shrine-rock var(--open-time) ease-in-out both;
+}
+.shrine-card[data-phase="opening"][data-stars="5"] .shrine-hatch {
+  --egg-rock: 13deg;
+}
+.shrine-card[data-phase="opening"] .shrine-shell {
+  animation: shrine-crack var(--open-time) ease-out both;
+}
+.shrine-card[data-phase="opening"]:is([data-stars="4"], [data-stars="5"])
+  .shrine-chest {
+  animation: shrine-rock-chest var(--open-time) ease-in-out both;
+}
+.shrine-card[data-phase="opening"] .shrine-flash {
+  animation: shrine-reward-light var(--open-time) ease-out both;
+}
+.shrine-card[data-phase="opening"] .shrine-face {
+  animation: shrine-reveal-reward var(--open-time) ease-out both;
+}
+@keyframes shrine-rock {
+  0%,
+  48%,
+  100% {
+    transform: none;
+  }
+  14%,
+  35% {
+    transform: translateY(-2%) rotate(calc(-1 * var(--egg-rock, 8deg)));
+  }
+  25%,
+  43% {
+    transform: rotate(var(--egg-rock, 8deg));
+  }
+}
+@keyframes shrine-crack {
+  0%,
+  45% {
+    transform: none;
+    opacity: 1;
+  }
+  52% {
+    transform: translateY(calc(var(--dy) * 0.12));
+    opacity: 1;
+  }
+  87%,
+  100% {
+    transform: translate(var(--dx), var(--dy)) rotate(var(--spin));
+    opacity: 0;
+  }
+}
+@keyframes shrine-reward-light {
+  0%,
+  38% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  62% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+@keyframes shrine-reveal-reward {
+  0%,
+  56% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.73);
+  }
+  82% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes shrine-rock-chest {
+  0%,
+  43%,
+  100% {
+    transform: none;
+  }
+  10%,
+  27% {
+    transform: rotate(calc(-1 * var(--chest-rock)));
+  }
+  19%,
+  35% {
+    transform: rotate(var(--chest-rock));
+  }
+}
+@keyframes shrine-lift-lid {
+  0%,
+  43% {
+    transform: none;
+    opacity: 1;
+  }
+  65% {
+    transform: perspective(180px) translateY(-27%) rotateX(32deg);
+    opacity: 0.86;
+  }
+  90%,
+  100% {
+    transform: perspective(180px) translateY(-58%) rotateX(49deg);
+    opacity: 0;
+  }
+}
+@keyframes shrine-drop-base {
+  0%,
+  53% {
+    transform: none;
+    opacity: 1;
+  }
+  94%,
+  100% {
+    transform: translateY(21%);
+    opacity: 0;
+  }
+}
+.shrine-result-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--result-padding));
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px calc(-1 * var(--result-padding)) calc(-1 * var(--result-padding));
+  padding: 10px var(--result-padding) max(10px, env(safe-area-inset-bottom));
+  border-top: 1px solid #81765866;
+  background: #1b2c30;
+}
+.shrine-result-actions output {
+  margin-right: auto;
+  color: #e0e4d6;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.875rem;
+}
+.prism-shrine .shrine-result-actions button {
+  min-height: 44px;
+  padding: 8px 16px;
+  font-weight: 800;
+  border-radius: 9px;
+  border: 1px solid #a38e68;
+  color: #ffe7b9;
+  background: #29393c;
+}
+.prism-shrine .shrine-result-actions button[data-action="back"] {
+  background: #f2d59a;
+  color: #302319;
+}
+.prism-shrine .shrine-result-actions button:hover {
+  border-color: #ffe2a0;
+  box-shadow: inset 0 0 0 1px #ffe2a0;
+}
+@media (max-width: 640px) {
+  .shrine-results {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shrine-card * {
+    animation: none !important;
+  }
+}

@@ -7,11 +7,11 @@ if (
   new URLSearchParams(location.search).has("battle")
 ) {
   void import("./campaign/woods-demo").then(
-    async ({ woodsEncounters, demoMap, previewTeam }) => {
+    async ({ woodsEncounters, woodsDemoUrl, previewTeam }) => {
       const stage = Number(new URLSearchParams(location.search).get("battle"));
       const demo = woodsEncounters[stage - 1];
       if (!demo || !Number.isInteger(stage)) {
-        location.replace(demoMap);
+        location.replace(woodsDemoUrl());
         return;
       }
       const { startBattleScreen } = await import("./battle/battle-screen");

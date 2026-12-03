@@ -1,0 +1,287 @@
+body .g-dialog:has(.island-shop) {
+  width: min(990px, 100%);
+  max-height: min(820px, 96dvh);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid #607b72;
+  border-radius: 14px;
+  color: #f0f2e9;
+  background: #172930;
+  box-shadow: 0 22px 65px #09171ab0;
+}
+.island-shop {
+  text-align: left;
+  color: #f0f2e9;
+}
+.island-shop button {
+  color: inherit;
+  font: 800 0.875rem/1.25 var(--font-ui);
+  cursor: pointer;
+}
+.island-shop button:focus-visible {
+  outline: 2px solid #e9cb83;
+  outline-offset: -3px;
+}
+.island-shop button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.island-shop .g-icon,
+.island-shop img {
+  display: inline-block;
+  width: 21px;
+  height: 21px;
+  vertical-align: middle;
+}
+.island-shop-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 64px 16px 26px;
+  background: #16252c;
+  border-bottom: 1px solid #365050;
+}
+.g-dialog .island-shop-header h2 {
+  margin: 0 auto 0 0;
+  font:
+    400 clamp(25px, 4vw, 34px)/1.2 Georgia,
+    serif;
+  color: #f3efde;
+}
+.g-dialog:has(.island-shop) > .g-dialog-close {
+  color: #eaf3e9;
+  background: #263b40;
+  border-color: #65847a;
+  box-shadow: none;
+}
+.island-shop-balance {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #f3d991;
+  font: 750 0.84rem var(--font-ui);
+}
+.island-shop footer button,
+.island-shop-actions button {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid #65847a;
+  border-radius: 7px;
+  background: #263c40;
+}
+.island-shop-body {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  min-height: 290px;
+}
+.island-shop nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 17px 10px;
+  border-right: 1px solid #365050;
+  background: #182b31;
+}
+.island-shop nav button {
+  text-align: left;
+  min-height: 48px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+}
+.island-shop nav button[aria-pressed="true"] {
+  background: #304a45;
+  border-color: #7eaa89;
+  color: #e6f6da;
+}
+.island-shop-content {
+  padding: 22px;
+  background: radial-gradient(ellipse at 75% 0%, #263f41, transparent 75%);
+}
+.island-shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 165px), 1fr));
+  gap: 12px;
+}
+.island-shop-grid[data-category="materials"] {
+  grid-template-columns: repeat(2, minmax(0, 230px));
+}
+.island-shop .island-shop-card {
+  display: grid;
+  grid-template-rows: 76px auto 1fr auto auto;
+  justify-items: start;
+  gap: 6px;
+  text-align: left;
+  padding: 13px;
+  border: 1px solid #426265;
+  border-radius: 10px;
+  background: linear-gradient(155deg, #284344, #1e3037 75%);
+}
+.island-shop-card:hover:not(:disabled),
+.island-shop-card:focus-visible {
+  border-color: #a8cba2;
+}
+.island-shop-card strong {
+  font-size: 1rem;
+}
+.island-shop-card small,
+.island-shop-owned {
+  color: #bbceca;
+  font-weight: 650;
+}
+.island-shop-price {
+  color: #f1d898;
+}
+.island-shop-art {
+  position: relative;
+  display: grid;
+  width: 100%;
+  place-items: center;
+  border-radius: 7px;
+  color: #bcdfbe;
+  background: radial-gradient(ellipse, #56776f63, #162b33 86%);
+}
+.island-shop-art .g-icon {
+  width: 35px;
+  height: 35px;
+}
+.island-shop-art[data-element="dark"] {
+  color: #deb7f3;
+}
+.island-shop-art[data-element="fire"] {
+  color: #ffc39a;
+}
+.island-shop-art[data-element="water"] {
+  color: #a6e3fb;
+}
+.island-shop-art[data-element="light"] {
+  color: #f7e09b;
+}
+.island-shop-art img {
+  width: 66px;
+  height: 66px;
+  object-fit: contain;
+}
+.island-shop-message {
+  min-height: 1.35em;
+  margin: 12px 0 0;
+  color: #cbeabf;
+}
+.island-shop-purchase:not([hidden]) {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px 24px max(16px, env(safe-area-inset-bottom));
+  background: #243b40;
+  border-top: 1px solid #85a38a;
+}
+.island-shop-purchase h3,
+.island-shop-purchase p {
+  margin: 0;
+  color: #f2f0e4;
+}
+.island-shop-purchase p {
+  font-size: 0.9rem;
+}
+.island-shop-quantity {
+  display: inline-flex;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.island-shop-quantity button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  font-size: 1.3rem;
+}
+.island-shop-quantity output {
+  min-width: 1.6rem;
+  text-align: center;
+}
+.island-shop-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+}
+.island-shop-actions .island-shop-primary {
+  min-width: 94px;
+  background: #d2e8c4;
+  color: #172d27;
+}
+.island-shop footer {
+  min-height: 51px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 22px;
+  border-top: 1px solid #365050;
+  color: #bccdc8;
+  font-size: 0.8rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .island-shop-purchase:not([hidden]) {
+    animation: island-shop-panel 180ms ease-out;
+  }
+  @keyframes island-shop-panel {
+    from {
+      opacity: 0;
+      transform: translateY(9px);
+    }
+  }
+  .island-shop-message.is-purchased {
+    animation: island-shop-confirm 460ms ease-out;
+  }
+  @keyframes island-shop-confirm {
+    from {
+      opacity: 0.35;
+      transform: translateY(6px);
+    }
+  }
+}
+@media (max-width: 620px) {
+  .island-shop-header {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    padding: 10px 50px 10px 12px;
+  }
+  .island-shop-body {
+    display: block;
+  }
+  .island-shop nav {
+    flex-direction: row;
+    border-right: 0;
+    border-bottom: 1px solid #365050;
+    padding: 8px;
+  }
+  .island-shop nav button {
+    flex: 1;
+    min-width: 0;
+  }
+  .island-shop-content {
+    padding: 10px;
+  }
+  .island-shop-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .island-shop .island-shop-card {
+    padding: 9px;
+  }
+  .island-shop-purchase:not([hidden]) {
+    padding-inline: 12px;
+    border-radius: 12px 12px 0 0;
+  }
+  .island-shop-actions {
+    width: 100%;
+  }
+  .island-shop-actions button {
+    flex: 1;
+  }
+}

@@ -1,0 +1,219 @@
+.g-dialog-backdrop:has(.inventory-dialog) {
+  grid-template-columns: minmax(0, 1fr);
+  padding: clamp(8px, 2vw, 24px);
+}
+.g-dialog.inventory-dialog {
+  width: min(740px, 100%);
+  max-width: 100%;
+  min-width: 0;
+  max-height: 92dvh;
+  overflow: auto;
+  padding: clamp(14px, 3vw, 28px);
+  text-align: left;
+  color: #45334b;
+  border: 3px solid #80607c;
+  border-radius: 22px;
+  background: linear-gradient(145deg, #fff8e8, #f3e1c9);
+  box-shadow:
+    inset 0 0 0 3px #fff9eb,
+    0 16px 50px #261d4070;
+}
+.inventory-panel h2 {
+  margin: 0 48px 12px 0;
+  color: #4d3557;
+}
+.inventory-nav,
+.inventory-panel footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.inventory-nav {
+  margin: 0 0 14px;
+  border-bottom: 1px solid #bfa68d;
+  padding-bottom: 10px;
+}
+.inventory-nav button {
+  flex: 1;
+  padding: 8px 5px;
+  border-radius: 10px;
+  color: #594559;
+  background: #f5e7d3;
+  border: 1px solid #bba692;
+  font-weight: 750;
+}
+.inventory-nav button[aria-pressed="true"] {
+  background: #56415e;
+  color: #fff4da;
+}
+.inventory-nav small {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.inventory-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(160px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.inventory-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+.inventory-slot {
+  --rim: #baa78e;
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 3px;
+  width: 100%;
+  border: 2px solid var(--rim);
+  border-radius: 9px;
+  background: linear-gradient(#fff9e6, #eee0c5);
+}
+.inventory-slot.empty {
+  border: 1px solid #cdbca7;
+  background: #e4d5c1;
+  box-shadow: inset 0 2px 4px #72533c15;
+}
+.inventory-slot[data-tier="3"] {
+  --rim: #648ec9;
+}
+.inventory-slot[data-tier="4"] {
+  --rim: #9565ba;
+}
+.inventory-slot[data-tier="5"] {
+  --rim: #d4972a;
+}
+.inventory-slot[aria-pressed="true"] {
+  outline: 2px solid #604058;
+  outline-offset: 0;
+  background: #fff9dd;
+}
+.inventory-slot img {
+  width: 86%;
+  height: 86%;
+  object-fit: contain;
+}
+.inventory-slot small,
+.inventory-slot b {
+  position: absolute;
+  bottom: 0;
+  line-height: 1.1;
+  font-size: clamp(8px, 0.85vw, 11px);
+  background: #47374ce8;
+  color: #ffe680;
+  padding: 1px 3px;
+  border-radius: 4px;
+}
+.inventory-slot b {
+  right: 1px;
+  color: white;
+}
+.inventory-inspect {
+  padding: 14px;
+  border: 1px solid #cfb99e;
+  background: #fffaed;
+  border-radius: 14px;
+  text-align: center;
+}
+.inventory-inspect h3,
+.inventory-inspect p {
+  margin: 6px 0;
+  color: inherit;
+}
+.inventory-inspect p,
+.inventory-panel footer small {
+  font-size: 0.85rem;
+}
+.inventory-emblem {
+  display: grid;
+  place-items: center;
+  margin: auto;
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  background: radial-gradient(#fce5b0, transparent 72%);
+}
+.inventory-emblem img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.inventory-rarity {
+  color: #795710;
+  font-weight: bold;
+}
+.inventory-yield,
+.stone-balance {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.inventory-yield {
+  padding: 8px;
+  margin: 8px 0;
+  border-block: 1px solid #e1ccb2;
+  text-align: left;
+  font-size: 0.8rem;
+}
+.inventory-yield strong {
+  display: block;
+}
+.inventory-yield img,
+.stone-balance img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+.inventory-panel footer {
+  margin-top: 9px;
+}
+.inventory-status:not(:empty) {
+  margin: 10px 0 0;
+  color: #623b35;
+}
+.inventory-status:empty {
+  display: none;
+}
+@media (max-width: 600px) {
+  .inventory-body {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .inventory-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .inventory-inspect {
+    padding: 10px;
+    display: flow-root;
+  }
+  .inventory-emblem {
+    float: left;
+    width: 58px;
+    height: 58px;
+  }
+  .inventory-inspect .g-primary {
+    min-height: 40px;
+  }
+  .inventory-panel h2 {
+    margin-bottom: 7px;
+  }
+}
+
+.inventory-worn {
+  position: absolute;
+  color: #455e58;
+  right: 2px;
+  top: 0;
+  font-size: 10px;
+}
+.inventory-nav .stone-balance {
+  font-size: 0.8rem;
+}

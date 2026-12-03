@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useAdminNavigation } from "./navigation";
 import type { AdminAccount } from "./auth/admin-auth";
 import { ServiceStatusPage } from "./service-status/ServiceStatusPage";
 import {
@@ -8,14 +9,7 @@ import {
   initialStages,
   pageMeta,
 } from "./data";
-import type {
-  PageId,
-  Pet,
-  Player,
-  PlayerStatus,
-  PreviewState,
-  Stage,
-} from "./data";
+import type { PageId, Pet, PreviewState, Stage } from "./data";
 import { type PanelState } from "./panels/types";
 import { Sidebar } from "./components/Sidebar";
 import { OverviewPage } from "./pages/OverviewPage";
@@ -24,23 +18,32 @@ import { PetsPage } from "./pages/PetsPage";
 import { StagesPage } from "./pages/StagesPage";
 import { BattlesPage } from "./pages/BattlesPage";
 import { DetailPanel } from "./panels/DetailPanel";
-import { PreviewBoundary, ConfirmDialog, Toast } from "./components/page-ui";
+import { PreviewBoundary, Toast } from "./components/page-ui";
 
 export function App({
   admin,
   onSignOut,
+  onSessionExpired,
 }: {
   admin: AdminAccount;
   onSignOut: () => Promise<void>;
+  onSessionExpired: () => void;
 }) {
-  const [page, setPage] = useState<PageId>("overview");
+  const navigation = useAdminNavigation();
+  const selectedPage = navigation.params.get("page") as PageId;
+  const page: PageId = Object.prototype.hasOwnProperty.call(
+    pageMeta,
+    selectedPage,
+  )
+    ? selectedPage
+    : "overview";
   const [previewState, setPreviewState] = useState<PreviewState>("normal");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [players, setPlayers] = useState(initialPlayers);
+  const players = initialPlayers;
   const [pets, setPets] = useState(initialPets);
   const [stages, setStages] = useState(initialStages);
   const [panel, setPanel] = useState<PanelState | null>(null);
-  const [confirmPlayer, setConfirmPlayer] = useState<Player | null>(null);
+  useEffect(() => setPanel(null), [page]);
   const [toast, setToast] = useState("");
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
@@ -57,25 +60,12 @@ export function App({
   };
 
   const changePage = (next: PageId) => {
-    setPage(next);
+    navigation.update((params) => {
+      params.set("page", next);
+      params.delete("player");
+    });
     setPanel(null);
     setMenuOpen(false);
-  };
-
-  const togglePlayerStatus = () => {
-    if (!confirmPlayer) return;
-    const status: PlayerStatus =
-      confirmPlayer.status === "ACTIVE" ? "LOCKED" : "ACTIVE";
-    setPlayers((items) =>
-      items.map((item) =>
-        item.id === confirmPlayer.id ? { ...item, status } : item,
-      ),
-    );
-    setPanel(null);
-    setConfirmPlayer(null);
-    setToast(
-      status === "LOCKED" ? "Demo account locked." : "Demo account unlocked.",
-    );
   };
 
   const savePet = (pet: Pet) => {
@@ -117,7 +107,7 @@ export function App({
             <p>{pageMeta[page].description}</p>
           </div>
           <div className="topbar-actions">
-            {page !== "services" && (
+            {page !== "services" && page !== "players" && (
               <>
                 <label className="preview-picker">
                   <span>Preview state</span>
@@ -165,7 +155,11 @@ export function App({
             </p>
           )}
           <PreviewBoundary
-            state={page === "services" ? "normal" : previewState}
+            state={
+              page === "services" || page === "players"
+                ? "normal"
+                : previewState
+            }
             onRetry={() => setPreviewState("normal")}
           >
             {page === "services" && <ServiceStatusPage />}
@@ -178,8 +172,8 @@ export function App({
             )}
             {page === "players" && (
               <PlayersPage
-                players={players}
-                onOpen={(item) => setPanel({ kind: "player", item })}
+                navigation={navigation}
+                onSessionExpired={onSessionExpired}
               />
             )}
             {page === "pets" && (
@@ -208,25 +202,8 @@ export function App({
         <DetailPanel
           panel={panel}
           onClose={() => setPanel(null)}
-          onTogglePlayer={(item) => setConfirmPlayer(item)}
           onSavePet={savePet}
           onSaveStage={saveStage}
-        />
-      )}
-      {confirmPlayer && (
-        <ConfirmDialog
-          title={
-            confirmPlayer.status === "ACTIVE"
-              ? "Lock demo account?"
-              : "Unlock demo account?"
-          }
-          message={`Status changes for ${confirmPlayer.username} last only until the page is reloaded.`}
-          confirmLabel={
-            confirmPlayer.status === "ACTIVE" ? "Lock account" : "Unlock"
-          }
-          danger={confirmPlayer.status === "ACTIVE"}
-          onCancel={() => setConfirmPlayer(null)}
-          onConfirm={togglePlayerStatus}
         />
       )}
       {toast && <Toast message={toast} onClose={() => setToast("")} />}

@@ -1,0 +1,924 @@
+.prism-shrine button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.prism-shrine button:focus-visible {
+  outline: 3px solid #ffd896;
+  outline-offset: 3px;
+}
+.prism-shrine button:disabled {
+  cursor: default;
+}
+.prism-shrine [hidden] {
+  display: none !important;
+}
+.prism-shrine .shop {
+  --accent: #bfedbc;
+  --mist: #8bd09f;
+  --mid: #345c52;
+  --shade: #162a30;
+  --scene: url("/art/campaign/nature-desktop.webp");
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  border: 1px solid #ffffff2a;
+  background: #17242e;
+  border-radius: 15px;
+  box-shadow: 0 18px 56px #060c1490;
+}
+.prism-shrine .shop[data-element="water"] {
+  --accent: #c4edff;
+  --mist: #8cd7f0;
+  --mid: #35657d;
+  --shade: #192e40;
+  --scene: url("/art/campaign/water.webp");
+}
+.prism-shrine .shop[data-element="fire"] {
+  --accent: #ffdfb3;
+  --mist: #ecab85;
+  --mid: #845348;
+  --shade: #392831;
+  --scene: url("/art/campaign/fire.webp");
+}
+.prism-shrine .shop[data-element="light"] {
+  --accent: #ffe6a8;
+  --mist: #b6a474;
+  --mid: #716147;
+  --shade: #302b26;
+  --scene: url("/art/home/summon-light.webp");
+}
+.prism-shrine .shop[data-element="dark"] {
+  --accent: #ecd0ff;
+  --mist: #b098ce;
+  --mid: #534368;
+  --shade: #241e37;
+  --scene: url("/art/home/summon-dark.webp");
+  --scene-position: 65% 18%;
+}
+.prism-shrine .head {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 13px clamp(14px, 3.3cqw, 46px);
+  min-height: 63px;
+  background: #17232c;
+  border-bottom: 1px solid #ffffff19;
+}
+.prism-shrine .brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 900;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+.prism-shrine .prism {
+  width: 20px;
+  height: 23px;
+  flex: none;
+  background: conic-gradient(
+    from 32deg at 49% 53%,
+    #e9f1dc,
+    #8abaaf 24%,
+    #e5c4e7 30%,
+    #aad1ee 55%,
+    #e8efdf 57%,
+    #bed58e 72%,
+    #f3e8c2
+  );
+  clip-path: polygon(50% 0, 96% 38%, 77% 77%, 50% 100%, 21% 77%, 4% 38%);
+}
+.prism-shrine .wallet {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.prism-shrine .wallet span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 11px 3px 7px;
+  border: 1px solid #ffffff29;
+  border-radius: 30px;
+  background: #0e192280;
+  font-size: 14px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+.prism-shrine .wallet img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+.prism-shrine .close {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  width: 44px;
+  height: 44px;
+  font: 300 26px/1 system-ui;
+  color: #f0f2ec;
+}
+.prism-shrine .hero {
+  position: relative;
+  isolation: isolate;
+  min-height: clamp(395px, 39cqw, 510px);
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 45% 55%;
+  background: var(--shade);
+}
+.prism-shrine .hero::before {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  background: var(--scene) var(--scene-position, 65% 50%) / cover;
+  filter: saturate(0.64);
+}
+.prism-shrine .hero::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      #10232bf5 0%,
+      #112731ed 24%,
+      #1127319c 44%,
+      transparent 72%
+    ),
+    linear-gradient(
+      0deg,
+      #10242de8 0%,
+      transparent 30%,
+      #12212920 78%,
+      #10202c75
+    ),
+    linear-gradient(
+      110deg,
+      transparent 47%,
+      color-mix(in srgb, var(--mid), transparent 52%)
+    );
+}
+.prism-shrine .copy {
+  z-index: 2;
+  grid-column: 1;
+  align-self: center;
+  padding: 30px 0 30px clamp(30px, 6cqw, 85px);
+}
+.prism-shrine .kind {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+.prism-shrine .kind::before {
+  content: "";
+  width: 25px;
+  height: 1px;
+  background: var(--accent);
+}
+.prism-shrine h1 {
+  margin: 16px 0 17px;
+  font:
+    400 clamp(70px, 8.4cqw, 112px)/0.88 Georgia,
+    "Times New Roman",
+    serif;
+  color: #fffaf0;
+  letter-spacing: -0.065em;
+}
+.prism-shrine h1 em {
+  display: block;
+  margin-left: -0.025em;
+  color: var(--accent);
+  font-weight: 400;
+}
+.prism-shrine .pool {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 13px;
+  color: #dce6df;
+  font-size: 14px;
+}
+.prism-shrine .rotation-toggle {
+  padding: 3px 8px;
+  border: 1px solid #fff7d956;
+  border-radius: 999px;
+  background: #152c35e8;
+  color: #fff5d7;
+  font-weight: 750;
+  pointer-events: auto;
+}
+.prism-shrine .art {
+  position: relative;
+  min-width: 0;
+}
+.prism-shrine .portal {
+  --ring-inset: 9%;
+  --ring-gold: color-mix(in srgb, #ffe5a1 80%, var(--accent));
+  --rim-soft: color-mix(in srgb, var(--ring-gold) 77%, transparent);
+  --rim-bright: #fff2c2;
+  --rim-left: var(--rim-soft);
+  --rim-right: var(--rim-soft);
+  width: min(83%, 415px);
+  aspect-ratio: 1;
+  position: absolute;
+  left: 47%;
+  top: 48%;
+  translate: -50% -50%;
+  border-radius: 50%;
+  touch-action: pan-y;
+  user-select: none;
+}
+.prism-shrine .pet-arc {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ring-gold);
+  -webkit-tap-highlight-color: transparent;
+}
+.prism-shrine .pet-arc.previous {
+  --press-offset: -2px;
+  left: var(--ring-inset);
+  translate: -50% -50%;
+}
+.prism-shrine .pet-arc.next {
+  --press-offset: 2px;
+  right: var(--ring-inset);
+  translate: 50% -50%;
+}
+.prism-shrine .pet-arc svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.75;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 1px #19161b) drop-shadow(0 1px 2px #19161bcc);
+  pointer-events: none;
+}
+.prism-shrine .pet-arc:is(:hover, :focus-visible, :active) {
+  color: var(--rim-bright);
+}
+.prism-shrine .pet-arc:is(:hover, :focus-visible, :active) svg {
+  filter: drop-shadow(0 1px 2px #19161bcc) drop-shadow(0 0 5px #ffe8a293);
+}
+.prism-shrine .pet-arc:focus-visible {
+  outline: none;
+}
+.prism-shrine .pet-arc:focus-visible svg {
+  outline: 1px solid currentColor;
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+.prism-shrine .portal:has(.previous:is(:hover, :focus-visible, :active)) {
+  --rim-left: var(--rim-bright);
+}
+.prism-shrine .portal:has(.next:is(:hover, :focus-visible, :active)) {
+  --rim-right: var(--rim-bright);
+}
+.prism-shrine .portal[data-motion="on"] .pet-arc svg {
+  transition: translate 100ms ease-out;
+}
+.prism-shrine .portal[data-motion="on"] .pet-arc:active svg {
+  translate: var(--press-offset);
+}
+.prism-shrine .portal::before {
+  content: "";
+  position: absolute;
+  inset: -10%;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--mist), transparent 10%) 5%,
+    color-mix(in srgb, var(--mist), transparent 64%) 70%,
+    transparent
+  );
+}
+.prism-shrine .ring {
+  position: absolute;
+  inset: var(--ring-inset);
+  width: calc(100% - 2 * var(--ring-inset));
+  height: calc(100% - 2 * var(--ring-inset));
+  overflow: visible;
+  pointer-events: none;
+  color: var(--ring-gold);
+  fill: none;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 5px #ffdf8f73);
+}
+.prism-shrine .ring path {
+  vector-effect: non-scaling-stroke;
+}
+.prism-shrine .ring-orbit {
+  stroke-width: 0.7;
+  opacity: 0.52;
+}
+.prism-shrine .ring-band {
+  stroke-width: 1.55;
+  opacity: 0.88;
+}
+.prism-shrine .ring-crest {
+  fill: var(--shade);
+  stroke-width: 1.15;
+}
+.prism-shrine .ring-side {
+  color: var(--rim-left);
+  stroke-width: 1.65;
+  stroke-linecap: round;
+}
+.prism-shrine .ring-side.right {
+  color: var(--rim-right);
+}
+.prism-shrine .ring-jewel {
+  fill: currentColor;
+  stroke: none;
+}
+.prism-shrine .spark {
+  position: absolute;
+  width: var(--size, 12px);
+  height: var(--size, 12px);
+  background: #fff9d9;
+  pointer-events: none;
+  clip-path: polygon(
+    50% 0,
+    60% 36%,
+    100% 50%,
+    60% 60%,
+    50% 100%,
+    40% 60%,
+    0 50%,
+    40% 37%
+  );
+}
+.prism-shrine .spark.a {
+  left: 8%;
+  top: 33%;
+  --size: 15px;
+}
+.prism-shrine .spark.b {
+  right: 17%;
+  top: 14%;
+  --size: 20px;
+}
+.prism-shrine .spark.c {
+  right: 6%;
+  bottom: 34%;
+}
+.prism-shrine .spark.d {
+  left: 23%;
+  bottom: 12%;
+  --size: 9px;
+}
+.prism-shrine .hero-pet {
+  position: absolute;
+  width: 83%;
+  height: 83%;
+  top: 6%;
+  left: 7%;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 10px #08232575);
+}
+.prism-shrine .identity {
+  position: absolute;
+  bottom: 6%;
+  right: 8%;
+  text-align: right;
+  text-shadow: 0 2px 8px #0a1820;
+}
+.prism-shrine .identity strong {
+  font-size: clamp(21px, 2.3cqw, 32px);
+  letter-spacing: -0.04em;
+  font-weight: 850;
+}
+.prism-shrine .identity p {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: flex-end;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 750;
+}
+.prism-shrine #element {
+  color: var(--accent);
+  padding-left: 8px;
+  border-left: 1px solid #e4f5e759;
+}
+.prism-shrine .stars {
+  color: #f8db9c;
+  letter-spacing: 2px;
+}
+.prism-shrine .dock {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 11px 24px;
+  padding: 20px clamp(22px, 4cqw, 58px) 19px;
+  border-top: 1px solid #ffffff28;
+  background: linear-gradient(110deg, #1e3037, #17242d 76%);
+  align-items: center;
+}
+.prism-shrine .guarantees h2 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: #bed0ce;
+  font-weight: 750;
+}
+.prism-shrine .meters {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.prism-shrine .meters span {
+  font-size: 14px;
+  color: #f3f5ee;
+}
+.prism-shrine .meters span + span {
+  border-left: 1px solid #ffffff29;
+  padding-left: 16px;
+}
+.prism-shrine .meters b {
+  color: #efdaa7;
+  margin-right: 5px;
+  font-weight: 850;
+}
+.prism-shrine .pulls {
+  display: flex;
+  gap: 10px;
+}
+.prism-shrine .pull {
+  min-width: clamp(145px, 16.5cqw, 215px);
+  min-height: 53px;
+  border-radius: 7px;
+  border: 1px solid #b9c9c088;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 13px;
+  padding: 10px 16px;
+  background: #314247;
+  color: #f0f3eb;
+}
+.prism-shrine .pull strong {
+  font-size: 16px;
+  font-weight: 850;
+  white-space: nowrap;
+}
+.prism-shrine .pull span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 850;
+}
+.prism-shrine .pull img {
+  width: 21px;
+  height: 24px;
+  object-fit: contain;
+}
+.prism-shrine .ten {
+  color: #172d2a;
+  background: linear-gradient(108deg, #e9e9c9, #cce4ce);
+  border-color: #eeefd8;
+}
+.prism-shrine .pull:disabled {
+  background: #2c373e;
+  color: #b1bdc2;
+  border-color: #536069;
+}
+.prism-shrine .pull:disabled img {
+  filter: grayscale(0.85);
+}
+.prism-shrine .more {
+  display: flex;
+  gap: 19px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.prism-shrine .text-btn {
+  border: 0;
+  padding: 8px 0;
+  background: transparent;
+  color: #d2dfdc;
+  font-weight: 750;
+  font-size: 13px;
+  text-decoration: underline;
+  text-decoration-color: #87a39780;
+  text-underline-offset: 4px;
+}
+.prism-shrine .text-btn:hover {
+  color: #fff9d7;
+}
+.prism-shrine .hint {
+  margin: 0;
+  justify-self: end;
+  font-size: 13px;
+  color: #d9dfd9;
+}
+.prism-shrine .hint .text-btn {
+  padding: 0;
+}
+.prism-shrine .portal[data-motion="on"] .spark {
+  animation: shrine-sparkle 3.8s ease-in-out var(--spark-delay, 0s) infinite
+    alternate;
+}
+.prism-shrine .spark.a {
+  --spark-delay: -0.9s;
+}
+.prism-shrine .spark.c {
+  --spark-delay: -2.1s;
+}
+.prism-shrine .spark.d {
+  --spark-delay: -3.1s;
+}
+@keyframes shrine-sparkle {
+  from {
+    opacity: 0.42;
+    scale: 0.76;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@container (max-width: 780px) {
+  .prism-shrine .head {
+    padding: 8px 16px;
+    gap: 12px;
+    min-height: 51px;
+  }
+  .prism-shrine .head .close {
+    width: 38px;
+  }
+  .prism-shrine .copy {
+    padding-left: 5cqw;
+  }
+  .prism-shrine .hero {
+    min-height: 340px;
+  }
+  .prism-shrine .dock {
+    column-gap: 12px;
+    padding-inline: 18px;
+  }
+  .prism-shrine .pull {
+    min-width: 130px;
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .prism-shrine .meters {
+    gap: 8px;
+  }
+  .prism-shrine .meters span + span {
+    padding-left: 8px;
+  }
+}
+@container (max-width: 640px) {
+  .prism-shrine .shop {
+    border-radius: 10px;
+  }
+  .prism-shrine .head {
+    padding: 3px 8px 3px 13px;
+    gap: 10px;
+  }
+  .prism-shrine .brand {
+    font-size: 19px;
+    gap: 7px;
+  }
+  .prism-shrine .wallet {
+    gap: 5px;
+  }
+  .prism-shrine .wallet span {
+    font-size: 13px;
+    padding: 2px 7px 2px 4px;
+  }
+  .prism-shrine .wallet img {
+    width: 19px;
+    height: 21px;
+  }
+  .prism-shrine .hero {
+    display: block;
+    min-height: 0;
+    height: clamp(300px, 84cqw, 390px);
+  }
+  .prism-shrine .hero::after {
+    background:
+      linear-gradient(105deg, #10232be8, transparent 80%),
+      linear-gradient(0deg, #10232bf5 0%, #12252e35 37%, transparent 60%),
+      linear-gradient(180deg, #12212b65, transparent 30%);
+  }
+  .prism-shrine .copy {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    align-self: stretch;
+    padding: 21px 19px;
+    pointer-events: none;
+  }
+  .prism-shrine .copy h1 {
+    font-size: clamp(49px, 13.8cqw, 72px);
+    margin: 9px 0;
+  }
+  .prism-shrine .kind {
+    font-size: 9px;
+    gap: 6px;
+  }
+  .prism-shrine .kind::before {
+    width: 15px;
+  }
+  .prism-shrine .pool {
+    position: absolute;
+    bottom: 16px;
+    left: 19px;
+    margin: 0;
+    font-size: 11px;
+  }
+  .prism-shrine .art {
+    position: absolute;
+    inset: 0;
+  }
+  .prism-shrine .portal {
+    top: 45%;
+    left: 66%;
+    width: 66%;
+  }
+  .prism-shrine .identity {
+    right: 13px;
+    bottom: 16px;
+  }
+  .prism-shrine .identity strong {
+    font-size: 21px;
+  }
+  .prism-shrine .identity p {
+    font-size: 11px;
+    gap: 6px;
+  }
+  .prism-shrine .dock {
+    display: flex;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 8px;
+    padding: 13px 13px 7px;
+  }
+  .prism-shrine .guarantees {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 5px;
+  }
+  .prism-shrine .guarantees h2 {
+    max-width: 76px;
+    line-height: 1.2;
+    font-size: 11px;
+    margin: 0;
+  }
+  .prism-shrine .meters span {
+    font-size: 12px;
+  }
+  .prism-shrine .meters {
+    gap: 8px;
+  }
+  .prism-shrine .meters b {
+    margin-right: 2px;
+  }
+  .prism-shrine .pulls {
+    gap: 7px;
+  }
+  .prism-shrine .pull {
+    flex: 1;
+    min-width: 0;
+    min-height: 49px;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 3px;
+  }
+  .prism-shrine .pull strong {
+    font-size: 14px;
+  }
+  .prism-shrine .pull span {
+    gap: 2px;
+    font-size: 12px;
+  }
+  .prism-shrine .pull img {
+    width: 17px;
+    height: 20px;
+  }
+  .prism-shrine .more {
+    order: 4;
+    gap: 16px;
+  }
+  .prism-shrine .more .text-btn {
+    min-height: 44px;
+  }
+  .prism-shrine .hint {
+    font-size: 12px;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .prism-shrine .hero {
+    min-height: 210px;
+    max-height: 43svh;
+  }
+  .prism-shrine .copy {
+    padding-block: 12px;
+  }
+  .prism-shrine h1 {
+    font-size: 46px;
+    margin-block: 7px;
+  }
+  .prism-shrine h1 em {
+    display: inline;
+  }
+  .prism-shrine .pool {
+    margin-bottom: 4px;
+  }
+  .prism-shrine .portal {
+    height: 90%;
+    width: auto;
+  }
+  .prism-shrine .dock {
+    padding-block: 8px;
+    gap: 2px 12px;
+  }
+  .prism-shrine .head {
+    min-height: 42px;
+    padding-block: 0;
+  }
+}
+.g-dialog-backdrop:has(.prism-shrine) {
+  padding: max(5px, env(safe-area-inset-top)) 6px
+    max(5px, env(safe-area-inset-bottom));
+}
+body .g-dialog:has(.prism-shrine) {
+  width: min(1280px, 100%);
+  min-width: 0;
+  max-height: 97dvh;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: #17242e;
+  box-shadow: 0 18px 56px #060c1466;
+  color: #f2f4ee;
+  text-align: left;
+  overflow: auto;
+}
+.g-dialog:has(.prism-shrine) > .g-dialog-close {
+  display: none;
+}
+.prism-shrine {
+  container-type: inline-size;
+  font: 620 16px/1.4 var(--font-ui);
+  color: #f5f5e9;
+}
+.prism-shrine button {
+  font-family: inherit;
+  cursor: pointer;
+}
+.prism-shrine button:disabled {
+  cursor: default;
+}
+.prism-shrine .head button {
+  color: #eef3ed;
+}
+.prism-shrine .hint button,
+.prism-shrine .hint a {
+  background: transparent;
+  border: none;
+  color: #cee9c5;
+  text-decoration: underline;
+  font: inherit;
+}
+.prism-shrine .shrine-detail {
+  padding: clamp(20px, 4vw, 42px);
+  max-height: 90dvh;
+  overflow: auto;
+}
+.prism-shrine .shrine-detail h2,
+.prism-shrine .shrine-detail h3,
+.prism-shrine .shrine-detail p {
+  color: #eaf0e6;
+  margin: 8px 0 16px;
+}
+.prism-shrine .shrine-detail h2 {
+  font:
+    400 32px Georgia,
+    serif;
+}
+.prism-shrine .shrine-detail > button {
+  border: 1px solid #c99e60;
+  border-radius: 9px;
+  background: #f2d59a;
+  color: #302319;
+  text-shadow: none;
+  min-height: 44px;
+  font-weight: 800;
+  padding: 11px 15px;
+  margin: 6px 9px 3px 0;
+}
+.prism-shrine .shrine-detail > button:hover {
+  background: #ffe6b8;
+}
+.prism-shrine .shrine-detail > button:active {
+  background: #dfbb7c;
+}
+.prism-shrine .shrine-detail > button:focus-visible {
+  outline: 3px solid #fff0ca;
+  outline-offset: 3px;
+}
+body .g-dialog:has(.shrine-detail:not([hidden]) .shrine-rates) {
+  width: min(680px, 100%);
+  border: 1px solid #7a6951;
+  background: linear-gradient(135deg, #23353a, #18262e 60%);
+}
+.shrine-rates {
+  margin-bottom: 16px;
+}
+.shrine-rates table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.shrine-rates caption {
+  text-align: left;
+  color: #eed7a8;
+  padding-bottom: 12px;
+}
+.shrine-rates th,
+.shrine-rates td {
+  text-align: right;
+  padding: 10px 5px;
+  border-bottom: 1px solid #455559;
+}
+.shrine-rates th:first-child {
+  text-align: left;
+}
+.shrine-rates thead th {
+  color: #c3d0cd;
+  font-size: 0.9em;
+}
+.shrine-rates [data-tier="5"] {
+  color: #ffdc8e;
+}
+.shrine-rates [data-tier="4"] {
+  color: #dec3ff;
+}
+.shrine-guarantees {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 10px;
+  margin: 18px 0 10px;
+}
+.prism-shrine .shrine-guarantees p {
+  margin: 0;
+  padding: 10px 12px;
+  background: #25363a;
+  border-left: 2px solid #aa92be;
+}
+.prism-shrine .shrine-guarantees p:last-child {
+  border-color: #d5ae6e;
+}
+.shrine-guarantees b {
+  display: block;
+}
+.shrine-rates details {
+  border-block: 1px solid #455559;
+}
+.shrine-rates summary {
+  color: #f3dcae;
+}
+.shrine-rates ul {
+  padding-left: 20px;
+}
+.shrine-rates li + li {
+  margin-top: 7px;
+}
+.shrine-detail summary {
+  cursor: pointer;
+  padding: 10px 0;
+}
+@media (max-width: 640px) {
+  .prism-shrine .dock {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+  }
+}

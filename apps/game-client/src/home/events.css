@@ -1,0 +1,292 @@
+.g-dialog:has(.home-events) {
+  --event-gold: #bea36c;
+  --event-green: #305d4b;
+  --event-progress-light: #649b75;
+  --event-progress-deep: #3f7457;
+  --event-edge: 11px;
+  display: flex;
+  flex-direction: column;
+  width: min(1020px, 100%);
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid #b39461;
+  border-radius: 18px;
+  background: linear-gradient(125deg, #fff8e5, #f6ead0);
+  box-shadow:
+    inset 0 0 0 3px #fff4d8,
+    0 4px 0 #73583b,
+    0 16px 48px #182b2666;
+  font-family: var(--font-ui);
+}
+.g-dialog:has(.home-events) > .g-dialog-close {
+  z-index: 2;
+}
+.event-masthead {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-height: 88px;
+  border-bottom: 2px solid #c8aa70;
+  background:
+    linear-gradient(90deg, #203d31a8, #234838c7 40%, #234838c7 60%, #203d319c),
+    url("/art/campaign/nature-desktop.webp") center 43% / cover;
+  box-shadow:
+    inset 0 1px #fff1b680,
+    inset 0 -3px #223f324d;
+}
+.g-dialog .event-masthead h2 {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  margin: 0;
+  color: #fff4d6;
+  font: 400 clamp(28px, 3.2vw, 39px)/1 var(--font-display);
+  letter-spacing: 0.025em;
+  text-shadow: 0 2px 2px #24382e;
+}
+.event-masthead h2 i {
+  position: relative;
+  width: clamp(35px, 6vw, 80px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #e4cc92);
+}
+.event-masthead h2 i::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: -3px;
+  width: 7px;
+  height: 7px;
+  rotate: 45deg;
+  background: #f1dda8;
+  border: 1px solid #806538;
+  box-shadow: -6px 6px 0 -2px #d9c794;
+}
+.event-masthead h2 i:last-child {
+  transform: scaleX(-1);
+}
+.home-events {
+  display: grid;
+  grid-template-columns: clamp(155px, 19vw, 192px) minmax(0, 1fr);
+  gap: clamp(14px, 2.2vw, 28px);
+  min-height: 0;
+  padding: clamp(14px, 2vw, 24px);
+  text-align: left;
+  color: var(--ink);
+}
+.home-events-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid #a4ad88;
+  border-radius: var(--event-edge);
+  background: linear-gradient(155deg, #edf0d8, #d2dfc2);
+  box-shadow: inset 0 0 0 3px #f6f5db77;
+}
+.home-events-label {
+  flex: none;
+  margin: 18px 15px 11px;
+  color: #475d46;
+  text-transform: uppercase;
+  font-weight: 900;
+  font-size: 10px;
+  letter-spacing: 0.13em;
+}
+.home-events-list {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 0;
+  padding: 2px 8px 6px;
+  overflow: auto;
+}
+.home-event-choice {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 56px;
+  padding: 8px 13px 8px 9px;
+  background: #e8ead2;
+  border: 1px solid #adb695;
+  border-radius: var(--event-edge);
+  text-align: left;
+  color: #425a44;
+  font: 800 14px/1.25 var(--font-ui);
+}
+.home-event-choice strong {
+  font: 850 13px/1.2 var(--font-ui);
+  text-wrap: balance;
+}
+.home-event-choice[aria-pressed="true"] {
+  border-color: #bba26a;
+  background: linear-gradient(120deg, #376950, #2e5545);
+  color: #fff0c9;
+  box-shadow:
+    inset 0 0 0 1px #e8ce8c80,
+    0 2px 3px #3a503522;
+}
+.event-emblem {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 35px;
+  color: #e8d39a;
+  background: #254f3e;
+  clip-path: polygon(50% 0, 96% 24%, 90% 70%, 50% 100%, 10% 70%, 4% 24%);
+}
+.event-emblem svg {
+  width: 22px;
+  height: 22px;
+  fill: #669b73;
+  stroke-width: 1.2;
+}
+.home-event-badge {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 8px;
+  height: 8px;
+  border: 1px solid #fff1bd;
+  border-radius: 2px;
+  rotate: 45deg;
+  background: #e8b662;
+}
+.home-event-badge[hidden] {
+  display: none;
+}
+.event-sidebar-art {
+  min-height: 0;
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom, #dfe8ce 0%, #dfe8cebe 45%, #cadabc52),
+    url("/art/campaign/nature-desktop.webp") 35% 65% / auto 100%;
+  mask-image: linear-gradient(transparent, #000 38%);
+}
+.event-sidebar-art img {
+  position: absolute;
+  width: min(92%, 155px);
+  bottom: 4%;
+  left: 50%;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 4px 2px #395e4340);
+}
+.home-event-detail {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 4px 4px;
+}
+.home-event-detail h3 {
+  margin: 0;
+  color: var(--wood);
+  font: 400 clamp(23px, 2.3vw, 30px)/1.18 var(--font-display);
+}
+.home-events button:focus-visible {
+  outline: 2px solid #206649;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .event-motion > .g-dialog {
+    animation: event-open 220ms ease-out;
+  }
+  .event-motion .home-event-choice,
+  .event-motion [data-collect] {
+    transition:
+      transform 130ms ease,
+      filter 130ms ease,
+      background-color 150ms ease;
+  }
+  .event-motion .home-event-choice:active,
+  .event-motion [data-collect]:active {
+    transform: translateY(1px) scale(0.98);
+  }
+}
+@keyframes event-open {
+  from {
+    opacity: 0;
+    transform: scale(0.977);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (hover: hover) {
+  .home-event-choice:hover,
+  .check-in [data-collect]:hover {
+    filter: brightness(1.08);
+  }
+}
+@media (max-width: 760px) {
+  body .g-dialog-backdrop:has(.home-events) {
+    padding-inline: 8px;
+  }
+  .home-events {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px;
+  }
+  .event-masthead {
+    min-height: 62px;
+  }
+  .home-events-sidebar {
+    flex-direction: row;
+    align-items: center;
+  }
+  .home-events-label {
+    margin: 0 10px;
+    font-size: 9px;
+    max-width: 60px;
+  }
+  .home-events-list {
+    flex-direction: row;
+    align-items: center;
+    padding: 4px;
+    min-width: 0;
+  }
+  .home-event-choice {
+    min-height: 42px;
+    padding: 4px 15px 4px 6px;
+    font-size: 12px;
+  }
+  .event-emblem {
+    width: 24px;
+    height: 28px;
+  }
+  .event-emblem svg {
+    width: 17px;
+  }
+  .event-sidebar-art {
+    display: none;
+  }
+  .home-event-detail {
+    padding: 2px 2px 3px;
+  }
+}
+@media (max-width: 400px) {
+  .home-events {
+    padding: 9px;
+    gap: 9px;
+  }
+}
+@media (max-height: 480px) {
+  .event-masthead {
+    min-height: 48px;
+  }
+  .home-events {
+    padding-block: 7px;
+  }
+}

@@ -1,7 +1,23 @@
 import { test, expect } from '@playwright/test';
+
+// Keep combat fixtures reproducible. Random session entry is covered separately.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript((seeds) => {
+    const params = new URLSearchParams(location.search);
+    const seed = params.get("demo") === "woods"
+      ? seeds[Number(params.get("battle")) - 1] ?? 17011
+      : 17011;
+    const randomValues = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = (values) => {
+      crypto.getRandomValues = randomValues;
+      values.fill(seed);
+      return values;
+    };
+  }, OPENING.map(encounter => encounter.seed));
+});
 import { randomUUID } from 'node:crypto';
 import { legalMoves } from '@gemora/game-core';
-import { createOpeningBattle, applyOpeningMove } from '@gemora/game-core/opening';
+import { OPENING, createOpeningBattle, applyOpeningMove } from '@gemora/game-core/opening';
 
 async function win(page, state) {
   let current = state;
@@ -53,7 +69,9 @@ for (const width of [1280, 390]) test(`starter grant and forest encounters at ${
   await expect(page).toHaveURL(/\/campaign$/);
   await page.locator('[data-action=continue]').click();
   await page.locator('[data-stage="0"]').click();
+  const firstStarted = page.waitForResponse(r => r.url().endsWith('/opening/start'));
   await page.getByRole('link', {name:'Play'}).click();
+  const firstSnapshot = await (await firstStarted).json();
   await expect(page.locator('#b-player-hud')).toContainText('Gem');
   await expect(page.locator('[data-matchup]')).toHaveText('Neutral ×1');
   await expect.poll(() => page.locator('#b-dummy-stage img').evaluate(el=>el.naturalWidth)).toBeGreaterThan(0);
@@ -65,10 +83,12 @@ for (const width of [1280, 390]) test(`starter grant and forest encounters at ${
     }, {times:1});
   }
   await expect(page.locator('#b-board')).toHaveAttribute('data-renderer','pixi');
-  await win(page, createOpeningBattle(1, ['gem']));
+  await win(page, createOpeningBattle(1, firstSnapshot.team, firstSnapshot.builds, firstSnapshot.seed));
   if (width === 390) await page.getByRole('button', {name:'Retry saving victory'}).click();
   await expect(page.getByRole('img', { name: '3 out of 3 stars' })).toBeVisible();
+  const secondStarted = page.waitForResponse(r => r.url().endsWith('/opening/start'));
   await page.getByRole('link', { name:'Next' }).click();
+  const secondSnapshot = await (await secondStarted).json();
   await expect(page).toHaveURL(/battle=2/);
   await expect(page.locator('[data-matchup]')).toHaveText('Neutral ×1');
   if (await page.locator('.b-switch-wheel').isVisible()) await page.locator('.b-switch-wheel').press('Enter');
@@ -76,15 +96,63 @@ for (const width of [1280, 390]) test(`starter grant and forest encounters at ${
   await expect(page.locator('[data-matchup]')).toHaveText('↑ Advantage ×1.25');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({path: testInfo.outputPath('element-matchup.png')});
-  const second = applyOpeningMove(createOpeningBattle(2, ['gem','leafwing']), ['switch',1]).state;
+  const second = applyOpeningMove(createOpeningBattle(2, secondSnapshot.team, secondSnapshot.builds, secondSnapshot.seed), ['switch',1]).state;
   await win(page, second);
+  page.once('dialog', dialog => dialog.accept());
   await page.getByRole('link', {name:'Back to Map'}).click();
   await expect(page.locator('[data-stage="1"]')).toBeFocused();
   await page.reload();
   await expect(page.locator('.d-compact-progress')).toHaveText('2/10');
   const saved = await (await page.request.get('/api/v1/players/me/home')).json();
+  expect(saved.economy.inventory.find(item => item.itemCode === 'WILD_DRAKE_SCALE')?.quantity).toBe(2);
   expect(saved.roster.pets.map(p => [p.species,p.slot])).toEqual([['gem',1],['leafwing',2]]);
   expect(errors).toEqual([]);
+});
+
+test('Woods demo uses a single background and can exit from its map or battle', async ({ page }, testInfo) => {
+  for (const [width, height] of [[1920, 960], [390, 844], [844, 390], [360, 740]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/?preview=campaign&realm=nature');
+    await page.getByRole('link', { name: 'Test all 10' }).click();
+    await expect(page.locator('.d-node.locked')).toHaveCount(0);
+    await page.getByRole('link', { name: 'Exit demo', exact: true }).click();
+    await expect(page).toHaveURL('/?preview=campaign&realm=nature');
+    await expect(page.locator('.d-node.locked')).toHaveCount(6);
+
+    await page.getByRole('link', { name: 'Test all 10' }).click();
+    await page.locator('[data-stage="9"]').click();
+    await page.getByRole('link', { name: 'Play demo', exact: true }).click();
+    await expect(page.locator('#b-board')).toBeVisible();
+    expect(await page.evaluate(() => {
+      const background = getComputedStyle(document.body, '::before');
+      return { size: background.backgroundSize, repeat: background.backgroundRepeat };
+    })).toEqual({ size: 'cover', repeat: 'no-repeat' });
+    const exit = page.getByRole('link', { name: 'Exit demo', exact: true });
+    await expect(exit).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`woods-demo-${width}.png`) });
+    await exit.click();
+    await page.locator('.b-pause-dialog').getByRole('button', { name: 'Back to Map' }).click();
+    await expect(page).toHaveURL('/?preview=campaign&realm=nature');
+    await expect(page.locator('.d-node.locked')).toHaveCount(6);
+    await expect(page.getByRole('link', { name: 'Exit demo', exact: true })).toHaveCount(0);
+  }
+});
+
+test('Woods demo retains the signed-in campaign exit across map and battle links', async ({ page }) => {
+  await page.goto('/?preview=campaign&realm=nature&demo=woods&return=campaign');
+  const exit = page.getByRole('link', { name: 'Exit demo', exact: true });
+  await expect(exit).toHaveAttribute('href', '/campaign?realm=nature');
+  await page.locator('[data-stage="0"]').click();
+  await page.getByRole('link', { name: 'Play demo', exact: true }).click();
+  await expect(exit).toHaveAttribute('href', '/campaign?realm=nature');
+  await page.getByRole('link', { name: 'Back to Whispering Woods' }).click();
+  await page.locator('.b-pause-dialog').getByRole('button', { name: 'Back to Map' }).click();
+  await expect(page).toHaveURL(/demo=woods&return=campaign/);
+  await expect(exit).toHaveAttribute('href', '/campaign?realm=nature');
+  await page.getByRole('button', { name: 'World map', exact: true }).click();
+  await expect(exit).toBeVisible();
+  await expect(exit).toHaveAttribute('href', '/campaign?realm=nature');
 });
 
 test('Woods demo victory supports retry, next, and returning to the selected encounter', async ({ page }) => {
@@ -110,6 +178,7 @@ test('Woods demo victory supports retry, next, and returning to the selected enc
   await result.getByRole('link', { name: 'Next' }).click();
   await expect(page).toHaveURL(/battle=2$/);
   await page.getByRole('link', { name: 'Back to Whispering Woods' }).click();
+  await page.locator('.b-pause-dialog').getByRole('button', { name: 'Back to Map' }).click();
   await expect(page.locator('[data-stage="1"]')).toBeFocused();
 });
 
@@ -126,6 +195,7 @@ test('Woods victory offers the map as the primary action after stage ten', async
   await win(page, createOpeningBattle(10, ['gem', 'leafwing']));
   await expect(result.getByRole('link', { name: 'Next' })).toHaveCount(0);
   await expect(result.getByRole('link', { name: 'Back to Map' })).toHaveClass('b-victory-primary');
+  page.once('dialog', dialog => dialog.accept());
   await result.getByRole('link', { name: 'Back to Map' }).click();
   await expect(page.locator('[data-stage="9"]')).toBeFocused();
 });
@@ -136,7 +206,7 @@ test('Story victory keeps the result open when saving fails and enables Next aft
   let attempts = 0;
   let submitted;
   await page.route('**/api/v1/players/me/opening/start', route =>
-    route.fulfill({ json: { battleId, team: ['gem'], builds: {} } }),
+    route.fulfill({ json: { battleId, seed: 17011, team: ['gem'], builds: {} } }),
   );
   await page.route('**/api/v1/players/me/opening/complete', async route => {
     attempts++;
@@ -152,7 +222,7 @@ test('Story victory keeps the result open when saving fails and enables Next aft
   });
   await page.goto('/campaign?realm=nature&battle=1');
   await expect(page.locator('#b-board')).toHaveAttribute('data-renderer', 'pixi');
-  await win(page, createOpeningBattle(1, ['gem']));
+  await win(page, createOpeningBattle(1, ['gem'], undefined, 17011));
   const result = page.getByRole('dialog', { name: 'Victory' });
   await expect(result.getByRole('img', { name: '3 out of 3 stars' })).toBeVisible();
   await expect(result.getByRole('link', { name: 'Next' })).toHaveCount(0);

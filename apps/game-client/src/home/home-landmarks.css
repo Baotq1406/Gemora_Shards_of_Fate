@@ -69,6 +69,9 @@
   height: 20px;
 }
 .h-scene {
+  /* Dragging across the island should never select building art or signs. */
+  -webkit-user-select: none;
+  user-select: none;
   position: relative;
   min-height: 0;
   overflow: auto;
@@ -238,6 +241,17 @@
   font: 800 11px var(--font-ui);
   cursor: pointer;
 }
+.h-header .map-tools .h-mail {
+  position: relative;
+}
+@media (max-width: 479px) {
+  header.h-header.map-header {
+    grid-template-columns: auto 1fr auto;
+  }
+  .h-header .map-brand {
+    justify-self: center;
+  }
+}
 .h-mail-dot {
   position: absolute;
   top: 4px;
@@ -368,17 +382,19 @@
 .h-companion-pet::before {
   content: "";
   position: absolute;
-  left: 23%;
-  right: 23%;
+  left: 18%;
+  right: 9%;
   bottom: 1%;
-  height: 12%;
+  height: 17%;
   border-radius: 50%;
   background: radial-gradient(
     ellipse,
-    #344b3660,
-    #39593620 45%,
-    transparent 72%
+    #24412499 0%,
+    #304b3866 35%,
+    #39593630 58%,
+    transparent 74%
   );
+  transform: rotate(-8deg);
 }
 .h-companion-pet img {
   display: block;
@@ -401,14 +417,6 @@
   visibility: hidden;
 }
 
-.h-motion-setting {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin: 20px 0;
-  text-align: left;
-}
 .g-dialog [data-settings-sign-out] {
   display: block;
   width: 100%;
@@ -423,17 +431,6 @@
 }
 .g-dialog > p.h-sign-out-status:empty {
   margin: 0;
-}
-.h-motion-setting input {
-  width: 24px;
-  height: 24px;
-  accent-color: #8c62b0;
-}
-.h-motion-setting small {
-  display: block;
-  font-size: 12px;
-  opacity: 0.8;
-  margin-top: 5px;
 }
 @media (hover: hover) and (pointer: fine) {
   .h-landmark:hover .h-building {
@@ -536,15 +533,13 @@
 }
 .h-item-art,
 .h-item-icon {
-  display: grid;
-  place-items: center;
-  font-size: 65px;
-  color: #9266b3;
+  display: block;
+  width: 100%;
   height: 100px;
+  object-fit: contain;
 }
 .h-item-icon {
   height: 50px;
-  font-size: 36px;
 }
 .h-stat {
   display: flex;
@@ -756,19 +751,48 @@
 }
 
 .h-home[data-layout="panorama"] {
-  background: #82dce5 url("/art/home/base-v1.webp") center / cover;
+  background: linear-gradient(#39b6ef, #c2f2ff 78%, #ebfbff);
+  .h-header {
+    grid-area: 1 / 1;
+    grid-template-columns: auto auto 1fr;
+    gap: 10px;
+    align-self: start;
+  }
+  .h-header.map-header > .map-brand {
+    padding: 4px 10px;
+    transform: none;
+  }
+  .h-header .map-brand > span {
+    font-size: 22px;
+  }
+  .h-header .map-brand > svg {
+    width: 24px;
+    height: 28px;
+  }
+  .h-header > .map-brand::before,
+  .h-header > .map-brand::after {
+    display: none;
+  }
   .h-scene {
-    grid-area: 2 / 1 / 4 / 2;
+    grid-area: 1 / 1 / 4 / 2;
     overflow: hidden;
   }
   .h-island {
-    position: relative;
-    height: 100%;
+    /* Crop the entire coordinate plane together to fill the screen. Cropping
+       only the background would move paths underneath stationary buildings. */
+    position: absolute;
+    left: 50%;
+    /* Bias the vertical crop toward the sky to keep spires in frame on ultrawide displays. */
+    top: 30%;
+    width: max(100cqw, 177.577cqh);
+    aspect-ratio: 1671 / 941;
+    transform: translate(-50%, -30%);
+    background: url("/art/home/base-v4.webp") center / 100% 100% no-repeat;
     container: island / inline-size;
   }
   .h-landmarks {
     position: absolute;
-    inset: 0 0 72px;
+    inset: 0;
   }
   .h-bank,
   .h-bridges {
@@ -776,54 +800,48 @@
   }
   .h-landmark-slot {
     margin: 0;
-    transform: translate(-50%, -50%);
+    /* Anchors refer to the foot of each retained square sprite, not its roof. */
+    transform: translate(-50%, -93%);
   }
   .h-dock {
     grid-area: 3 / 1;
   }
+  /* Foundation anchors sit on the continuous lawn with space for the
+     nameplates and the stone paths in the background. */
   .h-slot-portal {
-    left: 22%;
-    top: 32%;
-    width: min(28%, 46cqh);
+    left: 31.2%;
+    top: 33%;
+    width: 12.8%;
   }
   .h-slot-pets {
-    left: 49%;
-    top: 24%;
-    width: min(26%, 43cqh);
+    left: 45.5%;
+    top: 34%;
+    width: 12.8%;
   }
   .h-slot-forge {
-    left: 25%;
-    top: 72%;
-    width: min(24%, 40cqh);
+    left: 33.6%;
+    top: 67.2%;
+    width: 16.5%;
   }
   .h-slot-practice {
-    left: 54%;
-    top: 73%;
-    width: min(21%, 31cqh);
+    left: 55%;
+    top: 67.2%;
+    width: 16.5%;
   }
   .h-slot-arena {
-    left: 80%;
-    top: 40%;
-    width: min(30%, 49cqh);
+    /* The entrance is 13% of the sprite width left of center. Resize the
+       sprite inward at the viewport edge while keeping that entrance on
+       the painted stone junction. The right edge is 63% past the entrance. */
+    --arena-size: min(21cqw, 50.4cqh, calc((50vw - 23.3cqw - 10px) / .63));
+    --arena-center: calc(73.3% + .13 * var(--arena-size));
+    left: var(--arena-center);
+    /* The slot's touch transform anchors 5% below the actual entrance. */
+    top: calc(51.5% + .05 * var(--arena-size));
+    width: var(--arena-size);
   }
   .h-companion-crystal {
-    --pet-size: clamp(130px, 11.5cqw, 152px);
-    --pet-x: 93%;
-    --pet-y: 120%;
-  }
-  .h-companion-leaf {
-    --pet-size: clamp(118px, 10.4cqw, 140px);
-    --pet-x: 103%;
-    --pet-y: 94%;
-  }
-  .h-companion-water {
-    --pet-size: clamp(118px, 10.4cqw, 140px);
-    --pet-x: 12%;
-    --pet-y: 118%;
-  }
-  .h-companion-fire {
-    --pet-size: clamp(98px, 8.4cqw, 116px);
-    --pet-x: 111%;
-    --pet-y: 61%;
+    --pet-size: 8cqw;
+    --pet-x: 57.5%;
+    --pet-y: 275%;
   }
 }

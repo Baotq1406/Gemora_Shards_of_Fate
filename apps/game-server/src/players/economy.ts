@@ -3,18 +3,16 @@ import { randomInt } from 'node:crypto';
 import { isPetSpecies, type PetSpecies } from '@gemora/game-core/catalog';
 import type { CurrencyCode, EconomyKind, Prisma } from '../generated/prisma/client.js';
 import { lockProfile } from './roster.js';
+import { checkInCode, checkInStatus } from './check-in.js';
+import { requireEquipmentRoom } from "./equipment.js";
+import { bagCapacity, catalystCode, upgradeRecipe, salvageYield, stoneCode, drawShrineReward, eggItemCode, eggsPerSummon, resetsDragonGuarantee, shrinePool as pool, shrineRules as rules } from '@gemora/game-core/economy';
 
 type Tx = Prisma.TransactionClient;
 type Asset = { currencyCode: CurrencyCode } | { itemCode: string } | { species: PetSpecies };
 const shards = { itemCode: 'MEMORY_SHARD' };
-const stones: Asset = { currencyCode: 'PRISM_STONE' };
+const eggs = { itemCode: eggItemCode };
 const bannerPool = 'prism-shrine';
-const bannerVersion = 'prism-shrine-v1';
-const pool = {
-  3: ['emberhorn', 'coralfin', 'leafwing', 'glimwing'],
-  4: ['ashclaw', 'frostshell', 'thornpaw', 'duskfox'],
-  5: ['auralis', 'noctyra'],
-} as const satisfies Record<number, readonly PetSpecies[]>;
+const bannerVersion = 'prism-shrine-v5';
 const duplicateReward = { 3: 5, 4: 15, 5: 50 } as const;
 const exchangePrices = new Map<string, number>([
   ...pool[4].map(species => [species, 50] as const),
@@ -24,14 +22,8 @@ export const exchangeOffers = [...exchangePrices].map(([species, price]) => ({ s
 const receiptSelect = {
   id: true, kind: true, createdAt: true,
   entries: { select: { currencyCode: true, itemCode: true, species: true, delta: true }, orderBy: { id: 'asc' } },
-  pulls: { select: { position: true, bannerVersion: true, species: true, stars: true, duplicate: true, shardsGranted: true }, orderBy: { position: 'asc' } },
+  pulls: { select: { position: true, bannerVersion: true, species: true, itemCode: true, stars: true, duplicate: true, shardsGranted: true }, orderBy: { position: 'asc' } },
 } satisfies Prisma.EconomyTransactionSelect;
-
-export function gameDate(now: Date) {
-  // Prisma represents a PostgreSQL DATE as UTC midnight.
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-  return new Date(day + 'T00:00:00Z');
-}
 
 function receipt(tx: Tx, id: string) {
   return tx.economyTransaction.findUniqueOrThrow({ where: { id }, select: receiptSelect });
@@ -53,6 +45,9 @@ async function applyAsset(tx: Tx, profileId: string, transactionId: string, asse
       const result = await tx.inventoryStack.updateMany({ where: { profileId, itemCode, quantity: { gte: -delta } }, data: { quantity: { increment: delta } } });
       if (!result.count) throw new ConflictException({code: 'INSUFFICIENT_ITEMS', message: 'Not enough items.'});
     } else {
+      const stack = await tx.inventoryStack.findUnique({ where: { profileId_itemCode: { profileId, itemCode } } });
+      if (!stack?.quantity && await tx.inventoryStack.count({ where: { profileId, quantity: { gt: 0 } } }) >= bagCapacity)
+        throw new ConflictException({ code: "ITEM_BAG_FULL", message: "Items bag is full. Use an item stack to free a slot." });
       await tx.inventoryStack.upsert({ where: { profileId_itemCode: { profileId, itemCode } }, create: { profileId, itemCode, quantity: delta }, update: { quantity: { increment: delta } } });
     }
   } else {
@@ -63,25 +58,29 @@ async function applyAsset(tx: Tx, profileId: string, transactionId: string, asse
   return true;
 }
 
-export async function dailyLogin(tx: Tx, profileId: string) {
+export async function claimCheckIn(tx: Tx, profileId: string, expectedDate: string) {
   await lockProfile(tx, profileId);
-  const day = gameDate(new Date());
-  const rewardCode = 'DAILY_LOGIN';
-  const prior = await tx.dailyClaim.findUnique({ where: { profileId_rewardCode_gameDate: { profileId, rewardCode, gameDate: day } } });
-  if (prior) return { gameDate: day, awarded: 0 };
-  const { id } = await tx.economyTransaction.create({ data: { profileId, kind: 'DAILY_LOGIN', requestKey: day.toISOString().slice(0,10) } });
-  await applyAsset(tx, profileId, id, stones, 3);
-  await tx.dailyClaim.create({ data: { profileId, rewardCode, gameDate: day, transactionId: id } });
-  return { gameDate: day, awarded: 3 };
+  const now = new Date();
+  const state = await checkInStatus(tx, profileId, now);
+  if (expectedDate !== state.gameDate) throw new ConflictException({ code: 'CHECKIN_DATE_CHANGED', message: 'The check-in day has changed.' });
+  if (state.canClaim) {
+    const cycleDay = state.claimedDays + 1;
+    const reward = state.rewards[cycleDay - 1]!;
+    const { id } = await tx.economyTransaction.create({ data: { profileId, kind: 'CHECKIN_CLAIM', requestKey: state.gameDate } });
+    await applyAsset(tx, profileId, id, eggs, reward.eggs);
+    await applyAsset(tx, profileId, id, { currencyCode: 'GOLD' }, reward.gold);
+    await tx.dailyClaim.create({ data: { profileId, rewardCode: checkInCode, gameDate: new Date(state.gameDate + 'T00:00:00Z'), cycleDay, transactionId: id } });
+  }
+  return economySnapshot(tx, profileId, now);
 }
 
-export async function economySnapshot(tx: Tx, profileId: string) {
+export async function economySnapshot(tx: Tx, profileId: string, now = new Date()) {
   const wallets = await tx.playerWallet.findMany({ where: { profileId }, select: { currencyCode: true, balance: true } });
   const inventory = await tx.inventoryStack.findMany({ where: { profileId, quantity: { gt: 0 } }, orderBy: { itemCode: 'asc' }, select: { itemCode: true, quantity: true, item: { select: { name: true } } } });
-  const pity = await tx.playerBannerState.findUnique({ where: { profileId_bannerPool: { profileId, bannerPool } }, select: { pullsSince4Plus: true, pullsSince5: true } });
-  const balances = { PRISM_STONE: 0, GOLD: 0 };
+  const pity = await tx.playerBannerState.findUnique({ where: { profileId_bannerPool: { profileId, bannerPool } } });
+  const balances = { GOLD: 0 };
   for (const wallet of wallets) balances[wallet.currencyCode] = wallet.balance;
-  return { balances, inventory, banner: { pool: bannerPool, version: bannerVersion, pullsSince4Plus: pity?.pullsSince4Plus ?? 0, pullsSince5: pity?.pullsSince5 ?? 0 } };
+  return { balances, inventory, checkIn: await checkInStatus(tx, profileId, now), banner: { pool: bannerPool, version: bannerVersion, fiveWithin: pity?.legacyFiveGuarantee ? 50 : rules.fiveWithin, pullsSince4Plus: pity?.pullsSince4Plus ?? 0, pullsSince5: pity?.pullsSince5 ?? 0 } };
 }
 
 async function playerAction(tx: Tx, profileId: string, kind: EconomyKind, requestKey: string, argument: string, work: (id: string) => Promise<void>) {
@@ -98,29 +97,71 @@ async function playerAction(tx: Tx, profileId: string, kind: EconomyKind, reques
 
 export function summon(tx: Tx, profileId: string, requestKey: string, count: 1 | 10) {
   return playerAction(tx, profileId, 'SUMMON', requestKey, String(count), async id => {
-    await applyAsset(tx, profileId, id, stones, -10 * count);
+    // Reserve for the largest possible result before spending eggs or advancing pity.
+    await requireEquipmentRoom(tx, profileId, count);
+    await applyAsset(tx, profileId, id, eggs, -eggsPerSummon * count);
     const key = { profileId, bannerPool };
     const saved = await tx.playerBannerState.findUnique({ where: { profileId_bannerPool: key } });
     let pullsSince4Plus = saved?.pullsSince4Plus ?? 0;
     let pullsSince5 = saved?.pullsSince5 ?? 0;
+    let legacyFiveGuarantee = saved?.legacyFiveGuarantee ?? false;
     for (let position = 1; position <= count; position++) {
-      const roll = randomInt(100);
-      const fiveChance = pullsSince4Plus >= 9 ? 10 : 3;
-      let stars: keyof typeof pool = 3;
-      if (pullsSince5 >= 49 || roll < fiveChance) stars = 5;
-      else if (pullsSince4Plus >= 9 || roll < 30) stars = 4;
-      const tier = pool[stars];
-      const species = tier[randomInt(tier.length)];
-      const duplicate = !await applyAsset(tx, profileId, id, { species }, 1);
+      const reward = drawShrineReward(pullsSince4Plus, pullsSince5, legacyFiveGuarantee ? 50 : rules.fiveWithin, randomInt);
+      const { stars } = reward;
+      let duplicate = false;
+      if (reward.itemCode) {
+        const itemCode = reward.itemCode;
+        await tx.ownedEquipment.create({ data: { profileId, itemCode } });
+        await tx.economyEntry.create({ data: { transactionId: id, itemCode, delta: 1 } });
+      } else {
+        duplicate = !await applyAsset(tx, profileId, id, { species: reward.species }, 1);
+      }
       const shardsGranted = duplicate ? duplicateReward[stars] : 0;
       if (duplicate) await applyAsset(tx, profileId, id, shards, shardsGranted);
-      await tx.summonPull.create({ data: { transactionId: id, position, bannerVersion, species, stars, duplicate, shardsGranted } });
+      await tx.summonPull.create({ data: { transactionId: id, position, bannerVersion, ...reward, duplicate, shardsGranted } });
+      const dragonGranted = resetsDragonGuarantee(reward);
+      if (dragonGranted) legacyFiveGuarantee = false;
       pullsSince4Plus = stars >= 4 ? 0 : pullsSince4Plus + 1;
-      pullsSince5 = stars === 5 ? 0 : pullsSince5 + 1;
+      pullsSince5 = dragonGranted ? 0 : pullsSince5 + 1;
     }
-    const counters = { pullsSince4Plus, pullsSince5 };
+    const counters = { pullsSince4Plus, pullsSince5, legacyFiveGuarantee };
     await tx.playerBannerState.upsert({ where: { profileId_bannerPool: key }, create: { ...key, ...counters }, update: counters });
   });
+}
+
+/** A copy is consumed only once. Its immutable ID is also the replay key. */
+export function dismantle(tx: Tx, profileId: string, copyId: string) {
+  return playerAction(tx, profileId, 'DISMANTLE', copyId, copyId, async transactionId => {
+    const copy = await tx.ownedEquipment.findFirst({ where: { profileId, id: copyId } });
+    if (!copy) throw new NotFoundException("Equipment is no longer in your bag.");
+    if (copy.equippedSpecies) throw new ConflictException("Unequip this item before dismantling it.");
+    const amount = salvageYield(copy.itemCode);
+    if (!amount) throw new ConflictException("This item cannot be dismantled.");
+    await applyAsset(tx, profileId, transactionId, { itemCode: stoneCode }, amount);
+    await tx.ownedEquipment.delete({ where: { id: copy.id } });
+    await tx.economyEntry.create({ data: { transactionId, itemCode: copy.itemCode, delta: -1 } });
+  });
+}
+
+export function enhance(tx: Tx, profileId: string, copyId: string, level: number) {
+  // A particular copy can enter a given level once, even if a client retries after losing the response.
+  const key = copyId + "/" + level;
+  return playerAction(tx, profileId, 'ENHANCE', key, key, async transactionId => {
+    const copy = await tx.ownedEquipment.findFirst({ where: {id: copyId, profileId} });
+    if (!copy) throw new NotFoundException("Equipment is no longer available.");
+    if (copy.level !== level) throw new ConflictException("Equipment level changed. Refresh the Forge.");
+    const recipe = upgradeRecipe(level);
+    if (!recipe) throw new ConflictException("Equipment has reached +9.");
+    await applyAsset(tx, profileId, transactionId, {itemCode: stoneCode}, -recipe.stones);
+    if (recipe.scales) await applyAsset(tx, profileId, transactionId, {itemCode: catalystCode}, -recipe.scales);
+    await tx.ownedEquipment.update({where:{id:copyId},data:{level:recipe.next}});
+  });
+}
+
+/** Called only after replaying a winning PvE ticket. The receipt outlives expired tickets. */
+export function grantVictoryScale(tx: Tx, profileId: string, battleId: string, stage: number) {
+  return playerAction(tx, profileId, 'PVE_REWARD', battleId, String(stage), id =>
+    applyAsset(tx, profileId, id, {itemCode: catalystCode}, 1).then(() => undefined));
 }
 
 export function exchange(tx: Tx, profileId: string, requestKey: string, species: PetSpecies) {
@@ -140,7 +181,16 @@ export function claimMail(tx: Tx, profileId: string, mailId: string) {
     if (mail.expiresAt && mail.expiresAt <= now) throw new ConflictException('Mail expired.');
     for (const gift of mail.attachments) {
       if (gift.currencyCode) await applyAsset(tx, profileId, id, { currencyCode: gift.currencyCode }, gift.quantity);
-      else if (gift.itemCode) await applyAsset(tx, profileId, id, { itemCode: gift.itemCode }, gift.quantity);
+      else if (gift.itemCode) {
+        const itemCode = gift.itemCode;
+        if (itemCode === catalystCode) throw new ConflictException('Wild Drake Scales are earned in PvE.');
+        const gear = await tx.equipmentDefinition.findUnique({ where: { itemCode } });
+        if (gear) {
+          await requireEquipmentRoom(tx, profileId, gift.quantity);
+          await tx.ownedEquipment.createMany({ data: Array.from({ length: gift.quantity }, () => ({ profileId, itemCode })) });
+          await tx.economyEntry.create({ data: { transactionId: id, itemCode, delta: gift.quantity } });
+        } else await applyAsset(tx, profileId, id, { itemCode }, gift.quantity);
+      }
       else if (gift.species && isPetSpecies(gift.species)) await applyAsset(tx, profileId, id, { species: gift.species }, 1);
       else throw new ConflictException('This mail contains an unavailable reward.');
     }

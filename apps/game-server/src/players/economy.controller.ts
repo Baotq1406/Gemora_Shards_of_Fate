@@ -1,12 +1,12 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, Inject, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiQuery, ApiTags } from '@nestjs/swagger';
 import { isPetSpecies } from '@gemora/game-core/catalog';
-import { ApiContract, object } from '../api/api-contracts.js';
+import { ApiContract, economySchema, object } from '../api/api-contracts.js';
 import { AuthSecurity } from '../auth/auth.security.js';
 import { SessionGuard, type AuthenticatedRequest } from '../auth/session.guard.js';
 import { objectInput } from '../auth/auth.validation.js';
 import { PrismaService } from '../database/prisma.service.js';
-import { claimMail, exchange, exchangeOffers, hasMailUpdates, history, inbox, summon } from './economy.js';
+import { claimCheckIn, claimMail, dismantle, enhance, exchange, exchangeOffers, hasMailUpdates, history, inbox, summon } from './economy.js';
 
 const uuid = { type: 'string', format: 'uuid' } as const;
 const str = { type: 'string' } as const;
@@ -14,7 +14,7 @@ const int = { type: 'integer' } as const;
 const nullableCode = { ...str, nullable: true };
 const asset = { currencyCode: nullableCode, itemCode: nullableCode, species: nullableCode };
 const entry = object({ ...asset, delta: int });
-const pull = object({ position: int, bannerVersion: str, species: str, stars: int, duplicate: { type: 'boolean' }, shardsGranted: int });
+const pull = object({ position: int, bannerVersion: str, species: { ...str, nullable: true }, itemCode: { ...str, nullable: true }, stars: int, duplicate: { type: 'boolean' }, shardsGranted: int });
 const date = { ...str, format: 'date-time' };
 const receipt = object({ id: uuid, kind: str, createdAt: date, entries: { type: 'array', items: entry }, pulls: { type: 'array', items: pull } });
 const mail = object({ id: uuid, subject: str, createdAt: date, expiresAt: { ...date, nullable: true }, readAt: { ...date, nullable: true }, claimedAt: { ...date, nullable: true }, attachments: {
@@ -37,6 +37,15 @@ function uuidInput(value: unknown) {
 export class EconomyController {
   constructor(@Inject(PrismaService) private readonly db: PrismaService) {}
 
+  @Post('check-in/claim') @HttpCode(200)
+  @ApiContract('Claim the displayed check-in day', { ...session, body: object({ gameDate: { ...str, format: 'date' } }), response: economySchema })
+  checkIn(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    const id = profile(req);
+    const { gameDate } = objectInput(body, ['gameDate']);
+    if (typeof gameDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(gameDate)) throw new BadRequestException('Choose a check-in date.');
+    return this.db.$transaction(tx => claimCheckIn(tx, id, gameDate));
+  }
+
   @Post('summon') @HttpCode(200)
   @ApiContract('Summon from the Prism Shrine', { ...session, body: object({ requestKey: uuid, count: { ...int, enum: [1, 10] } }), response: receipt })
   draw(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
@@ -45,6 +54,23 @@ export class EconomyController {
     if (count !== 1 && count !== 10) throw new BadRequestException('Choose 1 or 10 pulls.');
     const key = uuidInput(requestKey);
     return this.db.$transaction(tx => summon(tx, id, key, count), { timeout: 15000 });
+  }
+
+  @Post('forge/enhance') @HttpCode(200)
+  @ApiContract('Enhance one owned equipment copy', { ...session, errors: [...session.errors,404], body: object({ itemId: uuid, level: int }), response: receipt })
+  enhanceGear(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    const profileId = profile(req);
+    const {itemId, level} = objectInput(body, ['itemId','level']);
+    if (typeof level !== 'number' || !Number.isInteger(level) || level < 0 || level > 9) throw new BadRequestException('Invalid equipment level.');
+    return this.db.$transaction(tx => enhance(tx, profileId, uuidInput(itemId), level));
+  }
+
+  @Post('forge/dismantle') @HttpCode(200)
+  @ApiContract('Dismantle one unequipped copy for Upgrade Stones', { ...session, errors: [...session.errors, 404], body: object({ itemId: uuid }), response: receipt })
+  salvage(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    const id = profile(req);
+    const itemId = uuidInput(objectInput(body, ['itemId']).itemId);
+    return this.db.$transaction(tx => dismantle(tx, id, itemId));
   }
 
   @Get('exchange')

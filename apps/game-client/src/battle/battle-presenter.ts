@@ -2,7 +2,6 @@ import type { Battle, Board, Frame } from "@gemora/game-core";
 import type { OpeningMove } from "@gemora/game-core/opening";
 import type { BoardRenderer } from "./rendering/board-renderer";
 import type { createBattleMotion } from "./effects/battle-motion";
-import { PETS } from "./effects/pet-art";
 import { info, image, rewardNames } from "./ui/gem-labels";
 
 interface PresentationContext {
@@ -119,14 +118,11 @@ export function createBattlePresenter(
     }
     if (frame.stage === "deploy") {
       say("Deploying " + frame.state.heroes[frame.state.actor].name + ".");
-      await battleMotion.switchPet(
-        PETS[frame.state.heroes[frame.state.actor].species].art,
-        () => {
-          if (ticket.aborted) return;
-          context.state = frame.state;
-          renderHud();
-        },
-      );
+      await battleMotion.switchPet(() => {
+        if (ticket.aborted) return;
+        context.state = frame.state;
+        renderHud();
+      });
       return;
     }
     if (frame.stage === "shuffle") {

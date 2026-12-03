@@ -1,100 +1,246 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { AdminPlayersResponse } from "@gemora/shared-types";
+import type { AdminNavigation } from "../navigation";
 import { formatDateTime } from "../data";
-import type { Player, PlayerStatus } from "../data";
-import { InlineEmpty, StatusBadge } from "../components/page-ui";
+import { StatusBadge } from "../components/page-ui";
+import { usePlayerRequest } from "./players-api";
+import { PlayerProfilePanel } from "../panels/PlayerProfilePanel";
+import "./players.css";
 
 export function PlayersPage({
-  players,
-  onOpen,
+  navigation,
+  onSessionExpired,
 }: {
-  players: Player[];
-  onOpen: (player: Player) => void;
+  navigation: AdminNavigation;
+  onSessionExpired: () => void;
 }) {
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<"ALL" | PlayerStatus>("ALL");
-  const filtered = players.filter((player) => {
-    const matchesQuery = `${player.username} ${player.email} ${player.id}`
-      .toLowerCase()
-      .includes(query.toLowerCase());
-    return matchesQuery && (status === "ALL" || player.status === status);
-  });
+  const { params, previous, update, closeProfile } = navigation;
+  const q = params.get("q") ?? "";
+  const status = params.get("status") ?? "";
+  const character = params.get("character") ?? "";
+  const cursor = params.get("cursor") ?? "";
+  const userId = params.get("player");
+  const [draft, setDraft] = useState(q);
+  useEffect(() => setDraft(q), [q]);
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries({ q, status, character, cursor })) {
+    if (value) query.set(key, value);
+  }
+  const result = usePlayerRequest<AdminPlayersResponse>(
+    `?${query}`,
+    onSessionExpired,
+  );
+  function filter(key: string, value: string) {
+    if (key === "q") setDraft(value);
+    if ((params.get(key) ?? "") === value && !cursor) {
+      result.retry();
+      return;
+    }
+    update(
+      (next) => {
+        if (value) next.set(key, value);
+        else next.delete(key);
+        next.delete("cursor");
+        next.delete("player");
+      },
+      { previous: [] },
+    );
+  }
   return (
-    <section className="card">
+    <section className="card players-page" aria-label="Player accounts">
       <div className="card-header">
-        <div>
-          <h2>Player list</h2>
-          <p>Accounts and progress from sample data</p>
-        </div>
-        <span className="record-count">{filtered.length} players</span>
+        <h2>Player list</h2>
+        <button
+          className="secondary-action"
+          type="button"
+          disabled={result.loading}
+          onClick={result.retry}
+        >
+          Refresh
+        </button>
       </div>
-      <div className="filters">
+      <form
+        className="filters players-filters"
+        onSubmit={(event) => {
+          event.preventDefault();
+          filter("q", draft.trim());
+        }}
+      >
         <label className="search-field">
-          <span>⌕</span>
           <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search name, email, or ID"
             aria-label="Search players"
+            placeholder="Account ID, full email, or character name"
+            value={draft}
+            maxLength={254}
+            onChange={(event) => setDraft(event.target.value)}
           />
         </label>
-        <select
-          value={status}
-          onChange={(event) =>
-            setStatus(event.target.value as "ALL" | PlayerStatus)
-          }
-          aria-label="Filter by status"
+        <button
+          className="primary-button"
+          type="submit"
+          disabled={result.loading}
         >
-          <option value="ALL">All statuses</option>
-          <option value="ACTIVE">Active</option>
-          <option value="LOCKED">Locked</option>
-        </select>
-      </div>
-      {filtered.length ? (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Player</th>
-                <th>Level</th>
-                <th>Highest stage</th>
-                <th>Status</th>
-                <th>Last active</th>
-                <th>
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((player) => (
-                <tr key={player.id}>
-                  <td>
-                    <strong>{player.username}</strong>
-                    <small>
-                      {player.email} · {player.id}
-                    </small>
-                  </td>
-                  <td>{player.level}</td>
-                  <td>Stage {player.highestStage}</td>
-                  <td>
-                    <StatusBadge value={player.status} />
-                  </td>
-                  <td>{formatDateTime(player.lastActive)}</td>
-                  <td>
-                    <button
-                      className="text-button"
-                      type="button"
-                      onClick={() => onOpen(player)}
-                    >
-                      View
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          Search
+        </button>
+        <label>
+          Account status
+          <select
+            aria-label="Account status"
+            value={status}
+            onChange={(event) => filter("status", event.target.value)}
+          >
+            <option value="">All accounts</option>
+            <option value="ACTIVE">Active</option>
+            <option value="LOCKED">Locked</option>
+          </select>
+        </label>
+        <label>
+          Character status
+          <select
+            aria-label="Character status"
+            value={character}
+            onChange={(event) => filter("character", event.target.value)}
+          >
+            <option value="">All characters</option>
+            <option value="READY">Created</option>
+            <option value="NEEDS_PROFILE">No character created</option>
+          </select>
+        </label>
+      </form>
+      {result.loading && (
+        <p className="players-message" role="status">
+          Loading players…
+        </p>
+      )}
+      {result.error && (
+        <div className="players-message" role="alert">
+          <p>{result.error}</p>
+          <button
+            className="secondary-action"
+            type="button"
+            onClick={result.retry}
+          >
+            Retry
+          </button>
+          {result.status === 400 && (
+            <button
+              className="secondary-action"
+              type="button"
+              onClick={() =>
+                update(
+                  (next) => {
+                    for (const key of ["q", "status", "character", "cursor"])
+                      next.delete(key);
+                    setDraft("");
+                  },
+                  { previous: [] },
+                )
+              }
+            >
+              Reset search
+            </button>
+          )}
         </div>
-      ) : (
-        <InlineEmpty />
+      )}
+      {result.data && (
+        <>
+          {result.data.items.length === 0 ? (
+            <p className="players-message" role="status">
+              No players found.
+            </p>
+          ) : (
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Character / Account ID</th>
+                    <th className="players-email">Email</th>
+                    <th>Account status</th>
+                    <th className="players-created">Registered</th>
+                    <th>
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.data.items.map((item) => (
+                    <tr key={item.userId}>
+                      <td>
+                        <strong>
+                          {item.playerName ?? "No character created"}
+                        </strong>
+                        <small className="account-id">{item.userId}</small>
+                      </td>
+                      <td className="players-email">{item.maskedEmail}</td>
+                      <td>
+                        <StatusBadge value={item.status} />
+                      </td>
+                      <td className="players-created">
+                        {formatDateTime(item.createdAt)}
+                      </td>
+                      <td>
+                        <button
+                          className="text-button"
+                          type="button"
+                          onClick={() =>
+                            update((next) => next.set("player", item.userId), {
+                              openedProfile: true,
+                            })
+                          }
+                        >
+                          View profile
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div className="players-pagination">
+            <button
+              className="secondary-action"
+              type="button"
+              disabled={!cursor}
+              onClick={() =>
+                update(
+                  (next) => {
+                    const prior = previous[previous.length - 1] ?? "";
+                    if (prior) next.set("cursor", prior);
+                    else next.delete("cursor");
+                  },
+                  { previous: previous.slice(0, -1) },
+                )
+              }
+            >
+              {previous.length || !cursor ? "Previous" : "First page"}
+            </button>
+            <span>{result.data.items.length} accounts on this page</span>
+            <button
+              className="secondary-action"
+              type="button"
+              disabled={!result.data.nextCursor}
+              onClick={() =>
+                update(
+                  (next) => {
+                    next.set("cursor", result.data!.nextCursor!);
+                  },
+                  { previous: [...previous, cursor] },
+                )
+              }
+            >
+              Next
+            </button>
+          </div>
+        </>
+      )}
+      {userId && (
+        <PlayerProfilePanel
+          key={userId}
+          userId={userId}
+          onClose={closeProfile}
+          onSessionExpired={onSessionExpired}
+        />
       )}
     </section>
   );

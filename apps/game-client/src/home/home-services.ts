@@ -1,5 +1,6 @@
 import { petCatalog, type PetSpecies } from "@gemora/game-core/catalog";
 import { errorMessage } from "../api/http";
+import { eggItemCode } from "@gemora/game-core/economy";
 import {
   players,
   type Economy,
@@ -9,7 +10,11 @@ import {
 
 export type OpenHomeDialog = (
   content: string,
-  bind?: (overlay: HTMLDivElement, close: () => void) => void,
+  bind?: (
+    overlay: HTMLDivElement,
+    close: () => void,
+    signal: AbortSignal,
+  ) => void,
 ) => void;
 
 export const escapeHtml = (text: string) =>
@@ -21,7 +26,13 @@ export const escapeHtml = (text: string) =>
       ]!,
   );
 
-const currencyNames = { PRISM_STONE: "Prism Stones", GOLD: "Gold" };
+const currencyNames = { GOLD: "Gold" };
+export function eggQuantity(economy: Economy) {
+  return (
+    economy.inventory.find((stack) => stack.itemCode === eggItemCode)
+      ?.quantity ?? 0
+  );
+}
 const formatDate = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
 
 function mailCard(mail: PlayerMail): string {
@@ -36,7 +47,9 @@ function mailCard(mail: PlayerMail): string {
           ? (petCatalog[gift.species]?.name ?? gift.species)
           : gift.itemCode === "MEMORY_SHARD"
             ? "Memory Shards"
-            : (gift.itemCode ?? "Reward");
+            : gift.itemCode === eggItemCode
+              ? "Rainbow Gacha Eggs"
+              : (gift.itemCode ?? "Reward");
       return `<li>${escapeHtml(name)} × ${gift.quantity}</li>`;
     })
     .join("");

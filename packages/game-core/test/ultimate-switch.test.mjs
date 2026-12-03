@@ -11,9 +11,120 @@ import {
   useUltimate,
   switchHero,
   setPracticeSwitchCooldown,
+  createHero,
+  expireTurn,
 } from "../src/index.ts";
 const practice = (extra = {}) =>
   createPractice(17011, { ...structuredClone(DEFAULT_PRACTICE), ...extra });
+
+test("Gem's regular skill grants 50 persistent shield and one +35% attack, without direct damage", () => {
+  const state = practice({ pets: ["normal", "nature"], mana: 100 });
+  const saved = structuredClone(state);
+  const cast = useSkill(state, 0);
+  assert.equal(cast.ok, true);
+  const hero = cast.state.heroes[0];
+  assert.equal(hero.guard, 50);
+  assert.equal(hero.persistentGuard, 50);
+  assert.equal(hero.nextAttackMultiplier, 1.35);
+  assert.equal(hero.mana, 60);
+  assert.equal(hero.usedSkill, true);
+  assert.equal(cast.state.heroes[1].guard, 0);
+  assert.equal(cast.state.practice.metrics.damage, 0);
+  assert.equal(cast.state.practice.metrics.shield, 50);
+  assert.equal(cast.state.practice.metrics.casts, 1);
+  assert.equal(cast.state.turn, state.turn);
+  assert.equal(useSkill(cast.state, 0).ok, false);
+  assert.deepEqual(state, saved);
+
+  const lesson = createLesson("attack");
+  Object.assign(cast.state, { board: lesson.state.board, seed: lesson.state.seed, nextId: lesson.state.nextId });
+  const hit = swapTiles(cast.state, ...lesson.move);
+  assert.equal(hit.frames.flatMap(f => f.effects).find(e => e.kind === "attack").amount, 155);
+  assert.equal(hit.state.heroes[0].nextAttackMultiplier, undefined);
+  assert.equal(hit.state.heroes[0].guard, 50);
+});
+
+test("recasting Gem's ward refills only its missing shield and refreshes rather than stacks the attack charge", () => {
+  const lesson = createLesson("mana");
+  let state = practice({ pets: ["normal"], mana: 100 });
+  state.heroes[0].guard = 90; // Temporary shield keeps its separate lifecycle.
+  state = useSkill(state, 0).state;
+  assert.equal(state.heroes[0].guard, 140);
+  Object.assign(state, { board: lesson.state.board, seed: lesson.state.seed, nextId: lesson.state.nextId });
+  state = swapTiles(state, ...lesson.move).state;
+  assert.equal(state.heroes[0].guard, 50);
+  const recast = useSkill(state, 0);
+  assert.equal(recast.ok, true);
+  assert.equal(recast.state.heroes[0].guard, 50);
+  assert.equal(recast.state.heroes[0].nextAttackMultiplier, 1.35);
+  assert.equal(recast.state.practice.metrics.shield, 50);
+
+  // Receiving damage then casting again restores to 50, never 50 + remainder.
+  const battle = createBattle(17011);
+  battle.heroes = [createHero("gem")];
+  battle.heroes[0].mana = 100;
+  battle.enemies = [{ name: "Attacker", element: "normal", hp: 1000, maxHp: 1000, atk: 15, def: 0 }];
+  const damaged = expireTurn(useSkill(battle, 0).state);
+  assert.equal(damaged.state.heroes[0].guard, 35);
+  assert.equal(damaged.state.heroes[0].persistentGuard, 35);
+  assert.equal(damaged.state.heroes[0].hp, 1000);
+  const refreshed = useSkill(damaged.state, 0);
+  assert.equal(refreshed.frames[0].effects[0].amount, 15);
+  assert.equal(refreshed.state.heroes[0].guard, 50);
+  assert.equal(refreshed.state.heroes[0].nextAttackMultiplier, 1.35);
+  const secondHit = expireTurn(damaged.state);
+  assert.equal(secondHit.state.heroes[0].guard, 20);
+  const thirdHit = expireTurn(secondHit.state);
+  assert.equal(thirdHit.state.heroes[0].guard, 5);
+  const depleted = expireTurn(thirdHit.state);
+  assert.equal(depleted.state.heroes[0].guard, 0);
+  assert.equal(depleted.state.heroes[0].persistentGuard, 0);
+  assert.equal(depleted.state.heroes[0].hp, 990);
+});
+
+test("only temporary guard expires; pet-owned guard and attack charge survive timeout and switching", () => {
+  const state = createBattle(17011);
+  state.heroes = [createHero("gem"), createHero("leafwing")];
+  state.enemies = [{ name: "Passive", element: "normal", hp: 1000, maxHp: 1000, atk: 0, def: 0 }];
+  Object.assign(state.heroes[0], { guard: 80, persistentGuard: 50, nextAttackMultiplier: 2 });
+  state.heroes[1].guard = 100;
+  const saved = structuredClone(state);
+  const timeout = expireTurn(state);
+  assert.equal(timeout.ok, true);
+  assert.equal(timeout.state.heroes[0].guard, 50);
+  assert.equal(timeout.state.heroes[1].guard, 0);
+  assert.equal(timeout.state.heroes[0].nextAttackMultiplier, 2);
+  assert.deepEqual(timeout.frames.at(-1).effects.map(e => e.amount), [30, 100]);
+  const switched = switchHero(timeout.state, 1);
+  const afterTurn = expireTurn(switched.state);
+  assert.equal(afterTurn.state.heroes[0].guard, 50);
+  assert.equal(afterTurn.state.heroes[0].persistentGuard, 50);
+  assert.equal(afterTurn.state.heroes[0].nextAttackMultiplier, 2);
+  assert.deepEqual(state, saved);
+});
+
+test("attack charge applies once to the complete sword payout and is preserved by non-attack moves", () => {
+  for (const kind of ["attack", "mana"]) {
+    const { state, move } = createLesson(kind);
+    state.heroes = [createHero("gem")];
+    state.enemies = [{ name: "Passive", element: "normal", hp: 10000, maxHp: 10000, atk: 0, def: 0 }];
+    const plain = swapTiles(state, ...move);
+    state.heroes[0].nextAttackMultiplier = 2;
+    const charged = swapTiles(state, ...move);
+    const attacks = result => result.frames.flatMap(f => f.effects).filter(e => e.kind === "attack");
+    if (kind === "attack") {
+      assert.equal(attacks(charged).length, 1);
+      assert.equal(attacks(charged)[0].amount, attacks(plain)[0].amount * 2);
+      assert.equal(charged.state.heroes[0].nextAttackMultiplier, undefined);
+      // Replay the same sword collection on the next turn: no second bonus.
+      const next = { ...charged.state, board: state.board, seed: state.seed, nextId: state.nextId };
+      assert.equal(attacks(swapTiles(next, ...move))[0].amount, attacks(plain)[0].amount);
+    } else {
+      assert.equal(attacks(charged).length, 0);
+      assert.equal(charged.state.heroes[0].nextAttackMultiplier, 2);
+    }
+  }
+});
 test("Ultimate requires full Rage and a living active pet; rejection cannot mutate state", () => {
   const state = practice();
   state.rage = 99;

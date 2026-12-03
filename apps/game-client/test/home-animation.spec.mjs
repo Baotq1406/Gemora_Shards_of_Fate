@@ -1,10 +1,11 @@
 import { test, expect } from "@playwright/test";
 
-test("companions animate independently, pause for dialogs and remember motion setting", async ({
+test("PC lobby companions animate, pause for dialogs and remember the motion setting", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/?preview=home");
+  await expect(page.locator("[data-companion]:visible")).toHaveCount(4);
   await expect(page.locator("[data-companion][data-ready]")).toHaveCount(4);
   const gem = page.locator('[data-companion="crystal"]');
   await expect.poll(() => gem.getAttribute("data-frame")).not.toBe("0");
@@ -13,15 +14,15 @@ test("companions animate independently, pause for dialogs and remember motion se
   const paused = await gem.getAttribute("data-frame");
   await page.waitForTimeout(650);
   await expect(gem).toHaveAttribute("data-frame", paused);
-  await page.getByRole("checkbox", { name: /Creature animations/ }).uncheck();
+  await page.getByRole("checkbox", { name: /Lobby animations/ }).uncheck();
   await page.keyboard.press("Escape");
   await expect(gem).toHaveAttribute("data-frame", "0");
   await page.reload();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(
-    page.getByRole("checkbox", { name: /Creature animations/ }),
+    page.getByRole("checkbox", { name: /Lobby animations/ }),
   ).not.toBeChecked();
-  await page.getByRole("checkbox", { name: /Creature animations/ }).check();
+  await page.getByRole("checkbox", { name: /Lobby animations/ }).check();
   await page.keyboard.press("Escape");
   await expect(gem).toHaveAttribute("data-ready", "true");
   await expect.poll(() => gem.getAttribute("data-frame")).not.toBe("0");
@@ -38,32 +39,31 @@ test("reduced motion, failed atlases and offscreen creatures keep a usable still
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.setViewportSize({ width: 360, height: 500 });
+  await page.setViewportSize({ width: 1440, height: 960 });
   const atlases = [];
   page.on("request", (request) => {
     if (/animated\/\w+-v1(?:-small)?\.webp/.test(request.url()))
       atlases.push(request.url());
   });
   await page.goto("/?preview=home");
-  const leaf = page.locator('[data-companion="leaf"]');
-  const fire = page.locator('[data-companion="fire"]');
-  await expect(leaf.locator("img")).toBeVisible();
+  const gem = page.locator('[data-companion="crystal"]');
+  await expect(gem.locator("img")).toBeVisible();
   expect(atlases).toHaveLength(0);
-  await page.route(/\/animated\/leaf-v1(?:-small)?\.webp/, (route) => route.abort());
+  const atlasUrl = /\/animated\/crystal-v1(?:-small)?\.webp/;
+  await page.route(atlasUrl, (route) => route.abort());
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await expect(page.locator('[data-companion="crystal"]')).toHaveAttribute(
-    "data-ready",
-    "true",
-  );
-  await expect(leaf.locator("img")).toBeVisible();
-  await expect(leaf).not.toHaveAttribute("data-ready");
-  await expect(fire).not.toHaveAttribute("data-ready");
-  await page.locator(".h-scene").evaluate((scene) => {
-    scene.scrollTop = scene.scrollHeight;
-  });
-  await expect(fire).toHaveAttribute("data-ready", "true");
+  await expect.poll(() => atlases.length).toBeGreaterThan(0);
+  await expect(gem.locator("img")).toBeVisible();
+  await expect(gem).not.toHaveAttribute("data-ready");
+  await page.unroute(atlasUrl);
+  await page.setViewportSize({ width: 360, height: 340 });
+  await page.reload();
+  await expect(page.locator("[data-companion]:visible")).toHaveCount(1);
+  await expect(gem).not.toHaveAttribute("data-ready");
+  await gem.scrollIntoViewIfNeeded();
+  await expect(gem).toHaveAttribute("data-ready", "true");
   await expect
-    .poll(() => fire.getAttribute("data-frame"), { timeout: 7000 })
+    .poll(() => gem.getAttribute("data-frame"), { timeout: 7000 })
     .not.toBe("0");
 });
 
@@ -92,9 +92,9 @@ test("responsive layouts keep companions separate from signs and navigation reac
     await page.evaluate(() => document.fonts.ready);
     const issues = await page.evaluate(() => {
       const bad = [];
-      const pets = [...document.querySelectorAll("[data-companion]")].map((e) =>
-        e.getBoundingClientRect(),
-      );
+      const pets = [...document.querySelectorAll("[data-companion]")]
+        .filter((e) => e.getClientRects().length > 0)
+        .map((e) => e.getBoundingClientRect());
       const signs = [...document.querySelectorAll(".h-sign")].map((e) =>
         e.getBoundingClientRect(),
       );

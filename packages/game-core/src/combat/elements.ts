@@ -38,6 +38,8 @@ export function dealDamage(
     hp: number;
     def?: number;
     guard?: number;
+    /** Subset of guard that does not expire; temporary guard is spent first. */
+    persistentGuard?: number;
     immortal?: boolean;
     element: Element;
   },
@@ -51,7 +53,11 @@ export function dealDamage(
     ),
   );
   const blocked = Math.min(target.guard ?? 0, damage);
-  if (blocked) target.guard! -= blocked;
+  if (blocked) {
+    target.guard! -= blocked;
+    if (target.persistentGuard !== undefined)
+      target.persistentGuard = Math.min(target.persistentGuard, target.guard!);
+  }
   const amount = target.immortal
     ? damage - blocked
     : Math.min(target.hp, damage - blocked);

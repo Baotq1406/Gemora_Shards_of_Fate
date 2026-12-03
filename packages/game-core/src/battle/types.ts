@@ -11,6 +11,11 @@ export type Hero = CombatStats & {
   maxHp: number;
   atk: number;
   guard: number;
+  /** Persistent portion of total guard; 0 <= persistentGuard <= guard.
+   * Temporary shields absorb damage first. This portion survives turn end/switch. */
+  persistentGuard?: number;
+  /** One pending basic-attack multiplier, owned by this pet until consumed. */
+  nextAttackMultiplier?: number;
   mana: number;
   usedSkill: boolean;
 };

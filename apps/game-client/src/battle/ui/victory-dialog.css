@@ -1,153 +1,291 @@
 .b-victory {
   box-sizing: border-box;
-  width: min(550px, calc(100vw - 24px));
-  max-height: calc(100dvh - 24px);
-  padding: 32px clamp(8px, 3vw, 26px) 10px;
-  border: 0;
+  width: min(538px, calc(100vw - 28px));
+  max-height: calc(100dvh - 28px);
+  padding: 6px;
   margin: auto;
-  background: transparent;
-  color: #fff1c2;
+  border: 1px solid #332317;
+  border-radius: 25px;
+  background: linear-gradient(#efd18b 0%, #9e6836 32%, #c39353 72%, #785032 100%);
+  box-shadow: inset 0 0 0 1px #f8d99f, 0 6px 0 #281d16, 0 18px 60px #100d0990;
+  font-family: var(--font-ui);
   text-align: center;
 }
 
 .b-victory::backdrop {
-  background: rgb(0 0 0 / 62%);
+  background: rgb(0 0 0 / 66%);
 }
 
-.b-victory-crest {
+.b-victory-banner {
   position: relative;
-  isolation: isolate;
-  margin: 0 auto;
-  max-width: 460px;
+  display: grid;
+  justify-items: center;
+  padding: clamp(14px, 4vw, 23px) 12px 18px;
+  border: 1px solid #c29757;
+  border-bottom: 0;
+  border-radius: 18px 18px 0 0;
+  background:
+    radial-gradient(ellipse at 50% 78%, #d4aa4938, transparent 57%),
+    linear-gradient(180deg, #142a20bc, #142a20e8 53%, #1c3425ed),
+    var(--encounter-background, url("/art/campaign/nature.webp")) center 45% / cover,
+    #213a2a;
+  box-shadow: inset 0 0 0 3px #19281d85;
 }
 
-.b-victory-crest::before,
-.b-victory-crest::after {
-  position: absolute;
-  z-index: -1;
-  top: -12px;
-  width: 36%;
-  height: 100%;
-  content: "";
-  background: linear-gradient(145deg, #f2cb72 5%, #347e71 35%, #123a38 74%);
-  clip-path: polygon(0 0, 29% 16%, 52% 38%, 62% 28%, 100% 66%, 95% 100%, 47% 82%, 23% 63%, 7% 34%);
+/* Use the same prism artwork and heading font as the battle HUD. */
+.b-victory-crest {
+  display: grid;
+  place-items: center;
+  width: clamp(44px, 12vw, 59px);
+  aspect-ratio: 1;
+  margin-bottom: 6px;
+  border: 2px solid #deb97a;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #659375, #284c3d 72%);
+  box-shadow: inset 0 0 0 3px #183128, 0 3px 0 #181d13, 0 0 24px #dfc56b40;
 }
 
-.b-victory-crest::before { left: 0; }
-.b-victory-crest::after { right: 0; transform: scaleX(-1); }
+.b-victory-crest img {
+  display: block;
+  width: 83%;
+  height: auto;
+  filter: drop-shadow(0 3px 2px #18291e);
+}
+
+.b-victory-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 4vw, 27px);
+}
+
+.b-victory-heading svg {
+  width: clamp(15px, 5vw, 26px);
+  height: auto;
+  color: #f4d798;
+  fill: #f4d798;
+  filter: drop-shadow(0 0 8px #f7cb6d70);
+}
 
 .b-victory h2 {
-  position: relative;
-  width: min(74%, 330px);
-  margin: auto;
-  padding: clamp(13px, 2.5vw, 21px) 0;
-  border: 2px solid #edc977;
-  border-radius: 38px 38px 50% 50% / 22px 22px 16px 16px;
-  outline: none;
-  background: linear-gradient(#265954, #102d2d);
-  box-shadow: inset 0 0 0 4px #554827, 0 5px #65401f, 0 10px 36px #001c18;
-  color: #fff0b3;
-  font: 800 clamp(32px, 9vw, 60px) / 1 Georgia, serif;
-  text-shadow: 0 3px #65401f;
-  letter-spacing: .04em;
+  margin: 0;
+  color: #ffe9ad;
+  font: 400 clamp(41px, 12vw, 70px) / 1 var(--font-display);
+  letter-spacing: .015em;
+  text-shadow: 0 3px #966337, 0 6px 0 #17261b, 0 7px 14px #0c1d149e;
 }
 
-.b-victory-crystal {
-  position: absolute;
-  z-index: 1;
-  top: -26px;
-  left: calc(50% - 17px);
-  width: 34px;
-  height: 39px;
-  background: conic-gradient(from 40deg, #b9fff0, #26b6a8, #0b6a72, #59e4cf, #b9fff0);
-  clip-path: polygon(50% 0, 100% 44%, 50% 100%, 0 44%);
+.b-victory h2:focus {
+  outline: none;
+}
+
+.b-victory-encounter {
+  max-width: 100%;
+  margin: 6px 0 0;
+  color: #fbebc5;
+  font-size: clamp(14px, 4vw, 17px);
+  font-weight: 800;
+  overflow-wrap: anywhere;
 }
 
 .b-victory-stars {
   display: flex;
-  justify-content: center;
   align-items: center;
-  gap: clamp(8px, 2vw, 18px);
-  margin: 15px auto 12px;
-  filter: drop-shadow(0 4px 0 #613c1f) drop-shadow(0 0 12px #f5ba434d);
+  justify-content: center;
+  gap: clamp(6px, 2.5vw, 14px);
+  margin-top: 14px;
 }
 
-.b-victory-stars span {
-  width: clamp(40px, 12vw, 62px);
-  aspect-ratio: 1;
-  background: #68716a;
-  clip-path: polygon(50% 0, 65% 32%, 100% 38%, 75% 63%, 81% 98%, 50% 81%, 19% 98%, 25% 63%, 0 38%, 35% 32%);
+.b-victory-stars::before,
+.b-victory-stars::after {
+  width: clamp(12px, 7vw, 42px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #d8b873);
+  content: "";
 }
 
-.b-victory-stars span.earned {
-  background: conic-gradient(from 16deg, #ffe3a1, #fbb845, #dc8427, #ffce61, #fff4c4, #ffe3a1);
+.b-victory-stars::after {
+  transform: scaleX(-1);
 }
 
-.b-victory-stars span:nth-child(2) {
-  width: clamp(50px, 15vw, 76px);
-  margin-top: -9px;
+.b-victory-star {
+  --star-base: #292c23;
+  --star-rim: #747458;
+  --star-rim-light: #9a9470;
+  --star-gem: #35483f;
+  --star-facet-light: #41564b;
+  --star-facet-dark: #283b33;
+  display: block;
+  width: clamp(43px, 13vw, 67px);
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 3px 1px #16281e);
+}
+
+.b-victory-star.earned {
+  --star-base: #75432b;
+  --star-rim: #e1ad62;
+  --star-rim-light: #ffebb5;
+  --star-gem: #2b9874;
+  --star-facet-light: #83dab2;
+  --star-facet-dark: #185c4f;
+  filter: drop-shadow(0 3px 1px #172b22) drop-shadow(0 0 7px #89d6a94d);
+}
+
+.b-star-base { fill: var(--star-base); }
+
+.b-star-rim {
+  fill: var(--star-rim);
+  stroke: #332b21;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.b-star-rim-light {
+  fill: none;
+  stroke: var(--star-rim-light);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.b-star-gem {
+  fill: var(--star-gem);
+  stroke: var(--star-base);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.b-star-facet-light { fill: var(--star-facet-light); }
+.b-star-facet-dark { fill: var(--star-facet-dark); }
+.b-star-spark { fill: #efffda; visibility: hidden; }
+.b-victory-star.earned .b-star-spark { visibility: visible; }
+
+.b-victory-star:nth-child(2) {
+  width: clamp(54px, 16vw, 82px);
+  margin-top: -7px;
+}
+
+.b-victory-footer {
+  padding: clamp(12px, 3vw, 17px);
+  border: 1px solid #d7ae72;
+  border-top: 2px solid #d1a25d;
+  border-radius: 0 0 18px 18px;
+  background: linear-gradient(#fff3d5, #f1d7a7);
+  box-shadow: inset 0 0 0 2px #ffedc894;
+  color: #513b27;
 }
 
 .b-victory-message {
-  margin: 0 0 14px;
-  text-shadow: 0 2px 5px #000;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
 }
 
 .b-victory-message:empty,
-.b-victory-actions:empty { display: none; }
+.b-victory-actions:empty {
+  display: none;
+}
+
+.b-victory-message:not(:empty) + .b-victory-actions:not(:empty) {
+  margin-top: 10px;
+}
 
 .b-victory-actions {
   display: flex;
-  justify-content: center;
-  gap: 9px;
+  gap: clamp(6px, 2vw, 12px);
 }
 
 .b-victory-actions :is(a, button) {
-  display: grid;
-  place-items: center;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
   flex: 1;
   box-sizing: border-box;
   min-height: 46px;
-  padding: 8px 12px;
-  border: 1px solid #b49a68;
-  border-radius: 10px;
-  background: #1e3d39;
-  box-shadow: 0 3px #132925;
-  color: #fff1c2;
-  font: inherit;
-  font-weight: 800;
+  padding: 6px 8px;
+  border: 1px solid #aa8350;
+  border-radius: 11px;
+  background: linear-gradient(#fff5df, #edd0a1);
+  box-shadow: inset 0 1px #fff9eb, 0 3px #ac8051;
+  color: #513924;
+  font: 900 clamp(12px, 3.6vw, 16px) / 1.15 var(--font-ui);
   text-decoration: none;
   cursor: pointer;
 }
 
 .b-victory-actions .b-victory-primary {
-  background: linear-gradient(#ffdf89, #e8ab49);
-  box-shadow: 0 3px #895522;
-  color: #342517;
+  flex: 1.25;
+  border-color: #9a6029;
+  background: linear-gradient(#ffe4a0, #efb44e);
+  box-shadow: inset 0 1px #fff4cb, 0 3px #93612d;
+  color: #442a18;
 }
 
-.b-victory-actions :is(a, button):hover { filter: brightness(1.12); }
-.b-victory-actions :is(a, button):focus-visible { outline: 2px solid #fff1c2; outline-offset: 3px; }
+.b-victory-primary svg {
+  order: 1;
+}
 
-@media (max-width: 540px) {
-  .b-victory-actions { flex-wrap: wrap; }
-  .b-victory-actions .b-victory-primary { order: -1; flex-basis: 100%; }
+.b-victory-actions svg,
+.b-victory-replay {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+}
+
+.b-victory-replay {
+  font: 800 20px / 16px var(--font-ui);
+}
+
+.b-victory-actions :is(a, button):hover {
+  filter: brightness(1.05);
+}
+
+.b-victory-actions :is(a, button):active {
+  transform: translateY(2px);
+}
+
+.b-victory-actions :is(a, button):focus-visible {
+  outline: 2px solid #335d41;
+  outline-offset: 3px;
+}
+
+@media (max-width: 420px) {
+  .b-victory-actions :is(a, button) { font-size: 13px; }
+  .b-victory-actions a:first-child:not(.b-victory-primary) { flex-grow: 1.15; }
+  .b-victory-actions a:first-child svg { display: none; }
+}
+
+@media (max-height: 450px) {
+  .b-victory-banner { padding-block: 9px 12px; }
+  .b-victory-crest { width: 42px; }
+  .b-victory h2 { font-size: 43px; }
+  .b-victory-stars { margin-top: 9px; }
+  .b-victory-star { width: 42px; }
+  .b-victory-star:nth-child(2) { width: 54px; }
+  .b-victory-footer { padding-block: 10px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .b-victory-motion::backdrop { animation: b-victory-fade 180ms ease-out both; }
-  .b-victory-motion .b-victory-crest { animation: b-victory-unfold 240ms 180ms ease-out both; }
-  .b-victory-motion .b-victory-crystal { animation: b-victory-glint 330ms 230ms ease-out; }
-  .b-victory-motion .b-victory-stars span { animation: b-victory-star 230ms 420ms both; }
-  .b-victory-motion .b-victory-stars span:nth-child(2) { animation-delay: 520ms; }
-  .b-victory-motion .b-victory-stars span:nth-child(3) { animation-delay: 620ms; }
+  .b-victory-motion { animation: b-victory-enter 260ms ease-out both; }
+  .b-victory-motion .b-victory-star.earned { animation: b-victory-star-pop 280ms 150ms ease-out both; }
+  .b-victory-motion .b-victory-star.earned:nth-child(2) { animation-delay: 240ms; }
+  .b-victory-motion .b-victory-star.earned:nth-child(3) { animation-delay: 330ms; }
 }
 
-@keyframes b-victory-fade { from { opacity: 0; } }
-@keyframes b-victory-unfold { from { opacity: 0; transform: scale(.55, .92); } }
-@keyframes b-victory-glint { 35% { filter: brightness(1.85); } }
-@keyframes b-victory-star {
-  from { opacity: 0; transform: scale(.55); }
-  64% { opacity: 1; transform: scale(1.16); }
+@keyframes b-victory-fade {
+  from { opacity: 0; }
+}
+
+@keyframes b-victory-enter {
+  from { opacity: 0; transform: translateY(10px) scale(.96); }
+}
+
+@keyframes b-victory-star-pop {
+  from { opacity: 0; transform: translateY(6px) scale(.7); }
+  70% { opacity: 1; transform: scale(1.12); }
   to { opacity: 1; transform: scale(1); }
 }

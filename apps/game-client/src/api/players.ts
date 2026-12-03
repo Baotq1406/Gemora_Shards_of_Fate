@@ -8,6 +8,8 @@ import type {
 import type { PetSpecies } from "@gemora/game-core/catalog";
 import type { OpeningMove } from "@gemora/game-core/opening";
 export interface GearItem {
+  level?: number;
+  baseBonus?: EquipmentBonus;
   id: string;
   name: string;
   itemCode: string;
@@ -27,13 +29,22 @@ export interface Roster {
 }
 import { request } from "./http";
 export interface Economy {
-  balances: { PRISM_STONE: number; GOLD: number };
+  balances: { GOLD: number };
+  checkIn: {
+    gameDate: string;
+    nextResetAt: string;
+    serverTime: string;
+    claimedDays: number;
+    canClaim: boolean;
+    rewards: { eggs: number; gold: number }[];
+  };
   inventory: { itemCode: string; quantity: number; item: { name: string } }[];
   banner: {
     pool: string;
     version: string;
     pullsSince4Plus: number;
     pullsSince5: number;
+    fiveWithin: number;
   };
 }
 export interface PlayerMail {
@@ -63,16 +74,21 @@ export const players = {
   equip: (species: Species, slot: number, itemId: string | null) =>
     request<GearItem[]>("/players/me/equipment", { species, slot, itemId }),
   startOpening: (stage: number) =>
-    request<{ battleId: string; team: Species[]; builds: TeamBuild }>(
-      "/players/me/opening/start",
-      { stage },
-    ),
+    request<{
+      battleId: string;
+      seed: number;
+      team: Species[];
+      builds: TeamBuild;
+    }>("/players/me/opening/start", { stage }),
   completeOpening: (stage: number, moves: OpeningMove[], battleId?: string) =>
-    request<Roster & { reward?: "leafwing" }>("/players/me/opening/complete", {
-      stage,
-      moves,
-      battleId,
-    }),
+    request<Roster & { reward?: "leafwing"; scalesGranted?: number }>(
+      "/players/me/opening/complete",
+      {
+        stage,
+        moves,
+        battleId,
+      },
+    ),
   avatar: (avatarKey: string) =>
     request<{ player: PlayerIdentity }>("/players/me/avatar", { avatarKey }),
   saveTeam: (
@@ -90,10 +106,26 @@ export const players = {
       `${economy}/mail${after ? `?after=${encodeURIComponent(after)}` : ""}`,
     ),
   mailStatus: () => request<{ hasUpdates: boolean }>(`${economy}/mail/status`),
+  claimCheckIn: (gameDate: string) =>
+    request<Economy>(`${economy}/check-in/claim`, { gameDate }),
   readMail: (ids: string[]) =>
     request<{ hasUpdates: boolean }>(`${economy}/mail/read`, { ids }),
   claimMail: (id: string) =>
     request<unknown>(`${economy}/mail/${encodeURIComponent(id)}/claim`, {}),
+  enhance: (itemId: string, level: number) =>
+    request<unknown>(`${economy}/forge/enhance`, { itemId, level }),
+  dismantle: (itemId: string) =>
+    request<unknown>(`${economy}/forge/dismantle`, { itemId }),
+  summon: (count: 1 | 10, requestKey: string) =>
+    request<{
+      pulls: {
+        stars: 3 | 4 | 5;
+        itemCode: string | null;
+        species: PetSpecies | null;
+        duplicate: boolean;
+        shardsGranted: number;
+      }[];
+    }>(`${economy}/summon`, { count, requestKey }),
   exchangeOffers: () =>
     request<{ species: PetSpecies; price: number }[]>(`${economy}/exchange`),
   exchange: (species: PetSpecies, requestKey: string) =>

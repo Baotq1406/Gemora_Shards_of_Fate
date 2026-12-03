@@ -470,6 +470,485 @@
       "source": "assets/source/runtime/art/campaign/nature-desktop.png",
       "output": "art/campaign/nature-desktop.webp",
       "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/home/base-v3.png",
+      "output": "art/home/base-v3.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/home/arena-approach-outlined.png",
+      "output": "art/home/base-v4.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/battle/crystal-skill.png",
+      "output": "art/companions/battle/crystal-skill.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/battle/crystal-ultimate.png",
+      "output": "art/companions/battle/crystal-ultimate.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/battle/crystal-attack.png",
+      "output": "art/companions/battle/crystal-attack.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/items/chibi/rainbow-gacha-egg.png",
+      "output": "art/items/rainbow-gacha-egg.webp",
+      "quality": 0.88,
+      "width": 512
+    },
+    {
+      "source": "assets/source/items/chibi/gold-coin.png",
+      "output": "art/items/gold-coin.webp",
+      "quality": 0.88,
+      "width": 192
+    },
+    {
+      "source": "assets/source/runtime/art/battle/nature-meadow-grass.png",
+      "output": "art/battle/nature-meadow-grass.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/battle/nature-meadow-grass-compact.png",
+      "output": "art/battle/nature-meadow-grass-compact.webp",
+      "quality": 0.88,
+      "width": 1200
+    },
+    {
+      "source": "assets/source/runtime/art/companions/shrine/glimwing.png",
+      "output": "art/companions/shrine/glimwing.webp",
+      "quality": 0.88,
+      "width": 640
+    },
+    {
+      "source": "assets/source/runtime/art/companions/shrine/frostshell.png",
+      "output": "art/companions/shrine/frostshell.webp",
+      "quality": 0.88,
+      "width": 640
+    },
+    {
+      "source": "assets/source/runtime/art/companions/shrine/auralis.png",
+      "output": "art/companions/shrine/auralis.webp",
+      "quality": 0.88,
+      "width": 640
+    },
+    {
+      "source": "assets/source/runtime/art/companions/shrine/ashclaw.png",
+      "output": "art/companions/shrine/ashclaw.webp",
+      "quality": 0.88,
+      "width": 640
+    },
+    {
+      "source": "assets/source/runtime/art/companions/shrine/thornpaw.png",
+      "output": "art/companions/shrine/thornpaw.webp",
+      "quality": 0.88,
+      "width": 640
+    },
+    {
+      "source": "assets/source/runtime/art/companions/shrine/duskfox.png",
+      "output": "art/companions/shrine/duskfox.webp",
+      "quality": 0.88,
+      "width": 640
+    },
+    {
+      "source": "assets/source/runtime/art/companions/shrine/noctyra.png",
+      "output": "art/companions/shrine/noctyra.webp",
+      "quality": 0.88,
+      "width": 640
+    },
+    {
+      "source": "assets/source/runtime/art/companions/shrine/auralis-claws.png",
+      "output": "art/companions/shrine/auralis-claws.webp",
+      "quality": 0.88,
+      "width": 640
+    },
+    {
+      "source": "assets/source/runtime/art/companions/shrine/auralis-paw-retouch.png",
+      "output": "art/companions/shrine/auralis-paw-retouch.webp",
+      "quality": 0.88,
+      "width": 640
+    },
+    {
+      "source": "assets/source/runtime/art/home/summon-light.png",
+      "output": "art/home/summon-light.webp",
+      "quality": 0.86,
+      "width": 1536
+    },
+    {
+      "source": "assets/source/runtime/art/home/summon-dark.png",
+      "output": "art/home/summon-dark.webp",
+      "quality": 0.86,
+      "width": 1536
+    },
+    {
+      "source": "assets/source/items/chibi/prism-warden-crest.png",
+      "output": "art/items/prism-warden-crest.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/prism-warden-collar.png",
+      "output": "art/items/prism-warden-collar.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/prism-warden-bracer.png",
+      "output": "art/items/prism-warden-bracer.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/prism-warden-sigil.png",
+      "output": "art/items/prism-warden-sigil.webp",
+      "quality": 0.88,
+      "width": 512
+    },
+    {
+      "source": "assets/source/items/chibi/eclipse-regent-crest.png",
+      "output": "art/items/eclipse-regent-crest.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/eclipse-regent-collar.png",
+      "output": "art/items/eclipse-regent-collar.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/eclipse-regent-bracer.png",
+      "output": "art/items/eclipse-regent-bracer.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/eclipse-regent-sigil.png",
+      "output": "art/items/eclipse-regent-sigil.webp",
+      "quality": 0.88,
+      "width": 512
+    },
+    {
+      "source": "assets/source/items/chibi/sunforge-sovereign-crest.png",
+      "output": "art/items/sunforge-sovereign-crest.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/sunforge-sovereign-collar.png",
+      "output": "art/items/sunforge-sovereign-collar.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/sunforge-sovereign-bracer.png",
+      "output": "art/items/sunforge-sovereign-bracer.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/sunforge-sovereign-sigil.png",
+      "output": "art/items/sunforge-sovereign-sigil.webp",
+      "quality": 0.88,
+      "width": 512
+    },
+    {
+      "source": "assets/source/items/chibi/tideguard-crest.png",
+      "output": "art/items/tideguard-crest.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/tideguard-collar.png",
+      "output": "art/items/tideguard-collar.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/tideguard-bracer.png",
+      "output": "art/items/tideguard-bracer.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/tideguard-sigil.png",
+      "output": "art/items/tideguard-sigil.webp",
+      "quality": 0.88,
+      "width": 512
+    },
+    {
+      "source": "assets/source/items/chibi/verdant-sentinel-crest.png",
+      "output": "art/items/verdant-sentinel-crest.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/verdant-sentinel-collar.png",
+      "output": "art/items/verdant-sentinel-collar.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/verdant-sentinel-bracer.png",
+      "output": "art/items/verdant-sentinel-bracer.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/verdant-sentinel-sigil.png",
+      "output": "art/items/verdant-sentinel-sigil.webp",
+      "quality": 0.88,
+      "width": 512
+    },
+    {
+      "source": "assets/source/items/chibi/coppertrail-crest.png",
+      "output": "art/items/coppertrail-crest.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/coppertrail-collar.png",
+      "output": "art/items/coppertrail-collar.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/coppertrail-bracer.png",
+      "output": "art/items/coppertrail-bracer.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/skyhide-crest.png",
+      "output": "art/items/skyhide-crest.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/skyhide-collar.png",
+      "output": "art/items/skyhide-collar.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/skyhide-bracer.png",
+      "output": "art/items/skyhide-bracer.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/budscout-crest.png",
+      "output": "art/items/budscout-crest.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/budscout-collar.png",
+      "output": "art/items/budscout-collar.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/budscout-bracer.png",
+      "output": "art/items/budscout-bracer.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/shellskip-crest.png",
+      "output": "art/items/shellskip-crest.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/shellskip-collar.png",
+      "output": "art/items/shellskip-collar.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/shellskip-bracer.png",
+      "output": "art/items/shellskip-bracer.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/cinderpatch-crest.png",
+      "output": "art/items/cinderpatch-crest.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/cinderpatch-collar.png",
+      "output": "art/items/cinderpatch-collar.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/cinderpatch-bracer.png",
+      "output": "art/items/cinderpatch-bracer.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/cloudtuft-crest.png",
+      "output": "art/items/cloudtuft-crest.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/cloudtuft-collar.png",
+      "output": "art/items/cloudtuft-collar.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/cloudtuft-bracer.png",
+      "output": "art/items/cloudtuft-bracer.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/honeybloom-crest.png",
+      "output": "art/items/honeybloom-crest.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/honeybloom-collar.png",
+      "output": "art/items/honeybloom-collar.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/honeybloom-bracer.png",
+      "output": "art/items/honeybloom-bracer.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/honeybloom-sigil.png",
+      "output": "art/items/honeybloom-sigil.webp",
+      "quality": 0.88,
+      "width": 512
+    },
+    {
+      "source": "assets/source/items/chibi/frostfin-crest.png",
+      "output": "art/items/frostfin-crest.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/frostfin-collar.png",
+      "output": "art/items/frostfin-collar.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/frostfin-bracer.png",
+      "output": "art/items/frostfin-bracer.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/frostfin-sigil.png",
+      "output": "art/items/frostfin-sigil.webp",
+      "quality": 0.88,
+      "width": 512
+    },
+    {
+      "source": "assets/source/items/chibi/ember-blade.png",
+      "output": "art/items/ember-blade.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/leafguard.png",
+      "output": "art/items/leafguard.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/iron-ore.png",
+      "output": "art/items/iron-ore.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/crystal-shard.png",
+      "output": "art/items/crystal-shard.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/memory-shard.png",
+      "output": "art/items/memory-shard.webp",
+      "quality": 0.88,
+      "width": 96
+    },
+    {
+      "source": "assets/source/items/chibi/fang-charm.png",
+      "output": "art/items/fang-charm.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/vital-seed.png",
+      "output": "art/items/vital-seed.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/prism-relic.png",
+      "output": "art/items/prism-relic.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/ruby-lens.png",
+      "output": "art/items/ruby-lens.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/items/chibi/wind-feather.png",
+      "output": "art/items/wind-feather.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/runtime/art/items/shrine-gear-chest.png",
+      "output": "art/items/shrine-gear-chest.webp",
+      "quality": 0.88,
+      "width": 480
+    },
+    {
+      "source": "assets/source/runtime/art/home/dragon-ritual-sanctuary.png",
+      "output": "art/home/dragon-ritual-sanctuary.webp",
+      "quality": 0.88
+    },
+    {
+      "source": "assets/source/runtime/art/home/dragon-ritual-crest.png",
+      "output": "art/home/dragon-ritual-crest.webp",
+      "quality": 0.88,
+      "width": 512
+    },
+    {
+      "source": "assets/source/runtime/art/items/upgrade-stone.png",
+      "output": "art/items/upgrade-stone.webp",
+      "quality": 0.88,
+      "width": 256
+    },
+    {
+      "source": "assets/source/runtime/art/items/wild-drake-scale.png",
+      "output": "art/items/wild-drake-scale.webp",
+      "quality": 0.88,
+      "width": 256
     }
   ]
 }

@@ -106,15 +106,24 @@ model AuthSession {
 }
 
 enum CurrencyCode {
+  GOLD
+}
+
+// Receipts retain the asset that actually changed, including retired demo stones.
+enum LedgerCurrencyCode {
   PRISM_STONE
   GOLD
 }
 
 enum EconomyKind {
   DAILY_LOGIN
+  CHECKIN_CLAIM
   SUMMON
   EXCHANGE
   MAIL_CLAIM
+  DISMANTLE
+  ENHANCE
+  PVE_REWARD
 }
 
 model PlayerWallet {
@@ -163,7 +172,7 @@ model EconomyTransaction {
 model EconomyEntry {
   id            String             @id @default(uuid()) @db.Uuid
   transactionId String             @db.Uuid
-  currencyCode  CurrencyCode?
+  currencyCode  LedgerCurrencyCode?
   itemCode      String?            @db.VarChar(32)
   species       String?            @db.VarChar(32)
   delta         Int
@@ -176,6 +185,8 @@ model DailyClaim {
   profileId     String             @db.Uuid
   rewardCode    String             @db.VarChar(32)
   gameDate      DateTime           @db.Date
+  // Only seven-day check-ins have a cycle position. The SQL check enforces 1–7.
+  cycleDay      Int?               @db.SmallInt
   transactionId String             @db.Uuid
   profile       PlayerProfile      @relation(fields: [profileId], references: [id], onDelete: Cascade)
   transaction   EconomyTransaction @relation(fields: [profileId, transactionId], references: [profileId, id], onDelete: Cascade)
@@ -188,6 +199,7 @@ model PlayerBannerState {
   bannerPool      String        @db.VarChar(32)
   pullsSince4Plus Int           @default(0)
   pullsSince5     Int           @default(0)
+  legacyFiveGuarantee Boolean   @default(false)
   profile         PlayerProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
   @@id([profileId, bannerPool])
 }
@@ -196,7 +208,9 @@ model SummonPull {
   transactionId String             @db.Uuid
   position      Int
   bannerVersion String             @db.VarChar(40)
-  species       String             @db.VarChar(32)
+  species       String?            @db.VarChar(32)
+  itemCode      String?            @db.VarChar(32)
+  equipment     EquipmentDefinition? @relation(fields: [itemCode], references: [itemCode], onDelete: Restrict)
   stars         Int
   duplicate     Boolean
   shardsGranted Int
@@ -244,9 +258,11 @@ model EquipmentDefinition {
   dodgeRateBp Int @default(0)
   item ItemDefinition @relation(fields: [itemCode], references: [code], onDelete: Restrict)
   copies OwnedEquipment[]
+  pulls SummonPull[]
 }
 
 model OwnedEquipment {
+  level Int @default(0) @db.SmallInt
   id String @id @default(uuid()) @db.Uuid
   profileId String @db.Uuid
   itemCode String @db.VarChar(32)

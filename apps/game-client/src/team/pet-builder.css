@@ -274,6 +274,14 @@
   grid-template-columns: 1fr auto;
   gap: 0.2rem;
 }
+.gear-results .gear-icon,
+.kit-slots .gear-icon {
+  width: 32px;
+  height: 32px;
+  margin-inline-end: 4px;
+  vertical-align: middle;
+  object-fit: contain;
+}
 .gear-results button span {
   grid-row: 2;
   font-size: 0.84rem;

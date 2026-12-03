@@ -1,0 +1,265 @@
+body .g-dialog:has(.shrine-intro) {
+  width: min(960px, 100%);
+  overflow: hidden;
+}
+.prism-shrine .shrine-detail:has(.shrine-intro) {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+.shrine-detail:has(.shrine-intro) > h2 {
+  position: absolute;
+  z-index: 4;
+  bottom: 4%;
+  left: 5%;
+  pointer-events: none;
+  text-shadow: 0 2px 8px #061024;
+}
+.shrine-intro {
+  --light: #58aaff;
+  --duration: 2800ms;
+  position: relative;
+  isolation: isolate;
+  container-type: size;
+  overflow: hidden;
+  height: min(65dvh, clamp(315px, 54vw, 520px));
+  background: #101929;
+}
+.shrine-intro[data-tier="4"] {
+  --light: #b687ff;
+}
+.shrine-intro[data-tier="5"] {
+  --light: #ffbe4b;
+}
+.shrine-intro > :not(button) {
+  position: absolute;
+  pointer-events: none;
+}
+.shrine-intro-scene {
+  /* The floor markings and the sanctuary share one camera and one crop. */
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: max(100cqw, 177.68cqh);
+  aspect-ratio: 1672 / 941;
+  background:
+    linear-gradient(0deg, #071421a6, transparent 32%, #07142119),
+    url("/art/home/dragon-ritual-sanctuary.webp") center / cover;
+  animation: shrine-approach var(--duration) ease-in-out both;
+}
+.shrine-intro-orbit {
+  position: absolute;
+  left: 50%;
+  top: 72.2%;
+  width: 59%;
+  height: 9%;
+  translate: -50% -50%;
+  color: var(--light);
+  background: radial-gradient(ellipse closest-side, transparent 24%, color-mix(in srgb, currentColor 16%, transparent) 78%, transparent);
+  animation: shrine-ring-reveal var(--duration) ease-out both;
+}
+.shrine-intro-orbit i {
+  position: absolute;
+  inset: 0;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  box-shadow: 0 1px 1px #061321bb, inset 0 0 4px currentColor, 0 0 4px currentColor;
+}
+.shrine-intro-orbit i:nth-child(2) {
+  inset: 13%;
+  opacity: 0.85;
+}
+.shrine-intro-orbit i:nth-child(3) {
+  inset: 25%;
+}
+.shrine-intro-orbit::before,
+.shrine-intro-orbit::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 2.4%;
+  height: 10%;
+  translate: -50% -50%;
+  background: currentColor;
+  clip-path: polygon(0 50%, 50% 0, 100% 50%, 50% 100%);
+}
+.shrine-intro-orbit::before {
+  left: 6.5%;
+}
+.shrine-intro-orbit::after {
+  left: 93.5%;
+}
+.shrine-intro[data-tier="3"] .shrine-intro-orbit i:nth-child(n + 2),
+.shrine-intro[data-tier="4"] .shrine-intro-orbit i:nth-child(3) {
+  display: none;
+}
+.shrine-intro-pillar {
+  position: absolute;
+  left: 50%;
+  top: 29%;
+  width: min(38%, 235px);
+  height: 45%;
+  translate: -50%;
+  background: linear-gradient(to top, var(--light), transparent 81%);
+  mask-image: radial-gradient(ellipse at 50% 100%, #000, transparent 72%);
+  animation: shrine-beam var(--duration) ease-in-out both;
+}
+.shrine-intro-emblem {
+  z-index: 2;
+  top: 45%;
+  left: 50%;
+  width: clamp(125px, 21vw, 217px);
+  translate: -50% -50%;
+  filter: drop-shadow(0 8px 12px #061321d9);
+  animation: shrine-crest-rise var(--duration) ease-in-out both;
+}
+.shrine-intro-motes {
+  z-index: 3;
+  left: 50%;
+  top: 45%;
+  width: min(76%, 365px);
+  height: 56%;
+  translate: -50% -50%;
+  animation: shrine-mote-rise var(--duration) ease-out both;
+}
+.shrine-intro-motes i {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--size, 7px);
+  aspect-ratio: 1;
+  rotate: 45deg;
+  color: var(--light);
+  background: currentColor;
+  box-shadow: 0 0 12px currentColor;
+}
+.shrine-intro-motes i:nth-child(1) {
+  --x: 8%;
+  --y: 63%;
+}
+.shrine-intro-motes i:nth-child(2) {
+  --x: 92%;
+  --y: 60%;
+}
+.shrine-intro-motes i:nth-child(3) {
+  --x: 23%;
+  --y: 26%;
+  --size: 5px;
+}
+.shrine-intro-motes i:nth-child(4) {
+  --x: 76%;
+  --y: 29%;
+  --size: 5px;
+}
+.shrine-intro-motes i:nth-child(5) {
+  --x: 34%;
+  --y: 13%;
+}
+.shrine-intro-motes i:nth-child(6) {
+  --x: 67%;
+  --y: 12%;
+}
+.shrine-intro[data-tier="3"] .shrine-intro-motes i:nth-child(n + 3),
+.shrine-intro[data-tier="4"] .shrine-intro-motes i:nth-child(n + 5) {
+  display: none;
+}
+.shrine-intro-bloom {
+  z-index: 3;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 50% 56%,
+    var(--light),
+    transparent 66%
+  );
+  animation: shrine-summon-bloom var(--duration) ease-out both;
+}
+.prism-shrine .shrine-intro button {
+  position: absolute;
+  z-index: 5;
+  top: 12px;
+  right: 12px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 9px;
+  border: 1px solid #bcaa85;
+  color: #fff0ce;
+  background: #19282eea;
+}
+@keyframes shrine-approach {
+  from {
+    transform: scale(1.01);
+  }
+  to {
+    transform: scale(1.09);
+  }
+}
+@keyframes shrine-ring-reveal {
+  0%,
+  25% {
+    opacity: 0;
+  }
+  46%,
+  82% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes shrine-beam {
+  0%,
+  30% {
+    opacity: 0;
+  }
+  58%,
+  82% {
+    opacity: 0.46;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes shrine-crest-rise {
+  from {
+    opacity: 0;
+    transform: translateY(32%) scale(0.86);
+  }
+  33% {
+    opacity: 1;
+  }
+  72% {
+    opacity: 1;
+    transform: translateY(-8%) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-18%) scale(1.13);
+  }
+}
+@keyframes shrine-mote-rise {
+  0%,
+  32% {
+    opacity: 0;
+    transform: translateY(26%) scale(0.8);
+  }
+  62%,
+  79% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-26%) scale(1.08);
+  }
+}
+@keyframes shrine-summon-bloom {
+  0%,
+  45% {
+    opacity: 0;
+  }
+  74% {
+    opacity: 0.24;
+  }
+  to {
+    opacity: 0.12;
+  }
+}

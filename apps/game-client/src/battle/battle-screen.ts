@@ -17,9 +17,21 @@ import {
   type Tile,
 } from "@gemora/game-core";
 import "./battle-screen.css";
+import {
+  battleMotionEnabled,
+  battleMotionMarkup,
+  fpsMarkup,
+  reducedMotionQuery,
+  setBattleMotion,
+  setShowFps,
+  showFpsEnabled,
+  showFpsMarkup,
+  syncBattleMotionSetting,
+} from "../app/display-settings";
+import { measureBrowserFps } from "../app/frame-rate";
+import { svg } from "../app/icons";
 import { realms } from "../campaign/realms";
-import { demoMap } from "../campaign/woods-demo";
-import { PETS } from "./effects/pet-art";
+import { woodsDemoUrl, woodsDemoExitUrl } from "../campaign/woods-demo";
 import {
   OPENING,
   applyOpeningMove,
@@ -35,10 +47,11 @@ import { bindPetWheel } from "./ui/pet-wheel";
 import { createBattleMotion } from "./effects/battle-motion";
 import { BattleController } from "./battle-controller";
 import { createVictoryDialog } from "./ui/victory-dialog";
+import { createPauseDialog } from "./ui/pause-dialog";
+import { BoardFrameRate } from "./rendering/board-frame-rate";
 import {
   createDomBoard,
   modifiers,
-  tileArt as art,
   type BoardRenderer,
 } from "./rendering/board-renderer";
 
@@ -56,12 +69,13 @@ export function startBattleScreen(opening?: {
   team: Species[];
   builds?: TeamBuild;
   battleId?: string;
+  seed?: number;
   demo?: StoryEncounter;
 }): void {
   const encounter = opening?.demo ?? (opening && OPENING[opening.stage - 1]);
   const realm = realms.find((r) => r.id === encounter?.realm);
   const mapUrl = opening?.demo
-    ? demoMap
+    ? woodsDemoUrl()
     : realm
       ? `/campaign?realm=${realm.id}`
       : location.search.includes("preview=") ||
@@ -94,6 +108,7 @@ export function startBattleScreen(opening?: {
         (turn) => {
           firstTurn = turn;
         },
+        seed,
       );
     }
     const battle = createPractice(seed, options);
@@ -111,39 +126,120 @@ export function startBattleScreen(opening?: {
   };
   const root = document.querySelector<HTMLDivElement>("#app")!;
   const params = new URLSearchParams(location.search);
-  const initialSeed = Number(params.get("seed")) || 17011;
+  // Persisted battles always use the server's seed. Local modes may pin a
+  // uint32 seed for debugging. Only a new session consumes fresh entropy.
+  const requestedSeed = params.get("seed");
+  const debugSeed =
+    requestedSeed?.trim() &&
+    Number.isInteger(Number(requestedSeed)) &&
+    Number(requestedSeed) >= 0 &&
+    Number(requestedSeed) <= 0xffffffff
+      ? Number(requestedSeed)
+      : undefined;
+  const newSeed = () =>
+    debugSeed ?? crypto.getRandomValues(new Uint32Array(1))[0];
+  const initialSeed =
+    opening?.seed ?? (opening && !opening.demo ? encounter!.seed : newSeed());
   let options: PracticeOptions = structuredClone(DEFAULT_PRACTICE);
   let state = makeBattle(initialSeed),
     selected: number | null = null;
   let prismTarget: number | null = null;
-  let seed = initialSeed;
   let drag: { index: number; pointerId: number; x: number; y: number } | null =
       null,
     suppressClick = false;
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  let motion = !reduced.matches;
+  const reduced = matchMedia(reducedMotionQuery);
+  let motion = battleMotionEnabled() && !reduced.matches;
+  const frameRate = new BoardFrameRate();
   const controller = new AbortController();
   const signal = controller.signal;
-  const turns = new BattleController(signal);
+  let leaveUrl: string | undefined;
+  const meadowBattle = realm?.id === "nature";
+  const sharedLayout = meadowBattle || !opening;
+  let showMatchGuide = false;
+  const turns = new BattleController(
+    signal,
+    opening
+      ? {
+          allowed: () => state.status === "active",
+          show: () => {
+            frameRate.endSegment();
+            syncLiveFps();
+            pauseMenu?.show(leaveUrl, showMatchGuide);
+            renderHud();
+          },
+        }
+      : undefined,
+  );
   const pause = (ms: number) => turns.pause(motion ? ms : 0);
   document.documentElement.lang = "en";
   document.body.classList.add("board-page");
   document.body.classList.toggle("b-forest-battle", Boolean(opening));
+  document.body.classList.toggle("b-meadow-battle", meadowBattle);
+  document.body.classList.toggle("b-battle-layout", sharedLayout);
   if (realm)
     document.body.style.setProperty(
       "--encounter-background",
-      `url("/art/campaign/${realm.id}.webp")`,
+      meadowBattle
+        ? 'url("/art/battle/nature-meadow-grass.webp")'
+        : `url("/art/campaign/${realm.id}.webp")`,
     );
   document.title = (encounter?.title ?? "Training") + " · Gemora";
+  const backLink = `<a class="b-home" href="${returnUrl}" aria-label="${realm ? `Back to ${realm.name}` : "Back to island"}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>`;
+  const heading = `<div class="b-heading"><h1>${encounter?.title ?? "Training Grounds"}</h1></div>`;
+  const pauseButton =
+    '<button class="b-button b-pause-trigger" data-pause aria-label="Pause battle" title="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg></button>';
+  const teamButton =
+    '<button class="b-button" data-settings aria-label="Team &amp; targets"><span>Team &amp; targets</span></button>';
+  const settingsButton = `<button type="button" class="b-button b-display-settings-trigger" data-display-settings aria-label="Settings" title="Settings">${svg("settings")}</button>`;
+  const resetButton =
+    '<button class="b-button b-reset" data-reset aria-label="Reset session"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 6m-2-6V5m0 6h6"/></svg><span>Reset</span></button>';
   root.innerHTML = `<main class="b-shell">
-    <header class="b-header"><a class="b-home" href="${returnUrl}" aria-label="${realm ? `Back to ${realm.name}` : "Back to island"}">‹</a><div class="b-heading"><h1>${encounter?.title ?? "Training Grounds"}</h1></div><div class="b-header-actions">${opening ? "" : '<button class="b-button" data-settings>⚙ <span>Team & targets</span></button>'}<button class="b-button b-reset" data-reset aria-label="Reset session">↻ <span>Reset</span></button></div></header>
+    <header class="b-header"><div class="b-title-plaque">${backLink}${heading}</div><div class="b-header-actions">${opening?.demo ? `<a class="b-button b-demo-exit" href="${woodsDemoExitUrl()}">Exit demo</a>` : ""}${opening ? pauseButton : teamButton + settingsButton}${meadowBattle ? "" : resetButton}</div></header>
     <section class="b-battle-hud" aria-label="Battle stats"><details id="b-player-hud" class="b-stat-card"><summary></summary><div class="b-stat-details"></div></details><div class="b-turn-medal"><span>TURN</span><strong id="b-turn">1</strong><div class="b-turn-clock" role="timer" aria-label="${opening ? "Turn time remaining" : "Unlimited practice time"}"><img src="/art/board/icons/turn-clock.svg" width="26" height="26" alt=""><b></b></div><small>${opening?.demo ? "DEMO" : opening ? "STORY" : "PRACTICE"}</small></div><details id="b-target-hud" class="b-stat-card"><summary></summary><div class="b-stat-details"></div></details></section>
     <section class="b-stage" aria-label="${realm ? `${realm.name} encounter` : "Training arena"}"><div class="b-pet-side"><div id="b-pet-stage" class="b-fighter-side b-pet-stage"></div><nav id="b-pet-switch" aria-label="Switch active pet"></nav></div><section class="b-arena" aria-label="${opening ? "Encounter board" : "Training board"}"><div class="b-board-head"><span id="b-phase">Your turn</span></div><div class="b-frame"><div id="b-board" class="b-board" role="group" aria-label="Board with 7 rows and 7 columns"></div></div><div id="b-rage" class="b-rage-panel"></div></section><div id="b-dummy-stage" class="b-fighter-side b-dummy-stage"></div></section>
-    <div class="b-command-line"><button class="b-button b-hint" data-hint>✦ Hint</button><p id="b-message" role="status" aria-live="polite">${encounter?.hint ?? "Match 3 sigils, use skills, or switch your active pet."}</p><button class="b-motion" data-motion aria-label="Motion effects" aria-pressed="${motion}">${motion ? "Motion: On" : "Motion: Off"}</button></div>
-    <details class="b-match-guide"><summary>Match rules</summary><ul><li>4 in a line collects three sigils and leaves an ×2 sigil of the same kind. It counts as two when collected.</li><li>T or L creates an instant burst. It collects the matched sigils and the 3×3 area around the junction.</li><li>5+ in a line instantly collects all sigils of the matched kind on the board.</li></ul><p>Falling matches collect their sigils. Your pet acts after the board settles.</p></details>
+    <div class="b-command-line"><button class="b-button b-hint" data-hint>✦ Hint</button><p id="b-message" role="status" aria-live="polite">${encounter?.hint ?? "Match 3 sigils, use skills, or switch your active pet."}</p></div>
+    <details class="b-match-guide"><summary>Match rules</summary><div class="b-match-rules"><ul><li>4 in a line collects three sigils and leaves an ×2 sigil of the same kind. It counts as two when collected.</li><li>T or L creates an instant burst. It collects the matched sigils and the 3×3 area around the junction.</li><li>5+ in a line instantly collects all sigils of the matched kind on the board.</li></ul><p>Falling matches collect their sigils. Your pet acts after the board settles.</p></div></details>
     <div class="b-action-dock"><section id="b-skills" aria-label="Active pet skills"></section></div><dialog id="b-settings" aria-labelledby="b-settings-title"></dialog>
   </main>`;
-  const victory = opening ? createVictoryDialog(root) : undefined;
+  const liveFps = document.createElement("span");
+  liveFps.className = "b-live-fps";
+  liveFps.hidden = true;
+  root.querySelector(".b-header-actions")!.prepend(liveFps);
+  let stopLiveFps: (() => void) | undefined;
+  signal.addEventListener("abort", syncLiveFps, { once: true });
+  const guide = root.querySelector<HTMLDetailsElement>(".b-match-guide")!;
+  let practiceGuide: HTMLDialogElement | undefined;
+  if (sharedLayout) {
+    const commands = root.querySelector(".b-command-line")!;
+    commands.before(root.querySelector(".b-action-dock")!);
+    if (!meadowBattle) {
+      practiceGuide = document.createElement("dialog");
+      practiceGuide.className = "b-pause-dialog";
+      practiceGuide.setAttribute("aria-labelledby", "b-practice-guide-title");
+      practiceGuide.innerHTML =
+        '<h2 id="b-practice-guide-title">Match rules</h2>';
+      practiceGuide.append(guide.querySelector(".b-match-rules")!);
+      practiceGuide.insertAdjacentHTML(
+        "beforeend",
+        '<form method="dialog"><button class="b-pause-primary">Close</button></form>',
+      );
+      root.append(practiceGuide);
+    }
+    const rage = root.querySelector("#b-rage")!;
+    const boardTools = document.createElement("div");
+    boardTools.className = "b-board-tools";
+    rage.before(boardTools);
+    boardTools.append(commands.querySelector("[data-hint]")!, rage);
+    boardTools.insertAdjacentHTML(
+      "beforeend",
+      '<button type="button" class="b-button b-guide-trigger" data-match-guide aria-label="Match rules" title="Match rules">?</button>',
+    );
+    root.querySelector(".b-turn-medal > span")!.textContent = "Turn";
+    guide.remove();
+  }
+  const victory = encounter
+    ? createVictoryDialog(root, encounter.title)
+    : undefined;
   const nav = root.querySelector<HTMLElement>("#b-pet-switch")!;
   const compact = matchMedia(
     "(max-width: 759px), (orientation: landscape) and (max-width: 1000px) and (max-height: 540px)",
@@ -154,7 +250,7 @@ export function startBattleScreen(opening?: {
   };
   placeSwitch();
   compact.addEventListener("change", placeSwitch, { signal });
-  bindPetWheel(nav, signal);
+  const closePetWheel = bindPetWheel(nav, signal);
   const clock = createTurnClock(
     root.querySelector<HTMLElement>(".b-turn-clock")!,
     TURN_LIMIT_SECONDS[opening ? "pve" : "practice"],
@@ -186,11 +282,161 @@ export function startBattleScreen(opening?: {
   board.dataset.renderer = "dom";
   board.append(rewardTray);
   signal.addEventListener("abort", () => {
+    frameRate.cancel();
     pendingRenderer?.destroy();
     renderer.destroy();
   });
   const dialog = root.querySelector<HTMLDialogElement>("#b-settings")!;
+  const practiceSettings = opening
+    ? undefined
+    : document.createElement("dialog");
+  if (practiceSettings) {
+    practiceSettings.className = "b-pause-dialog";
+    practiceSettings.setAttribute(
+      "aria-labelledby",
+      "b-display-settings-title",
+    );
+    root.append(practiceSettings);
+  }
   const battleMotion = createBattleMotion(root, () => motion, signal);
+  const pauseMenu = opening
+    ? createPauseDialog(root, signal, {
+        mapUrl: returnUrl,
+        settings: displaySettingsMarkup,
+        matchRules: meadowBattle
+          ? guide.querySelector(".b-match-rules")!.innerHTML
+          : undefined,
+        restart: meadowBattle ? () => location.reload() : undefined,
+        resume: () => {
+          leaveUrl = undefined;
+          showMatchGuide = false;
+          turns.resume();
+          syncLiveFps();
+          draw();
+        },
+        leave: (url) => {
+          controller.abort();
+          location.assign(url);
+        },
+      })
+    : undefined;
+
+  function boardFpsText() {
+    if (!motion) return "Motion is off";
+    const last = frameRate.last;
+    if (!last) return "Play a move to measure";
+    return last.source === "pixi" ? `${last.fps} FPS` : `≈ ${last.fps} FPS`;
+  }
+  function boardFpsLabel() {
+    return frameRate.last?.source === "dom" && motion
+      ? "Last board animation (estimated)"
+      : "Last board animation";
+  }
+  function displaySettingsMarkup() {
+    return (
+      battleMotionMarkup(motion, reduced.matches) +
+      showFpsMarkup() +
+      fpsMarkup(boardFpsLabel(), boardFpsText())
+    );
+  }
+  function syncLiveFps() {
+    const enabled = showFpsEnabled();
+    const setting = root.querySelector<HTMLInputElement>("[data-show-fps]");
+    if (setting) setting.checked = enabled;
+    const active =
+      enabled && !document.hidden && !turns.paused && !signal.aborted;
+    liveFps.hidden = !active;
+    if (!active) {
+      stopLiveFps?.();
+      stopLiveFps = undefined;
+    } else if (!stopLiveFps) {
+      liveFps.textContent = "– FPS";
+      stopLiveFps = measureBrowserFps(500, (fps) => {
+        const label = `${fps} FPS`;
+        if (liveFps.textContent !== label) liveFps.textContent = label;
+      });
+    }
+  }
+  function syncDisplaySettings() {
+    syncBattleMotionSetting(root, motion, reduced.matches);
+    const fps = root.querySelector("[data-settings-fps]");
+    if (fps) {
+      fps.textContent = boardFpsText();
+      root.querySelector("[data-settings-fps-label]")!.textContent =
+        boardFpsLabel();
+    }
+  }
+
+  function requestPause(destination?: string, guide = false) {
+    if (!pauseMenu || state.status !== "active") return;
+    // Expiry wins if the turn was already over when Pause was pressed.
+    clock.expireIfDue();
+    leaveUrl = destination;
+    showMatchGuide = guide;
+    drag = null;
+    selected = null;
+    prismTarget = null;
+    hint = [];
+    closePetWheel();
+    turns.requestPause();
+    renderHud();
+  }
+  // All in-game links returning to level selection share the leave guard.
+  root.addEventListener(
+    "click",
+    (event) => {
+      const anchor = (event.target as Element).closest<HTMLAnchorElement>(
+        "a[href]",
+      );
+      if (
+        !opening ||
+        !anchor ||
+        !(
+          anchor.classList.contains("b-home") ||
+          anchor.classList.contains("b-demo-exit") ||
+          anchor.href === new URL(returnUrl, location.href).href
+        )
+      )
+        return;
+      event.preventDefault();
+      if (state.status === "active") requestPause(anchor.href);
+      else if (window.confirm("Return to level selection?"))
+        location.assign(anchor.href);
+    },
+    { signal },
+  );
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      if (document.hidden) {
+        frameRate.cancel();
+        requestPause();
+      }
+      syncLiveFps();
+    },
+    { signal },
+  );
+  window.addEventListener("pageshow", syncLiveFps, { signal });
+  syncLiveFps();
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (
+        event.key !== "Escape" ||
+        !opening ||
+        turns.paused ||
+        event.defaultPrevented
+      )
+        return;
+      if (nav.classList.contains("wheel-open")) {
+        closePetWheel();
+        return;
+      }
+      event.preventDefault();
+      requestPause();
+    },
+    { signal },
+  );
   root.addEventListener(
     "submit",
     (event) => {
@@ -228,7 +474,8 @@ export function startBattleScreen(opening?: {
           ? setup
           : null;
       clock.reset();
-      state = makeBattle(++seed);
+      frameRate.reset();
+      state = makeBattle(newSeed());
       selected = null;
       draw();
       say(
@@ -246,10 +493,18 @@ export function startBattleScreen(opening?: {
     "change",
     (event) => {
       const input = event.target;
-      if (
-        !(input instanceof HTMLInputElement) ||
-        !input.matches("[data-switch-rule], [data-settings-cooldown]")
-      )
+      if (!(input instanceof HTMLInputElement)) return;
+      if (input.matches("[data-show-fps]")) {
+        setShowFps(input.checked);
+        syncLiveFps();
+        return;
+      }
+      if (input.matches("[data-battle-motion]")) {
+        if (!reduced.matches) setBattleMotion(input.checked);
+        setMotion();
+        return;
+      }
+      if (!input.matches("[data-switch-rule], [data-settings-cooldown]"))
         return;
       if (turns.busy) {
         renderHud();
@@ -354,16 +609,9 @@ export function startBattleScreen(opening?: {
     cascade: number,
     ticket: AbortSignal,
   ) {
-    // Instant shape effects use clear-frame overlays. The persistent double
-    // badge is drawn by the board renderer and follows its tile through falls.
+    // Fate Prism clears the original gems in this wave, so it only shows
+    // the caption and affected cells. The renderer owns persistent doubles.
     for (const bonus of frame.bonuses ?? []) {
-      const mark = document.createElement("img");
-      mark.className = "b-modifier b-match-effect";
-      mark.src =
-        bonus.special === "prism"
-          ? art("prism")
-          : `/art/board/${modifiers[bonus.special]}.svg`;
-      mark.alt = "";
       const badge = document.createElement("span");
       badge.className = "b-burst-bonus";
       badge.dataset.matchSpecial = bonus.special;
@@ -377,12 +625,21 @@ export function startBattleScreen(opening?: {
           ? `${label}: +${bonus.extra} ${rewardNames[bonus.kind]}`
           : label,
       );
-      cells[bonus.at].append(mark, badge);
+      const anchor = cells[bonus.at];
+      anchor.append(badge);
+      let mark: HTMLImageElement | undefined;
+      if (bonus.special === "burst") {
+        mark = document.createElement("img");
+        mark.className = "b-modifier b-match-effect";
+        mark.src = `/art/board/${modifiers[bonus.special]}.svg`;
+        mark.alt = "";
+        badge.before(mark);
+        if (motion) void renderer.pulse(bonus.at, false, 150);
+      }
       const affected = bonus.cells.map((index) => cells[index]);
       affected.forEach((cell) => cell.classList.add("b-match-hit"));
-      if (motion) void renderer.pulse(bonus.at, false, 150);
       window.setTimeout(() => {
-        mark.remove();
+        mark?.remove();
         badge.remove();
         affected.forEach((cell) => cell.classList.remove("b-match-hit"));
       }, 650);
@@ -417,6 +674,15 @@ export function startBattleScreen(opening?: {
     renderer.burst(state.board, frame.removed);
   }
   function renderHud(): void {
+    const pauseButton = root.querySelector<HTMLButtonElement>("[data-pause]");
+    if (pauseButton) {
+      pauseButton.classList.toggle("is-pending", turns.pausing);
+      pauseButton.setAttribute(
+        "aria-label",
+        turns.pausing ? "Pausing after current effect" : "Pause battle",
+      );
+      pauseButton.disabled = state.status !== "active";
+    }
     renderPracticeHud(
       root,
       state,
@@ -471,6 +737,8 @@ export function startBattleScreen(opening?: {
         if (!ticket.aborted) await animateTravel(swapped, false, a, true);
         if (signal.aborted) return;
         turns.finish(ticket);
+        await turns.checkpoint();
+        if (signal.aborted) return;
         draw();
         if (focusedCell !== undefined)
           cells[Number(focusedCell)]?.focus({ preventScroll: true });
@@ -489,41 +757,53 @@ export function startBattleScreen(opening?: {
               .map((effect) => effect.text)
           : [],
     );
+    const present = createBattlePresenter(
+      {
+        get state() {
+          return state;
+        },
+        set state(next) {
+          state = next;
+        },
+        get motion() {
+          return motion;
+        },
+        get renderer() {
+          return renderer;
+        },
+        root,
+        cells,
+        rewardTray,
+        tally,
+        battleMotion,
+        renderHud,
+        draw,
+        say,
+        pause,
+        animateTravel,
+        breakGems,
+      },
+      move,
+    );
+    if (
+      motion &&
+      !document.hidden &&
+      outcome.frames.some((f) => f.stage === "clear")
+    )
+      frameRate.start(board.dataset.renderer === "pixi" ? "pixi" : "dom");
     await turns.play(
       outcome.frames,
-      createBattlePresenter(
-        {
-          get state() {
-            return state;
-          },
-          set state(next) {
-            state = next;
-          },
-          get motion() {
-            return motion;
-          },
-          get renderer() {
-            return renderer;
-          },
-          root,
-          cells,
-          rewardTray,
-          tally,
-          battleMotion,
-          renderHud,
-          draw,
-          say,
-          pause,
-          animateTravel,
-          breakGems,
-        },
-        move,
-      ),
+      (frame, ticket) =>
+        frame.stage === "clear"
+          ? frameRate.measureDomClear(() => present(frame, ticket))
+          : present(frame, ticket),
       () => {
         state = outcome.state;
       },
     );
     if (signal.aborted) return;
+    frameRate.finish();
+    syncDisplaySettings();
     rewardTray.hidden = true;
     rewardTray.replaceChildren();
     tally.replaceChildren();
@@ -555,6 +835,7 @@ export function startBattleScreen(opening?: {
           : "Battle ended. Reset to try again.",
       );
   }
+  let demoScaleGranted = false;
   async function saveVictory() {
     if (!opening || !encounter || !victory || turns.busy) return;
     const next = OPENING[opening.stage];
@@ -565,7 +846,12 @@ export function startBattleScreen(opening?: {
     // Re-enter through the start route so a replay gets a fresh battle ticket.
     const retryUrl = `${location.pathname}${location.search}${location.hash}`;
     if (opening.demo) {
-      victory.ready(returnUrl, retryUrl, nextUrl);
+      if (!demoScaleGranted) {
+        demoScaleGranted = true;
+        const { demoEquipment } = await import("../team/pet-equipment");
+        demoEquipment().grantScale();
+      }
+      victory.ready(returnUrl, retryUrl, nextUrl, "+1 Wild Drake Scale");
       return;
     }
     const ticket = turns.begin("saving");
@@ -582,7 +868,14 @@ export function startBattleScreen(opening?: {
         returnUrl,
         retryUrl,
         roster.openingCleared >= opening.stage ? nextUrl : undefined,
-        roster.reward === "leafwing" ? "Leafwing joined your collection!" : "",
+        [
+          roster.reward === "leafwing"
+            ? "Leafwing joined your collection!"
+            : "",
+          roster.scalesGranted ? "+1 Wild Drake Scale" : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
       );
     } catch (error) {
       if (!ticket.aborted)
@@ -636,12 +929,27 @@ export function startBattleScreen(opening?: {
         "button",
       );
       if (!button) return;
+      if (button.dataset.pause !== undefined) {
+        requestPause();
+        return;
+      }
+      if (turns.paused) return;
+      if (button.dataset.matchGuide !== undefined) {
+        if (meadowBattle) requestPause(undefined, true);
+        else if (!turns.busy) {
+          closePetWheel();
+          practiceGuide?.showModal();
+        }
+        return;
+      }
       if (button.dataset.close !== undefined) {
         dialog.close();
         return;
       }
-      if (button.dataset.motion !== undefined) {
-        setMotion(!reduced.matches && !motion);
+      if (button.dataset.displaySettings !== undefined && practiceSettings) {
+        closePetWheel();
+        practiceSettings.innerHTML = `<h2 id="b-display-settings-title">Settings</h2>${displaySettingsMarkup()}<form method="dialog"><button class="b-pause-primary">Close</button></form>`;
+        practiceSettings.showModal();
         return;
       }
       if (turns.busy || clock.expireIfDue()) return;
@@ -676,13 +984,15 @@ export function startBattleScreen(opening?: {
         draw();
         say("Deploying " + state.heroes[next].name + "…");
         void battleMotion
-          .switchPet(PETS[state.heroes[next].species].art, () => {
+          .switchPet(() => {
             state = switched.frames[0]?.state ?? switched.state;
             renderHud();
           })
-          .then(() => {
+          .then(async () => {
             if (signal.aborted) return;
             turns.finish(ticket);
+            await turns.checkpoint();
+            if (signal.aborted) return;
             if (replacement) {
               void play(switched, command);
               return;
@@ -710,8 +1020,14 @@ export function startBattleScreen(opening?: {
         say("Swap the two highlighted tiles.");
       }
       if (button.dataset.reset !== undefined) {
+        // A persisted PvE restart needs a new ticket and seed together.
+        if (opening && !opening.demo) {
+          location.reload();
+          return;
+        }
         clock.reset();
-        state = makeBattle(++seed);
+        frameRate.reset();
+        state = makeBattle(newSeed());
         moves = [];
         selected = null;
         draw();
@@ -824,6 +1140,8 @@ export function startBattleScreen(opening?: {
       );
       if (turns.busy || !Number.isInteger(index)) return;
       if (e.key === "Escape") {
+        if (selected === null && hint.length === 0) return;
+        e.preventDefault();
         selected = null;
         hint = [];
         renderBoard();
@@ -847,27 +1165,20 @@ export function startBattleScreen(opening?: {
     },
     { signal },
   );
-  function setMotion(enabled: boolean) {
-    motion = enabled;
-    const button = root.querySelector<HTMLButtonElement>("[data-motion]")!;
-    button.textContent = motion ? "Motion: On" : "Motion: Off";
-    button.setAttribute("aria-pressed", String(motion));
+  function setMotion() {
+    motion = battleMotionEnabled() && !reduced.matches;
+    syncDisplaySettings();
     document.body.classList.toggle("b-reduced", !motion);
     if (!motion) {
       // The same computed outcome is committed for practice and campaign.
+      frameRate.cancel();
       turns.skipPlayback();
       renderer.stop();
       root.getAnimations({ subtree: true }).forEach((a) => a.cancel());
     }
     battleMotion.sync();
   }
-  reduced.addEventListener(
-    "change",
-    (event) => {
-      if (event.matches) setMotion(false);
-    },
-    { signal },
-  );
+  reduced.addEventListener("change", setMotion, { signal });
   window.addEventListener(
     "pagehide",
     (event) => {
@@ -900,12 +1211,17 @@ export function startBattleScreen(opening?: {
             pendingRenderer?.destroy();
             pendingRenderer = undefined;
             if (board.dataset.renderer !== "pixi" || signal.aborted) return;
+            frameRate.reset();
             renderer.destroy();
             renderer = createDomBoard(cells);
             board.dataset.renderer = "dom";
+            syncDisplaySettings();
             renderBoard();
           },
           signal,
+          (time, continues) => {
+            if (!turns.paused) frameRate.recordPixiFrame(time, continues);
+          },
         );
         if (signal.aborted) {
           candidate.destroy();

@@ -4,7 +4,34 @@ import {
   homeMotionEnabled,
   setHomeMotion,
 } from "../home/home-animation";
+import {
+  battleMotionEnabled,
+  battleMotionMarkup,
+  bindCurrentFps,
+  fpsMarkup,
+  reducedMotionQuery,
+  setBattleMotion,
+  setShowFps,
+  showFpsMarkup,
+  syncBattleMotionSetting,
+} from "./display-settings";
 import { companionPets } from "../team/companion-pets";
+import {
+  eggItemCode,
+  stoneCode,
+  catalystCode,
+  salvageYield,
+  equipmentRoomError,
+} from "@gemora/game-core/economy";
+import { showEvents } from "../home/events";
+import {
+  createShrinePreview,
+  showShrine,
+  type ShrineReward,
+} from "../home/prism-shrine";
+import { showShop } from "../home/home-shop";
+import { createShopPreview } from "../home/shop-preview";
+import { createRewardWallet } from "../home/reward-wallet";
 import type { PlayerIdentity } from "@gemora/shared-types";
 import { ApiError, errorMessage } from "../api/http";
 import "./player-screen.css";
@@ -12,10 +39,11 @@ import "./theme.css";
 import "../onboarding/onboarding-frame.css";
 import "../home/home-landmarks.css";
 import "../campaign/map-header.css";
-import { showFacility, type FacilityState } from "../home/home-facilities";
+import "../home/home-panorama-pc.css";
+import { showInventory } from "../home/inventory";
 import {
   escapeHtml as escape,
-  showExchange,
+  eggQuantity,
   showMail,
 } from "../home/home-services";
 import { previewTeam, savePreviewTeam } from "../campaign/woods-demo";
@@ -35,6 +63,7 @@ import { elementGuideMarkup } from "../guide/element-guide";
 import { players, type Economy, type Roster } from "../api/players";
 import { petCatalog, type PetSpecies } from "@gemora/game-core/catalog";
 export interface PlayerUIOptions {
+  demoCheckIn?: boolean;
   roster?: Roster;
   economy?: Economy;
   updateHome: (roster: Roster, economy?: Economy) => void;
@@ -90,19 +119,67 @@ export function startPlayerScreen(
   };
   let roster = live?.roster;
   let economy = live?.economy;
+  const wallet = createRewardWallet(() => economy);
+  const shopPreview = createShopPreview();
+  const shrinePreview = createShrinePreview();
   let mailHasUpdates = false;
   let badgeRequest = 0;
   let savingHome = false;
   let economyNeedsRefresh = false;
   const demoGear = demoEquipment();
   let demoTeam: PetSpecies[] = live ? [] : previewTeam();
-  const exchangeKeys = new Map<PetSpecies, string>();
+  let resetTimer: number | undefined;
+  let snapshotReceivedAt = performance.now();
+
+  // Re-read the server calendar at its announced midnight, including after a sleeping tab wakes.
+  function refreshCalendar() {
+    if (disposed || screen !== "home" || !live || document.hidden) return;
+    void updateEconomy(async () => {}).catch(() => {
+      if (disposed || screen !== "home") return;
+      window.clearTimeout(resetTimer);
+      resetTimer = window.setTimeout(refreshCalendar, 30_000);
+    });
+  }
+
+  // The countdown shares the reset scheduler's server-relative clock, including
+  // elapsed time before the player opens the calendar.
+  function timeUntilCheckInReset() {
+    const event = economy?.checkIn;
+    return event
+      ? Date.parse(event.nextResetAt) -
+          Date.parse(event.serverTime) -
+          (performance.now() - snapshotReceivedAt)
+      : NaN;
+  }
+
+  function showCalendarState() {
+    wallet.refresh();
+    const event = economy?.checkIn;
+    const dot = root.querySelector<HTMLElement>(
+      '[data-info="Events"] .h-mail-dot',
+    );
+    if (dot) dot.hidden = !event?.canClaim;
+    document
+      .querySelector(".home-events")
+      ?.dispatchEvent(new Event("economy-updated"));
+    window.clearTimeout(resetTimer);
+    if (live && screen === "home" && event) {
+      resetTimer = window.setTimeout(
+        refreshCalendar,
+        Math.max(1000, timeUntilCheckInReset() + 100),
+      );
+    }
+  }
 
   function acceptHome(nextRoster: Roster, nextEconomy?: Economy) {
     if (disposed) return;
     roster = campaignState.roster = nextRoster;
-    if (nextEconomy) economy = nextEconomy;
+    if (nextEconomy) {
+      economy = nextEconomy;
+      snapshotReceivedAt = performance.now();
+    }
     live?.updateHome(nextRoster, nextEconomy);
+    if (nextEconomy) showCalendarState();
   }
 
   function refreshMailBadge() {
@@ -124,7 +201,7 @@ export function startPlayerScreen(
       .catch(() => {});
   }
 
-  async function updateEconomy(action: () => Promise<unknown>) {
+  async function updateEconomy<T>(action: () => Promise<T>) {
     if (savingHome)
       throw new ApiError(
         409,
@@ -133,12 +210,13 @@ export function startPlayerScreen(
     savingHome = true;
     economyNeedsRefresh = true;
     try {
-      await action();
+      const result = await action();
       if (!disposed) {
         const snapshot = await players.home();
         acceptHome(snapshot.roster, snapshot.economy);
         economyNeedsRefresh = false;
       }
+      return result;
     } finally {
       savingHome = false;
     }
@@ -190,13 +268,12 @@ export function startPlayerScreen(
   function avatarButton(): string {
     return `<button type="button" class="g-avatar-edit" data-change-avatar aria-label="Change avatar" aria-haspopup="dialog">${portrait()}<span class="g-edit-badge">${svg("edit")}</span></button>`;
   }
-  const facilityState: FacilityState = { pet: 0, item: "blade", filter: "All" };
   function homeScreen(): string {
     const name = playerName || "Moonleaf";
     const dockTabs: [string, SymbolName][] = [
       ["Shop", "shop"],
       ["Events", "events"],
-      ["Mail", "mail"],
+      ["Summon", "summon"],
       ["Guide", "map"],
     ];
     const landmarks = [
@@ -210,26 +287,35 @@ export function startPlayerScreen(
     const companion = (landmark: string): string => {
       const pet = companionPets.find((pet) => pet.home.landmark === landmark);
       if (!pet) return "";
-      return `<span class="h-companion-pet h-companion-${pet.id}" data-companion="${pet.id}"><img src="/art/companions/animated/${pet.id}-still-v1.webp" alt="${pet.name}, ${pet.element} dragon companion" draggable="false" width="256" height="256"><span class="h-pet-sprite" aria-hidden="true"></span></span>`;
+      const desktopOnly = pet.id !== "crystal";
+      return `<span class="h-companion-pet h-companion-${pet.id}${desktopOnly ? " h-pc-only" : ""}" data-companion="${pet.id}"><img src="/art/companions/animated/${pet.id}-still-v1.webp" alt="${pet.name}, ${pet.element} dragon companion"${desktopOnly ? ' loading="lazy"' : ""} draggable="false" width="256" height="256"><span class="h-pet-sprite" aria-hidden="true"></span></span>`;
     };
-    return `<main class="g-world g-home h-home"><header class="h-header map-header"><button class="h-profile map-control map-profile" data-info="Player profile" aria-label="Player profile: ${escape(name)}">${portrait()}<strong>${escape(name)}</strong></button>${brand(" map-brand")}<div class="h-tools map-tools"><button class="h-quest map-control" data-info="First quest" aria-label="First quest" title="${live?.justCreated ? "Gem joined! Start your journey" : "Quest"}">${svg("map")} <span class="map-control-label">Quest</span></button><button data-info="Preview">Preview</button><button class="map-control" data-info="Settings" aria-label="Settings">${svg("settings")}</button><button data-info="Account" aria-label="Account">${svg("heroes")}</button></div></header>
-    <section class="h-scene" aria-label="Gem Island"><div class="h-island"><div class="h-landmarks"><svg class="h-bridges" aria-hidden="true"></svg>${landmarks.map(([id, action, label, sub]) => `<div class="h-landmark-slot h-slot-${id}"><span class="h-bank" aria-hidden="true"></span><button class="h-landmark h-${id}" data-info="${action}" aria-label="${action}"><svg class="h-hit" viewBox="0 0 100 100" aria-hidden="true"><polygon points="15,35 35,10 65,8 85,30 94,80 75,95 22,95 6,80"/></svg><span class="h-building"><img src="/art/home/${id}-v1.webp" srcset="/art/home/${id}-v1-small.webp 384w, /art/home/${id}-v1.webp 768w" sizes="(max-width:699px) 40vw, (max-width:1099px) 38vw, 28vw" width="768" height="768" alt="" draggable="false">${id === "arena" ? '<img class="h-lock" src="/art/campaign/island-lock-v1.webp" alt="" width="64" height="64">' : ""}<span class="h-sign"><strong>${label}</strong>${sub ? `<small>${sub}</small>` : ""}</span></span></button>${companion(id)}</div>`).join("")}</div></div>
+    return `<main class="g-world g-home h-home"><header class="h-header map-header"><button class="h-profile map-control map-profile" data-info="Player profile" aria-label="Player profile: ${escape(name)}">${portrait()}<strong>${escape(name)}</strong></button>${brand(" map-brand")}<div class="h-tools map-tools"><button class="h-quest map-control" data-info="First quest" aria-label="First quest" title="${live?.justCreated ? "Gem joined! Start your journey" : "Quest"}">${svg("map")} <span class="map-control-label">Quest</span></button><button data-info="Preview">Preview</button><button class="h-mail map-control" data-info="Mail" aria-haspopup="dialog" aria-label="${mailHasUpdates ? "Mail, updates available" : "Mail"}" title="Mail">${svg("mail")}<i class="h-mail-dot" aria-hidden="true" ${mailHasUpdates ? "" : "hidden"}></i></button><button class="map-control" data-info="Settings" aria-label="Settings">${svg("settings")}</button><button data-info="Account" aria-label="Account">${svg("heroes")}</button></div>${wallet.markup(true)}</header>
+    <section class="h-scene" aria-label="Gem Island"><div class="h-island"><div class="h-landmarks"><svg class="h-bridges" aria-hidden="true"></svg>${landmarks.map(([id, action, label, sub]) => `<div class="h-landmark-slot h-slot-${id}"><span class="h-bank" aria-hidden="true"></span><button class="h-landmark h-${id}" data-info="${action}" aria-label="${action}"><svg class="h-hit" viewBox="0 0 100 100" aria-hidden="true"><polygon points="15,35 35,10 65,8 85,30 94,80 75,95 22,95 6,80"/></svg><span class="h-building"><img src="/art/home/${id}-v1.webp" srcset="/art/home/${id}-v1-small.webp 384w, /art/home/${id}-v1.webp 768w" sizes="(max-width:699px) 40vw, (max-width:1099px) 38vw, 28vw" width="768" height="768" alt="" draggable="false">${id === "arena" ? '<img class="h-lock" src="/art/campaign/island-lock-v1.webp" alt="" width="64" height="64">' : ""}<span class="h-sign"><strong>${label}</strong>${sub ? `<small class="h-sign-status">${sub}</small>` : ""}${id === "arena" ? '<small class="h-pc-only">Coming soon</small>' : ""}</span></span></button>${companion(id)}</div>`).join("")}</div></div>
     </section>
-    <nav class="h-dock" aria-label="Game navigation">${dockTabs.map(([label, icon]) => `<button data-info="${label}" aria-haspopup="dialog"${label === "Mail" ? ` aria-label="${mailHasUpdates ? "Mail, updates available" : "Mail"}"` : ""}>${svg(icon)}<span>${label}</span>${label === "Mail" ? `<i class="h-mail-dot" aria-hidden="true" ${mailHasUpdates ? "" : "hidden"}></i>` : ""}</button>`).join("")}<button class="h-bag" data-info="Inventory" aria-label="Bag" aria-haspopup="dialog"><img src="/art/home/bag-v1-small.webp" alt="" width="64" height="64"><span>Bag</span></button></nav></main>`;
+    <nav class="h-dock" aria-label="Game navigation">${dockTabs.map(([label, icon]) => `<button data-info="${label}" aria-haspopup="dialog">${svg(icon)}<span>${label}</span>${label === "Events" ? `<i class="h-mail-dot" aria-hidden="true" ${economy?.checkIn?.canClaim ? "" : "hidden"}></i>` : ""}</button>`).join("")}<button class="h-bag" data-info="Inventory" aria-label="Bag" aria-haspopup="dialog"><img src="/art/home/bag-v1-small.webp" alt="" width="64" height="64"><span>Bag</span></button></nav></main>`;
   }
 
   function openDialog(
     content: string,
-    bind?: (overlay: HTMLDivElement, close: () => void) => void,
+    bind?: (
+      overlay: HTMLDivElement,
+      close: () => void,
+      signal: AbortSignal,
+    ) => void,
   ): void {
     const returnFocus = document.activeElement as HTMLElement;
     const overlay = document.createElement("div");
     overlay.className = "g-dialog-backdrop";
     overlay.innerHTML = `<section class="g-dialog" role="dialog" aria-modal="true" aria-labelledby="g-dialog-title"><button class="g-icon-button g-dialog-close" data-close aria-label="Close">${svg("close")}</button>${content}</section>`;
     document.body.append(overlay);
-    root.inert = true;
     closeDialog?.();
+    root.inert = true;
+    const lifetime = new AbortController();
     const close = () => {
+      lifetime.abort();
+      wallet.preview(undefined);
+      wallet.finish();
       closeDialog = undefined;
       root.inert = false;
       overlay.remove();
@@ -251,7 +337,7 @@ export function startPlayerScreen(
           overlay.querySelectorAll<HTMLElement>(
             "button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href]",
           ),
-        );
+        ).filter((node) => node.getClientRects().length > 0);
         if (e.shiftKey && document.activeElement === buttons[0]) {
           e.preventDefault();
           buttons[buttons.length - 1]?.focus();
@@ -272,8 +358,10 @@ export function startPlayerScreen(
     });
     closeDialog = close;
     document.addEventListener("keydown", key);
-    bind?.(overlay, close);
-    overlay.querySelector<HTMLButtonElement>("button")?.focus();
+    bind?.(overlay, close, lifetime.signal);
+    Array.from(overlay.querySelectorAll("button"))
+      .find((button) => button.getClientRects().length)
+      ?.focus();
   }
 
   function showAvatarPicker(): void {
@@ -317,79 +405,129 @@ export function startPlayerScreen(
     );
   }
 
+  // A lost response or a failed refresh must replay the same paid draw.
+  let pendingDraw: { count: 1 | 10; key: string } | undefined;
+  async function accountSummon(count: 1 | 10): Promise<ShrineReward[]> {
+    if (savingHome)
+      throw new ApiError(
+        409,
+        "Another update is in progress. Try again in a moment.",
+      );
+    if (pendingDraw && pendingDraw.count !== count) {
+      throw new ApiError(
+        409,
+        `Retry Summon x${pendingDraw.count} to recover your previous draw.`,
+      );
+    }
+    const draw = (pendingDraw ??= { count, key: crypto.randomUUID() });
+    try {
+      const receipt = await updateEconomy(() =>
+        players.summon(count, draw.key),
+      );
+      pendingDraw = undefined;
+      // The receipt contains only members of the versioned Shrine reward pool.
+      return receipt.pulls.map(
+        (pull) =>
+          ({
+            ...pull,
+            species: pull.species ?? undefined,
+            itemCode: pull.itemCode ?? undefined,
+          }) as ShrineReward,
+      );
+    } catch (error) {
+      if (
+        error instanceof ApiError &&
+        error.status >= 400 &&
+        error.status < 500
+      )
+        pendingDraw = undefined;
+      throw error;
+    }
+  }
+  function openSummon(back?: { label: string; open: () => void }) {
+    showShrine(
+      openDialog,
+      {
+        gold: () => (live ? (economy?.balances.GOLD ?? 0) : shopPreview.gold),
+        eggs: live ? () => (economy ? eggQuantity(economy) : 0) : undefined,
+        summon: live ? accountSummon : undefined,
+        previewRoom: (count) => equipmentRoomError(demoGear.bagCount(), count),
+        storePreview: (rewards) =>
+          demoGear.addRewards(
+            rewards.flatMap((r) => (r.itemCode ? [r.itemCode] : [])),
+          ),
+        forge: () => showInfo("Forge"),
+        back,
+        exchange: (resume) =>
+          openShop(
+            { tab: "exchange" },
+            { label: "Back to Summon", open: resume },
+          ),
+      },
+      shrinePreview,
+    );
+  }
+
+  function openShop(
+    entry: Parameters<typeof showShop>[2] = { tab: "materials" },
+    back?: { label: string; open: () => void },
+  ) {
+    showShop(openDialog, shopPreview, entry, { back });
+  }
+
   function showInfo(title: string): void {
     if (title === "Home") return;
     if (title === "Mail") {
       showMail(
         openDialog,
         !!live,
-        (id) => updateEconomy(() => players.claimMail(id)),
+        async (id) => {
+          await updateEconomy(() => players.claimMail(id));
+        },
         refreshMailBadge,
       );
       return;
     }
-    if (title === "Shop" && live) {
-      showExchange(
+    if (title === "Shop") {
+      openShop();
+      return;
+    }
+    if (title === "Summon") {
+      openSummon();
+      return;
+    }
+    if (title === "Events") {
+      showEvents(
         openDialog,
-        () => ({ roster, economy }),
-        async (species) => {
-          const key = exchangeKeys.get(species) ?? crypto.randomUUID();
-          exchangeKeys.set(species, key);
-          await updateEconomy(() => players.exchange(species, key));
-          exchangeKeys.delete(species);
-        },
-      );
-      return;
-    }
-    if (title === "Inventory" && live) {
-      openDialog(
-        '<h2 id="g-dialog-title">Bag</h2><p class="h-service-status" role="status"></p><div class="h-service-list"></div><button class="g-text-button" data-bag-retry hidden>Retry</button>',
-        (overlay) => {
-          const list = overlay.querySelector(".h-service-list")!;
-          const status =
-            overlay.querySelector<HTMLElement>(".h-service-status")!;
-          const retry =
-            overlay.querySelector<HTMLButtonElement>("[data-bag-retry]")!;
-          const draw = async () => {
-            retry.hidden = true;
-            status.textContent = "";
-            try {
-              if (economyNeedsRefresh || !economy) {
-                status.textContent = "Updating your bag…";
-                await updateEconomy(async () => {});
+        () => economy,
+        wallet,
+        timeUntilCheckInReset,
+        live
+          ? async (date) => {
+              if (savingHome || !roster)
+                throw new ApiError(409, "Vui lòng thử lại.");
+              savingHome = true;
+              try {
+                const snapshot = await players.claimCheckIn(date);
+                acceptHome(roster, snapshot);
+              } catch (error) {
+                economyNeedsRefresh = true;
+                if (
+                  error instanceof ApiError &&
+                  error.code === "CHECKIN_DATE_CHANGED"
+                ) {
+                  const home = await players.home();
+                  acceptHome(home.roster, home.economy);
+                }
+                throw error;
+              } finally {
+                savingHome = false;
               }
-              if (!economy) return;
-              const { balances, inventory } = economy;
-              list.innerHTML = `<div class="h-service-card"><b>Prism Stones</b><strong>${balances.PRISM_STONE}</strong></div>
-                <div class="h-service-card"><b>Gold</b><strong>${balances.GOLD}</strong></div>
-                ${inventory.map((stack) => `<div class="h-service-card"><b>${escape(stack.item.name)}</b><strong>${stack.quantity}</strong></div>`).join("")}`;
-              status.textContent = "";
-            } catch (error) {
-              status.textContent = errorMessage(error);
-              retry.hidden = false;
             }
-          };
-          retry.addEventListener("click", () => void draw());
-          void draw();
-        },
+          : undefined,
+        live?.demoCheckIn,
       );
-      return;
-    }
-    if (title === "Events" && economy) {
-      openDialog(
-        '<h2 id="g-dialog-title">Events</h2><div class="h-service-list"><article class="h-service-card"><div><h3>Daily login gift</h3><small>3 Prism Stones</small></div><strong class="h-service-tag">Received</strong></article></div><p>A new gift is available at midnight (UTC+7).</p>',
-      );
-      return;
-    }
-    if (title === "Shop" || title === "Events") {
-      const shop = title === "Shop";
-      openDialog(
-        `<span class="g-dialog-emblem">${svg(shop ? "shop" : "events")}</span>
-        <h2 id="g-dialog-title">${title}</h2>
-        <p class="g-mini-label">Coming soon</p>
-        <h3>${shop ? "Shard Exchange" : "Daily login gift"}</h3>
-        <p>${shop ? "Trade Memory Shards for a pet to add to your collection." : "Visit Gem Island each day to receive 3 Prism Stones."}</p>`,
-      );
+      if (live && (!economy?.checkIn || economyNeedsRefresh)) refreshCalendar();
       return;
     }
     if (title === "Guide") {
@@ -412,16 +550,50 @@ export function startPlayerScreen(
       return;
     }
     if (title === "Settings") {
-      const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const reduced = matchMedia(reducedMotionQuery);
       openDialog(
-        `<h2 id="g-dialog-title">Settings</h2><label class="h-motion-setting"><span>Creature animations<small>${reduced ? "Reduced motion is enabled on your device." : "Bring your island companions to life."}</small></span><input type="checkbox" data-home-motion ${homeMotionEnabled() ? "checked" : ""} ${reduced ? "disabled" : ""}></label><button class="g-text-button" data-settings-account>Account</button><button class="g-text-button" data-settings-preview>About this preview</button>
+        `<h2 id="g-dialog-title">Settings</h2><label class="display-setting"><span>Lobby animations<small data-lobby-motion-note></small></span><input type="checkbox" data-home-motion></label>${battleMotionMarkup(battleMotionEnabled(), reduced.matches)}${showFpsMarkup()}${fpsMarkup("Current FPS", "Measuring…")}<button class="g-text-button" data-settings-account>Account</button><button class="g-text-button" data-settings-preview>About this preview</button>
         ${live ? '<button class="secondary-button" data-settings-sign-out>Sign out</button><p class="h-sign-out-status" role="status"></p>' : ""}`,
-        (overlay, close) => {
-          overlay
-            .querySelector<HTMLInputElement>("[data-home-motion]")
-            ?.addEventListener("change", (event) =>
-              setHomeMotion((event.target as HTMLInputElement).checked),
+        (overlay, close, signal) => {
+          const lobbyMotion =
+            overlay.querySelector<HTMLInputElement>("[data-home-motion]")!;
+          const lobbyNote = overlay.querySelector("[data-lobby-motion-note]")!;
+          const battleMotion = overlay.querySelector<HTMLInputElement>(
+            "[data-battle-motion]",
+          )!;
+          function syncMotion() {
+            lobbyMotion.checked = homeMotionEnabled() && !reduced.matches;
+            lobbyMotion.disabled = reduced.matches;
+            lobbyNote.textContent = reduced.matches
+              ? "Reduced motion is enabled on your device."
+              : "Animate island companions and reward collection.";
+            syncBattleMotionSetting(
+              overlay,
+              battleMotionEnabled(),
+              reduced.matches,
             );
+          }
+          syncMotion();
+          reduced.addEventListener("change", syncMotion, { signal });
+          lobbyMotion.addEventListener("change", () =>
+            setHomeMotion(lobbyMotion.checked),
+          );
+          battleMotion.addEventListener("change", () =>
+            setBattleMotion(battleMotion.checked),
+          );
+          const showFps =
+            overlay.querySelector<HTMLInputElement>("[data-show-fps]")!;
+          showFps.addEventListener(
+            "change",
+            () => setShowFps(showFps.checked),
+            {
+              signal,
+            },
+          );
+          bindCurrentFps(
+            overlay.querySelector<HTMLElement>("[data-settings-fps]")!,
+            signal,
+          );
           overlay
             .querySelector("[data-settings-account]")
             ?.addEventListener("click", () => {
@@ -458,16 +630,55 @@ export function startPlayerScreen(
       return;
     }
     if (title === "Forge" || title === "Inventory") {
-      showFacility(
-        title === "Inventory" ? "Bag" : "Forge",
-        openDialog,
-        facilityState,
-      );
+      showInventory(openDialog, title === "Forge" ? "Forge" : "Bag", {
+        load: async () => {
+          if (live) {
+            const [gear, home] = await Promise.all([
+              players.equipment(),
+              players.home(),
+            ]);
+            acceptHome(home.roster, home.economy);
+            return { gear, stacks: home.economy.inventory };
+          }
+          const stack = (itemCode: string, name: string, quantity: number) => ({
+            itemCode,
+            item: { name },
+            quantity,
+          });
+          return {
+            gear: await demoGear.list(),
+            stacks: [
+              stack(eggItemCode, "Rainbow Gacha Eggs", 120),
+              stack("MEMORY_SHARD", "Memory Shard", shopPreview.shards),
+              stack("IRON_ORE", "Iron Ore", shopPreview.materials.ore),
+              stack(
+                "CRYSTAL_SHARD",
+                "Crystal Shard",
+                shopPreview.materials.shard,
+              ),
+              stack(catalystCode, "Wild Drake Scale", demoGear.scales()),
+              stack(stoneCode, "Upgrade Stone", demoGear.stones()),
+            ],
+          };
+        },
+        enhance: async (id, level) => {
+          if (live) await players.enhance(id, level);
+          else demoGear.enhance(id, level);
+        },
+        dismantle: async (id) => {
+          if (live) {
+            await players.dismantle(id);
+            return;
+          }
+          const copy = (await demoGear.list()).find((item) => item.id === id)!;
+          demoGear.dismantle(id, salvageYield(copy.itemCode));
+        },
+      });
       return;
     }
     if (title === "Preview" || title === "First quest") {
       openDialog(
-        `<h2 id="g-dialog-title">${title === "Preview" ? "Preview" : "First light"}</h2><p>${title === "Preview" ? (live ? "Your companions and opening encounters are saved to your account. The forge and later encounters are in preview." : "Progress, pets and items are samples. Battles and upgrades are coming soon.") : "Sample quest · Explore Whispering Woods. Quest tracking and rewards are coming soon."}</p>`,
+        `<h2 id="g-dialog-title">${title === "Preview" ? "Preview" : "First light"}</h2><p>${title === "Preview" ? (live ? "Your companions, equipment and Forge upgrades are saved to your account." : "Try battles and Forge upgrades with this preview collection.") : "Sample quest · Explore Whispering Woods. Quest tracking and rewards are coming soon."}</p>`,
       );
       return;
     }
@@ -557,6 +768,9 @@ export function startPlayerScreen(
       returnToStage,
       enemySpeed,
       live ? players.wornEquipment : undefined,
+      returnToStage
+        ? undefined
+        : () => openSummon({ label: "Back to Pets", open: () => openTeam() }),
     );
   }
 
@@ -579,6 +793,8 @@ export function startPlayerScreen(
           : homeScreen());
     if (screen === "home") {
       refreshMailBadge();
+      showCalendarState();
+      document.addEventListener("visibilitychange", refreshCalendar);
       const scene = root.querySelector<HTMLElement>(".h-scene")!;
       const home = scene.closest<HTMLElement>(".h-home")!;
       const dock = home.querySelector<HTMLElement>(".h-dock")!;
@@ -588,8 +804,14 @@ export function startPlayerScreen(
         // The dock occupies the same grid row in both modes, even when it overlays the island.
         const height =
           dock.getBoundingClientRect().top - scene.getBoundingClientRect().top;
+        // Very tall windows use the island route: filling them with the wide
+        // panorama would crop interactive buildings at the sides.
         const layout =
-          scene.clientWidth >= 900 && height >= 520 ? "panorama" : "route";
+          scene.clientWidth >= 900 &&
+          scene.clientWidth / home.clientHeight >= 1.2 &&
+          height >= 520
+            ? "panorama"
+            : "route";
         if (home.dataset.layout === layout) return;
         if (home.dataset.layout === "route") homeScroll = scene.scrollTop;
         stopBridges?.();
@@ -609,6 +831,8 @@ export function startPlayerScreen(
       for (const element of [home, header, dock]) observer.observe(element);
       const stopAnimation = bindHomeAnimation(root);
       disposeHome = () => {
+        window.clearTimeout(resetTimer);
+        document.removeEventListener("visibilitychange", refreshCalendar);
         if (home.dataset.layout === "route") homeScroll = scene.scrollTop;
         observer.disconnect();
         stopAnimation();

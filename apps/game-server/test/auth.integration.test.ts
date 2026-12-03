@@ -80,16 +80,23 @@ test('daily gift, summons, mailbox and exchange are atomic across sessions', asy
   const created = await a.request(base + 'onboarding', 'POST', { playerName: 'Pet' + randomUUID().slice(0, 8) });
   const profileId = (await created.json()).user.player.id;
   const homes = await Promise.all([a, b].map(async browser => (await browser.request(base + 'home')).json()));
-  assert.deepEqual(homes.map(x => x.dailyGift.awarded).sort(), [0, 3]);
-  assert.ok(homes.every(x => x.economy.balances.PRISM_STONE === 3));
+  assert.ok(homes.every(x => x.economy.checkIn.canClaim && x.economy.balances.GOLD === 0 && x.economy.inventory.length === 0));
   const post = (browser: Browser, path: string, body: object) => browser.request(base + 'economy/' + path, 'POST', body);
+  const day = homes[0].economy.checkIn.gameDate;
+  const gifts = await Promise.all([a,b].map(async browser => (await post(browser, 'check-in/claim', { gameDate: day })).json()));
+  for (const gift of gifts) {
+    assert.deepEqual(gift.balances, { GOLD: 100 });
+    assert.equal(gift.inventory[0].itemCode, 'RAINBOW_GACHA_EGG');
+    assert.equal(gift.inventory[0].quantity, 10);
+    assert.equal(gift.checkIn.canClaim, false);
+  }
   const draw = { requestKey: randomUUID(), count: 10 };
   assert.equal((await post(a, 'summon', draw)).status, 409);
   const exchangeBody = { requestKey: randomUUID(), species: 'duskfox' };
   assert.equal((await post(a, 'exchange', exchangeBody)).status, 409);
   assert.equal(await db.ownedPet.count({ where: { profileId, species: 'duskfox' } }), 0);
   const mail = await db.playerMail.create({ data: { profileId, subject: 'Economy test', sourceKey: 'fixture',
-    attachments: { create: [{ position: 1, quantity: 107, currencyCode: 'PRISM_STONE' }, { position: 2, quantity: 200, itemCode: 'MEMORY_SHARD' }] } } });
+    attachments: { create: [{ position: 1, quantity: 100, itemCode: 'RAINBOW_GACHA_EGG' }, { position: 2, quantity: 200, itemCode: 'MEMORY_SHARD' }] } } });
   const outsider = new Browser(); const other = await register(outsider); await login(outsider, other.email);
   await outsider.request(base + 'onboarding', 'POST', { playerName: 'Alt' + randomUUID().slice(0, 8) });
   assert.equal((await post(outsider, 'mail/' + mail.id + '/claim', {})).status, 404);
@@ -105,7 +112,7 @@ test('daily gift, summons, mailbox and exchange are atomic across sessions', asy
   assert.equal((await post(a, 'exchange', {...exchangeBody, species:'frostshell'})).status, 409);
   // Make both guarantees due and both possible five-star results duplicates.
   await db.ownedPet.createMany({ data: ['auralis','noctyra'].map(species => ({ profileId, species, level: 4 })) });
-  await db.playerBannerState.create({ data: { profileId, bannerPool: 'prism-shrine', pullsSince5:49, pullsSince4Plus:9 } });
+  await db.playerBannerState.create({ data: { profileId, bannerPool: 'prism-shrine', pullsSince5:49, pullsSince4Plus:9, legacyFiveGuarantee:true } });
   const result = await Promise.all([a, b].map(async browser => (await post(browser, 'summon', draw)).json()));
   assert.deepEqual(result[0], result[1]);
   const pulls = result[0].pulls;
@@ -115,12 +122,13 @@ test('daily gift, summons, mailbox and exchange are atomic across sessions', asy
   const single = await Promise.all([a,b].map(browser => post(browser, 'summon', { requestKey: randomUUID(), count: 1 })));
   assert.deepEqual(single.map(r=>r.status).sort(), [200,409]);
   const home = await (await a.request(base + 'home')).json();
-  assert.equal(home.economy.balances.PRISM_STONE, 0); assert.equal(home.dailyGift.awarded, 0);
+  assert.deepEqual(home.economy.balances, { GOLD: 100 }); assert.equal(home.economy.checkIn.canClaim, false);
   assert.equal(home.roster.pets.find((pet:{species:string})=>pet.species===pulls[0].species).level, 4);
   const ledger = await (await a.request(base + 'economy/history')).json();
   assert.equal(ledger.length, 5);
   const entries: {itemCode:string|null; currencyCode:string|null; delta:number}[] = ledger.flatMap((t:{entries:unknown[]})=>t.entries);
-  assert.equal(entries.filter(e=>e.currencyCode==='PRISM_STONE').reduce((n,e)=>n+e.delta,0), 0);
+  assert.equal(entries.filter(e=>e.itemCode==='RAINBOW_GACHA_EGG').reduce((n,e)=>n+e.delta,0), 0);
+  assert.equal(entries.filter(e=>e.currencyCode==='GOLD').reduce((n,e)=>n+e.delta,0), 100);
   assert.equal(entries.filter(e=>e.itemCode==='MEMORY_SHARD').reduce((n,e)=>n+e.delta,0), home.economy.inventory[0].quantity);
 });
 

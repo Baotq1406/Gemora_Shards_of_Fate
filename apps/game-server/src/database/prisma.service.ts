@@ -22,9 +22,10 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   }
 
   async checkEconomySchema(): Promise<void> {
-    // LIMIT 0 verifies the economy relations without reading player records.
+    // Resolve version-specific columns so readiness catches unapplied economy migrations.
     await this.$queryRaw`
-      SELECT 1 FROM "PlayerWallet", "ItemDefinition", "InventoryStack", "EconomyTransaction",
+      SELECT "OwnedEquipment"."level", "DailyClaim"."cycleDay", "SummonPull"."itemCode", "PlayerBannerState"."legacyFiveGuarantee"
+      FROM "PlayerWallet", "ItemDefinition", "InventoryStack", "EconomyTransaction",
         "EquipmentDefinition", "OwnedEquipment", "BattleStart", "EconomyEntry", "DailyClaim", "PlayerBannerState", "SummonPull", "PlayerMail", "MailAttachment"
       WHERE false
       LIMIT 0

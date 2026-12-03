@@ -1,4 +1,39 @@
 import { test, expect } from "@playwright/test";
+
+test("PC island keeps building entrances reachable across screen sizes", async ({ browser, baseURL }) => {
+  for (const hasTouch of [false, true]) {
+    const context = await browser.newContext({ baseURL, hasTouch, viewport: { width: 1280, height: 720 } });
+    try {
+      const page = await context.newPage();
+      await page.goto("/?preview=home");
+      await expect(page.locator(".h-home")).toHaveAttribute("data-layout", "panorama");
+      const island = page.locator(".h-island");
+      if (hasTouch) {
+        await expect(island).toHaveCSS("background-image", /base-v4\.webp/);
+        await expect(page.locator(".h-bag img")).toBeVisible();
+        continue;
+      }
+      for (const [width, height] of [[1024, 768], [1280, 720], [1366, 768], [1915, 949], [1920, 1080], [2560, 1080], [3840, 1080]]) {
+        await page.setViewportSize({ width, height });
+        await expect(island).toHaveCSS("background-image", /base-v4\.webp/);
+        const plane = await island.boundingBox();
+        expect(plane.width / plane.height).toBeCloseTo(1671 / 941, 3);
+        await expect(page.locator(".h-arena .h-sign")).toContainText("Coming soon");
+        await expect(page.locator(".h-bag img")).toBeVisible();
+        const blocked = await page.locator(".h-landmark").evaluateAll(buttons => buttons.filter(button => {
+          const { x, y, width, height } = button.getBoundingClientRect();
+          const sign = button.querySelector(".h-sign").getBoundingClientRect();
+          return [[x + width / 2, y + height * .24], [sign.x + sign.width / 2, sign.y + sign.height / 2]]
+            .some(([px, py]) => !button.contains(document.elementFromPoint(px, py)));
+        }).map(button => button.dataset.info));
+        expect(blocked, `${width}x${height}`).toEqual([]);
+      }
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 test("landmarks, collection previews and bag to forge", async ({
   page,
 }, info) => {
@@ -23,7 +58,7 @@ test("landmarks, collection previews and bag to forge", async ({
   await expect(page.locator(".h-dock").getByRole("button")).toHaveText([
     "Shop",
     "Events",
-    "Mail",
+    "Summon",
     "Guide",
     "Bag",
   ]);
@@ -53,21 +88,17 @@ test("landmarks, collection previews and bag to forge", async ({
     page.getByRole("button", { name: "Pets", exact: true }),
   ).toBeFocused();
   await page.getByRole("button", { name: "Bag", exact: true }).click();
-  await page.getByRole("button", { name: "Materials", exact: true }).click();
-  await expect(page.locator(".h-collection button")).toHaveCount(2);
-  await expect(page.getByRole("button", { name: "Go to Forge" })).toHaveCount(
-    0,
-  );
-  await page.getByRole("button", { name: "Equipment", exact: true }).click();
-  await page.getByRole("button", { name: /Leafguard/ }).click();
+  await page.getByRole("button", { name: /^Items / }).click();
+  await expect(page.locator(".inventory-slot")).toHaveCount(30);
+  await expect(page.getByRole("button", { name: "Go to Forge" })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Equipment / }).click();
+  await page.getByRole("button", { name: "Ruby Lens" }).click();
   await page.getByRole("button", { name: "Go to Forge" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Forge", exact: true }),
-  ).toBeVisible();
-  await expect(page.locator(".h-detail h3")).toHaveText("Leafguard");
-  await expect(
-    page.getByRole("button", { name: "Upgrade", exact: true }),
-  ).toBeDisabled();
+  await expect(page.getByRole("heading", {name: "Forge", exact:true})).toBeVisible();
+  await expect(page.locator(".inventory-inspect h3")).toHaveText("Ruby Lens");
+  await page.getByRole("button", {name: "Dismantle", exact:true}).click();
+  await page.getByRole("button", {name: "Cancel", exact:true}).click();
+  await expect(page.getByRole("button", {name: "Ruby Lens", exact:true})).toHaveCount(1);
   await page.screenshot({ path: info.outputPath("home-forge-desktop.png") });
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Arena PvP", exact: true }).click();
@@ -92,13 +123,13 @@ test("landmarks, collection previews and bag to forge", async ({
   await expect(dock.getByRole("button")).toHaveText([
     "Shop",
     "Events",
-    "Mail",
+    "Summon",
     "Guide",
     "Bag",
   ]);
   for (const [label, feature] of [
-    ["Shop", "Shard Exchange"],
-    ["Events", "Daily login gift"],
+    ["Shop", "Shop"],
+    ["Events", "7-Day Check-in"],
   ]) {
     const tab = dock.getByRole("button", { name: label, exact: true });
     await tab.click();
@@ -107,7 +138,10 @@ test("landmarks, collection previews and bag to forge", async ({
     await dialog.getByRole("button", { name: "Close" }).click();
     await expect(tab).toBeFocused();
   }
-  await dock.getByRole("button", { name: "Mail", exact: true }).click();
+  await dock.getByRole("button", { name: "Summon", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Summon" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator(".map-tools").getByRole("button", { name: "Mail", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Mail" })).toContainText(
     "Your mailbox is empty in this preview.",
   );

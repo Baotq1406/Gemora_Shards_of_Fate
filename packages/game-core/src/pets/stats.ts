@@ -47,6 +47,14 @@ export type EquipmentBonus = {
   critDamageBp: number;
   dodgeRateBp: number;
 };
+/** Always scale the definition, never the already-rounded bonus from the prior level. */
+export function enhancedBonus(base: EquipmentBonus, level: number): EquipmentBonus {
+  const scaled = { ...base };
+  for (const stat of Object.keys(base) as (keyof EquipmentBonus)[]) {
+    scaled[stat] = Math.round(base[stat] * (10 + level) / 10);
+  }
+  return scaled;
+}
 export function combatStats(
   species: Species,
   gear: EquipmentBonus[] = [],

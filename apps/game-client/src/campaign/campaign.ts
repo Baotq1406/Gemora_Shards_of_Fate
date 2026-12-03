@@ -13,7 +13,8 @@ import {
 import type { Roster } from "../api/players";
 import { OPENING } from "@gemora/game-core/opening";
 import {
-  demoMap,
+  woodsDemoUrl,
+  woodsDemoExitUrl,
   woodsDemoActive,
   woodsEncounters,
   previewTeam,
@@ -46,13 +47,13 @@ const symbols: Record<string, string> = {
 };
 const icon = (name: string) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${symbols[name] || symbols.gem}</svg>`;
-function encounter(index: number, stage: number, extra = "") {
+function encounter(index: number, stage: number) {
   const realm = realms[index];
   const enemy = realm.enemies?.[stage];
   if (enemy) {
     return {
       name: enemy.name,
-      art: `<img class="d-enemy-sprite ${extra}" src="/art/enemies/${realm.id}/${enemy.sprite}.webp" alt="${enemy.name}" draggable="false">`,
+      art: `<img class="d-enemy-sprite" src="/art/enemies/${realm.id}/${enemy.sprite}.webp" alt="${enemy.name}" draggable="false">`,
     };
   }
   const kind = challengeKind(stage);
@@ -65,7 +66,7 @@ function encounter(index: number, stage: number, extra = "") {
   const positions = boss ? [0, 23, 46, 73, 100] : [0, 23.5, 47, 73.5, 100];
   return {
     name,
-    art: `<span class="d-dragon ${boss ? "is-boss-art" : ""} ${extra}" style="--dragon-position:${positions[index]}%" role="img" aria-label="${name}"></span>`,
+    art: `<span class="d-dragon ${boss ? "is-boss-art" : ""}" style="--dragon-position:${positions[index]}%" role="img" aria-label="${name}"></span>`,
   };
 }
 const points = [
@@ -95,7 +96,7 @@ const lockArt = () =>
   `<img class="d-island-lock" src="${art}island-lock-v1.webp" width="96" height="96" alt="" aria-hidden="true">`;
 function header(world: boolean, index = 0, roster?: Roster): string {
   const r = realms[index];
-  return `<header class="d-header${world ? " map-header" : ""}"><button class="d-back d-wood${world ? " map-control" : ""}" data-action="${world ? "home" : "world"}" aria-label="${world ? "Home" : "World map"}" title="${world ? "Home" : "World map"}">${icon("back")}</button><h1 tabindex="-1" ${world ? 'class="d-world-logo map-brand" aria-label="Adventure"' : ""}>${icon(world ? "gem" : r.id)} ${world ? "<span>GEMORA</span>" : r.name}</h1><div class="d-header-right${world ? " map-tools" : ""}">${!world && index === 0 && import.meta.env.DEV && !woodsDemoActive() ? `<a class="d-preview-pill" href="${demoMap}">Test all 10</a>` : ""}${world ? "" : woodsDemoActive() && index === 0 ? "Demo" : `<span class="d-compact-progress" aria-label="${regionCleared(index, roster?.openingCleared)} of 10 cleared">${regionCleared(index, roster?.openingCleared)}/10</span>`}${roster || (!world && index === 0 && woodsDemoActive()) ? "" : `<button class="d-preview-pill${world ? " map-control" : ""}" data-action="preview-info" aria-label="About this preview"><span class="map-control-label">Preview</span> ${icon("info")}</button>`}</div></header>`;
+  return `<header class="d-header${world ? " map-header" : ""}"><button class="d-back d-wood${world ? " map-control" : ""}" data-action="${world ? "home" : "world"}" aria-label="${world ? "Home" : "World map"}" title="${world ? "Home" : "World map"}">${icon("back")}</button><h1 tabindex="-1" ${world ? 'class="d-world-logo map-brand" aria-label="Adventure"' : ""}>${icon(world ? "gem" : r.id)} ${world ? "<span>GEMORA</span>" : r.name}</h1><div class="d-header-right${world ? " map-tools" : ""}">${!world && index === 0 && import.meta.env.DEV && !woodsDemoActive() ? `<a class="d-preview-pill" href="${woodsDemoUrl()}">Test all 10</a>` : ""}${woodsDemoActive() ? `<a class="d-preview-pill" href="${woodsDemoExitUrl()}">Exit demo</a>` : world ? "" : `<span class="d-compact-progress" aria-label="${regionCleared(index, roster?.openingCleared)} of 10 cleared">${regionCleared(index, roster?.openingCleared)}/10</span>`}${roster || (!world && index === 0 && woodsDemoActive()) ? "" : `<button class="d-preview-pill${world ? " map-control" : ""}" data-action="preview-info" aria-label="About this preview"><span class="map-control-label">Preview</span> ${icon("info")}</button>`}</div></header>`;
 }
 function worldMarkup(roster?: Roster): string {
   return `${header(true, 0, roster)}<section class="d-world d-layered-world" aria-label="World map"><div class="d-world-scene"><svg class="d-world-route" aria-hidden="true"><path/></svg><ol class="d-world-regions" aria-label="Elemental realms">${realms
@@ -185,7 +186,7 @@ function regionMarkup(index: number, roster?: Roster): string {
     .map((name, s) => {
       const status = statusFor(index, s, roster),
         kind = challengeKind(s);
-      return `<li style="--node-x:${points[s][0]}%;--node-y:${points[s][1]}%${woods ? `;--desktop-x:${woodsDesktopPoints[s][0]}%;--desktop-y:${woodsDesktopPoints[s][1]}%` : ""}"><button class="d-node ${status} ${kind.toLowerCase()}" data-stage="${s}" aria-label="${r.element} challenge ${s + 1}: ${name}, ${kind}, ${status}" aria-pressed="false">${s === 9 ? encounter(index, s, "d-boss-on-map").art : ""}<span class="d-node-gem">${icon(s === 9 ? "crown" : s === 3 || s === 7 ? "swords" : r.id)}<b>${s + 1}</b><i>${icon(status === "cleared" ? "check" : status === "locked" ? "lock" : "gem")}</i></span>${kind !== "Challenge" ? `<span class="d-kind-seal" aria-hidden="true">${icon(kind === "Boss" ? "crown" : "swords")}</span>` : ""}</button>${status === "next" ? '<img class="d-map-companion" src="/art/gemora-baby-dragon.webp" alt="" aria-hidden="true">' : ""}</li>`;
+      return `<li style="--node-x:${points[s][0]}%;--node-y:${points[s][1]}%${woods ? `;--desktop-x:${woodsDesktopPoints[s][0]}%;--desktop-y:${woodsDesktopPoints[s][1]}%` : ""}"><button class="d-node ${status} ${kind.toLowerCase()}" data-stage="${s}" aria-label="${r.element} challenge ${s + 1}: ${name}, ${kind}, ${status}" aria-pressed="false"><span class="d-node-gem">${icon(s === 9 ? "crown" : s === 3 || s === 7 ? "swords" : r.id)}<b>${s + 1}</b><i>${icon(status === "cleared" ? "check" : status === "locked" ? "lock" : "gem")}</i></span>${kind !== "Challenge" ? `<span class="d-kind-seal" aria-hidden="true">${icon(kind === "Boss" ? "crown" : "swords")}</span>` : ""}</button>${status === "next" ? '<img class="d-map-companion" src="/art/gemora-baby-dragon.webp" alt="" aria-hidden="true">' : ""}</li>`;
     })
     .join(
       "",
@@ -197,13 +198,13 @@ function detailMarkup(index: number, stage: number, roster?: Roster): string {
     status = statusFor(index, stage, roster);
   if (!roster && index === 0 && woodsDemoActive()) {
     const foe = woodsEncounters[stage];
-    return `<div class="d-dialog-top" style="--realm-color:${r.color};background-image:url('${art}nature.webp')"><span class="d-ribbon">${kind} ${stage + 1}/10</span>${encounter(index, stage).art}<span class="d-encounter-badge">${foe.enemy}</span></div><div class="d-dialog-body"><h2 id="d-detail-title">${foe.title}</h2><p>${foe.hp} HP · ${foe.atk} ATK</p><p>${foe.hint}</p><div class="d-team-slots" aria-label="Your party">${previewTeam()
+    return `<div class="d-dialog-top" style="--realm-color:${r.color};background-image:url('${art}nature.webp')"><span class="d-ribbon">${kind} ${stage + 1}/10</span>${encounter(index, stage).art}<span class="d-encounter-badge">${foe.enemy}</span></div><div class="d-dialog-body"><h2 id="d-detail-title">${foe.title}</h2><p>${foe.hp} HP · ${foe.atk} ATK</p><p>${foe.hint}</p><p class="d-scale-drop"><img src="/art/items/wild-drake-scale.webp" alt="" width="24" height="24"> Victory reward · 1 Wild Drake Scale</p><div class="d-team-slots" aria-label="Your party">${previewTeam()
       .map(
         (id) => `<img src="${petArt(id)}" width="46" height="46" alt="${id}">`,
       )
       .join(
         "",
-      )}<button class="d-wood" data-edit-team>Edit team</button></div><a class="d-gold d-battle" href="${demoMap}&battle=${stage + 1}">Play demo</a></div>`;
+      )}<button class="d-wood" data-edit-team>Edit team</button></div><a class="d-gold d-battle" href="${woodsDemoUrl()}&battle=${stage + 1}">Play demo</a></div>`;
   }
   if (roster && index === 0) {
     const opening = OPENING[stage];
@@ -215,13 +216,13 @@ function detailMarkup(index: number, stage: number, roster?: Roster): string {
           : "",
       )
       .join("");
-    return `<div class="d-dialog-top" style="--realm-color:${r.color};background-image:url('${art}${r.id}.webp')"><span class="d-ribbon">${kind} ${stage + 1}/10</span>${encounter(index, stage).art}<span class="d-encounter-badge">${icon(opening.element)} ${opening.enemy}</span></div><div class="d-dialog-body"><h2 id="d-detail-title">${opening.title}</h2><p>${opening.hp} HP · ${opening.atk} ATK</p><p>${opening.hint}</p><div class="d-team-slots" aria-label="Your party">${party}<button data-edit-team class="d-wood">Edit team</button></div>${status === "locked" ? `<p>Clear ${r.challenges[stage - 1]} to unlock.</p>` : `<a class="d-gold d-battle" href="/campaign?realm=${r.id}&battle=${stage + 1}">${icon("swords")} ${status === "cleared" ? "Replay" : "Play"}</a>`}</div>`;
+    return `<div class="d-dialog-top" style="--realm-color:${r.color};background-image:url('${art}${r.id}.webp')"><span class="d-ribbon">${kind} ${stage + 1}/10</span>${encounter(index, stage).art}<span class="d-encounter-badge">${icon(opening.element)} ${opening.enemy}</span></div><div class="d-dialog-body"><h2 id="d-detail-title">${opening.title}</h2><p>${opening.hp} HP · ${opening.atk} ATK</p><p>${opening.hint}</p><p class="d-scale-drop"><img src="/art/items/wild-drake-scale.webp" alt="" width="24" height="24"> Victory reward · 1 Wild Drake Scale</p><div class="d-team-slots" aria-label="Your party">${party}<button data-edit-team class="d-wood">Edit team</button></div>${status === "locked" ? `<p>Clear ${r.challenges[stage - 1]} to unlock.</p>` : `<a class="d-gold d-battle" href="/campaign?realm=${r.id}&battle=${stage + 1}">${icon("swords")} ${status === "cleared" ? "Replay" : "Play"}</a>`}</div>`;
   }
   const enemy = encounter(index, stage);
   const unlock = !regionOpen(index)
     ? `Defeat ${realms[index - 1].boss} to unlock.`
     : `Clear challenge ${stage} to unlock.`;
-  return `<div class="d-dialog-top" style="--realm-color:${r.color};background-image:linear-gradient(0deg,#153d3ab0,transparent),url('${art}${r.id}.webp')"><span class="d-ribbon">${kind} ${String(stage + 1).padStart(2, "0")}/10</span>${enemy.art}<span class="d-encounter-badge">${icon(r.id)} ${enemy.name}</span></div><div class="d-dialog-body"><h2 id="d-detail-title">${r.challenges[stage]}</h2><div class="d-rewards"><button data-resource="gold" aria-label="${100 + index * 50 + stage * 20} Gold, sample reward" title="Gold"><b class="d-coin">G</b><strong>${100 + index * 50 + stage * 20}</strong></button><button data-resource="exp" aria-label="${30 + stage * 10} Hero EXP, sample reward" title="Hero EXP">${icon("spark")}<strong>${30 + stage * 10}</strong></button><button data-resource="shard" aria-label="First clear: one crystal shard, ${status === "cleared" ? "already claimed in sample" : "sample reward"}" title="First clear · Crystal shard">${icon("gem")}<strong>${status === "cleared" ? icon("check") : "×1"}</strong></button></div><p class="d-resource-help" role="status"></p><div class="d-team-slots" aria-label="Party selection unavailable"><i aria-label="Empty party slot">+</i><i aria-label="Empty party slot">+</i><i aria-label="Empty party slot">+</i></div>${status === "locked" ? `<p class="d-unlock">${icon("lock")} ${unlock}</p>` : ""}<button class="d-gold d-battle" disabled>${icon(status === "locked" ? "lock" : "swords")} ${status === "locked" ? "Locked" : status === "cleared" ? "Replay" : "Play"}</button><p class="d-dialog-note">Battles coming soon</p></div>`;
+  return `<div class="d-dialog-top" style="--realm-color:${r.color};background-image:linear-gradient(0deg,#153d3ab0,transparent),url('${art}${r.id}.webp')"><span class="d-ribbon">${kind} ${String(stage + 1).padStart(2, "0")}/10</span>${enemy.art}<span class="d-encounter-badge">${icon(r.id)} ${enemy.name}</span></div><div class="d-dialog-body"><h2 id="d-detail-title">${r.challenges[stage]}</h2><div class="d-rewards"><button data-resource="gold" aria-label="${100 + index * 50 + stage * 20} Gold, sample reward" title="Gold"><img src="/art/items/gold-coin.webp" width="24" height="24" alt=""><strong>${100 + index * 50 + stage * 20}</strong></button><button data-resource="exp" aria-label="${30 + stage * 10} Hero EXP, sample reward" title="Hero EXP">${icon("spark")}<strong>${30 + stage * 10}</strong></button><button data-resource="shard" aria-label="First clear: one crystal shard, ${status === "cleared" ? "already claimed in sample" : "sample reward"}" title="First clear · Crystal shard"><img src="/art/items/crystal-shard.webp" width="24" height="24" alt=""><strong>${status === "cleared" ? icon("check") : "×1"}</strong></button></div><p class="d-resource-help" role="status"></p><div class="d-team-slots" aria-label="Party selection unavailable"><i aria-label="Empty party slot">+</i><i aria-label="Empty party slot">+</i><i aria-label="Empty party slot">+</i></div>${status === "locked" ? `<p class="d-unlock">${icon("lock")} ${unlock}</p>` : ""}<button class="d-gold d-battle" disabled>${icon(status === "locked" ? "lock" : "swords")} ${status === "locked" ? "Locked" : status === "cleared" ? "Replay" : "Play"}</button><p class="d-dialog-note">Battles coming soon</p></div>`;
 }
 function lockedMarkup(
   index: number,

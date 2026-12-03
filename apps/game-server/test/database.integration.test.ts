@@ -8,9 +8,10 @@ import { ServiceUnavailableException } from "@nestjs/common";
 import { AppModule } from "../src/app.module.js";
 import { PrismaService } from "../src/database/prisma.service.js";
 import { HealthController } from "../src/health.controller.js";
-import { gameDate } from "../src/players/economy.js";
+import { checkInStatus, gameDate } from "../src/players/check-in.js";
+import { claimCheckIn, dismantle, enhance, grantVictoryScale, summon } from "../src/players/economy.js";
 
-test("daily login rolls over at midnight in Vietnam", () => {
+test("check-in rolls over at midnight in Vietnam", () => {
   assert.equal(gameDate(new Date("2026-11-26T16:59:59.999Z")).toISOString().slice(0,10), "2026-11-26");
   assert.equal(gameDate(new Date("2026-11-26T17:00:00Z")).toISOString().slice(0,10), "2026-11-27");
 });
@@ -31,6 +32,39 @@ function fixture() {
     profile: { create: { displayName: "Database Test" } },
   };
 }
+
+test("seven consecutive claims credit 90 eggs and 900 gold, then a gap resets the next claim", async (t) => {
+  const first = Date.parse("2026-12-01T16:59:59.500Z");
+  t.mock.timers.enable({ apis: ["Date"], now: first });
+  await assert.rejects(prisma.$transaction(async tx => {
+    const { profile } = await tx.user.create({ data: fixture(), include: { profile: true } });
+    const id = profile!.id;
+    for (let day = 1; day <= 7; day++) {
+      const now = day === 1 ? first : first + 500 + (day - 2) * 86_400_000;
+      t.mock.timers.setTime(now);
+      const before = await checkInStatus(tx, id);
+      assert.equal(before.claimedDays, day - 1);
+      assert.equal(before.canClaim, true);
+      const result = await claimCheckIn(tx, id, before.gameDate);
+      assert.equal(result.checkIn.claimedDays, day);
+      assert.equal(result.checkIn.canClaim, false);
+      assert.equal(result.balances.GOLD, day === 7 ? 900 : day * 100);
+      assert.equal(result.inventory[0]?.quantity, day === 7 ? 90 : day * 10);
+    }
+    const last = await checkInStatus(tx, id);
+    t.mock.timers.setTime(Date.parse(last.nextResetAt));
+    const next = await checkInStatus(tx, id);
+    assert.equal(next.claimedDays, 0);
+    assert.equal(next.canClaim, true);
+    await assert.rejects(claimCheckIn(tx, id, last.gameDate), /day has changed/);
+    await claimCheckIn(tx, id, next.gameDate);
+    t.mock.timers.setTime(Date.parse(next.nextResetAt) + 86_400_000);
+    const afterGap = await checkInStatus(tx, id);
+    assert.equal(afterGap.claimedDays, 0);
+    assert.equal((await claimCheckIn(tx, id, afterGap.gameDate)).balances.GOLD, 1100);
+    throw rollback;
+  }, { timeout: 15000 }), (error: unknown) => error === rollback);
+});
 
 test("create account/profile/session, defaults and cascading ownership", async () => {
   await assert.rejects(prisma.$transaction(async (tx) => {
@@ -167,4 +201,58 @@ test("readiness failure returns 503 without leaking driver details", async () =>
     assert.ok(!error.message.includes("secret-connection-string"));
     return true;
   });
+});
+
+test("a full equipment bag rejects summons before charging, and a dismantle replay grants stones once", async () => {
+  await assert.rejects(prisma.$transaction(async tx => {
+    const {profile} = await tx.user.create({data: fixture(), include: {profile:true}});
+    const profileId = profile!.id;
+    const itemCode = "WIND_FEATHER";
+    await tx.ownedEquipment.createMany({data: Array.from({length:30}, () => ({profileId, itemCode}))});
+    const eggCode = "RAINBOW_GACHA_EGG";
+    await tx.inventoryStack.create({data: {profileId,itemCode:eggCode,quantity:100}});
+    await assert.rejects(summon(tx, profileId, randomUUID(), 1), /Dismantle equipment/);
+    const eggs = await tx.inventoryStack.findUniqueOrThrow({where:{profileId_itemCode:{profileId,itemCode:eggCode}}});
+    assert.equal(eggs.quantity,100);
+    assert.equal(await tx.playerBannerState.count({where:{profileId}}),0);
+    const copy = await tx.ownedEquipment.findFirstOrThrow({where:{profileId}});
+    const first = await dismantle(tx,profileId,copy.id);
+    const replay = await dismantle(tx,profileId,copy.id);
+    assert.equal(replay.id,first.id);
+    assert.equal(await tx.ownedEquipment.count({where:{profileId}}),29);
+    assert.equal((await tx.inventoryStack.findFirstOrThrow({where:{profileId,itemCode:"UPGRADE_STONE"}})).quantity,1);
+    await assert.rejects(summon(tx, profileId, randomUUID(), 10), /10 free slots/);
+    throw rollback;
+  }), (error:unknown) => error === rollback);
+});
+
+test("enhancement consumes 45 stones and three PvE scales across nine levels, independently per copy", async () => {
+  const created = await prisma.user.create({ data: fixture(), include: {profile:true} });
+  const profileId = created.profile!.id;
+  try {
+    const gear = {profileId, itemCode:"FANG_CHARM"};
+    const copy = await prisma.ownedEquipment.create({data:gear});
+    const other = await prisma.ownedEquipment.create({data:gear});
+    const stack = (itemCode:string) => ({profileId_itemCode:{profileId,itemCode}});
+    await prisma.inventoryStack.create({data:{profileId,itemCode:"UPGRADE_STONE",quantity:45}});
+    for (let level=0; level<9; level++) {
+      const upgrade = () => prisma.$transaction(tx => enhance(tx,profileId,copy.id,level));
+      if ([2,5,8].includes(level)) {
+        const before = await prisma.inventoryStack.findUniqueOrThrow({where:stack("UPGRADE_STONE")});
+        await assert.rejects(upgrade(),/Not enough items/);
+        assert.equal((await prisma.inventoryStack.findUniqueOrThrow({where:stack("UPGRADE_STONE")})).quantity,before.quantity);
+        const ticket = randomUUID();
+        const drop = () => prisma.$transaction(tx => grantVictoryScale(tx,profileId,ticket,1));
+        const [a,b] = await Promise.all([drop(),drop()]);
+        assert.equal(a.id,b.id);
+      }
+      const [a,b] = await Promise.all([upgrade(),upgrade()]);
+      assert.equal(a.id,b.id);
+    }
+    assert.equal((await prisma.ownedEquipment.findUniqueOrThrow({where:{id:copy.id}})).level,9);
+    assert.equal((await prisma.ownedEquipment.findUniqueOrThrow({where:{id:other.id}})).level,0);
+    for (const code of ["UPGRADE_STONE","WILD_DRAKE_SCALE"])
+      assert.equal((await prisma.inventoryStack.findUniqueOrThrow({where:stack(code)})).quantity,0);
+    await assert.rejects(prisma.$transaction(tx => enhance(tx,profileId,copy.id,9)),/reached \+9/);
+  } finally { await prisma.user.delete({where:{id:created.id}}); }
 });

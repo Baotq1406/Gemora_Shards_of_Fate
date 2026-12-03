@@ -1,0 +1,79 @@
+/** Item identity and amounts shared by the server and the signed-out calendar preview. */
+export const eggItemCode = "RAINBOW_GACHA_EGG";
+export const eggsPerSummon = 10;
+export const shrinePool = {
+  3: ["emberhorn","coralfin","leafwing","glimwing"],
+  4: ["ashclaw","frostshell","thornpaw","duskfox"],
+  5: ["auralis","noctyra"],
+} as const;
+export const shrineRules = { fourWithin: 10, fiveWithin: 80 } as const;
+export const shrineEquipment = {
+  3: ["VITAL_SEED", "WIND_FEATHER"],
+  4: ["FANG_CHARM", "RUBY_LENS"],
+  5: ["PRISM_RELIC"],
+} as const;
+
+export const bagCapacity = 30;
+export const catalystCode = "WILD_DRAKE_SCALE";
+export const maxGearLevel = 9;
+/** Costs use the destination level. A capped copy has no next recipe. */
+export function upgradeRecipe(level: number) {
+  if (!Number.isInteger(level) || level < 0 || level >= maxGearLevel) return null;
+  const next = level + 1;
+  return { next, stones: next, scales: next % 3 === 0 ? 1 : 0 };
+}
+export const stoneCode = "UPGRADE_STONE";
+
+/** Worn copies live on the pet. Existing over-capacity bags can shrink or swap. */
+export function equipmentRoomError(used: number, incoming: number) {
+  if (incoming <= 0 || used + incoming <= bagCapacity) return "";
+  return `Equipment bag needs ${incoming} free slot${incoming === 1 ? "" : "s"} (${used}/${bagCapacity} used). Dismantle equipment at the Forge to make room.`;
+}
+
+export function equipmentStars(itemCode: string) {
+  const code = itemCode.toUpperCase().replace(/ /g, "_");
+  return ([3, 4, 5] as const).find(tier => (shrineEquipment[tier] as readonly string[]).includes(code));
+}
+
+// Preview quotes and persisted grants use the same rarity table.
+const dismantleStones = { 3: 1, 4: 3, 5: 9 } as const;
+export function salvageYield(itemCode: string) {
+  const stars = equipmentStars(itemCode);
+  return stars ? dismantleStones[stars] : 0;
+}
+
+// Base chances per pull. Only the hard dragon guarantee overrides the split within a tier.
+export const shrineRates = {
+  3: { dragon: 29.5, equipment: 59.6 },
+  4: { dragon: 6, equipment: 4 },
+  5: { dragon: 0.3, equipment: 0.6 },
+} as const;
+
+// One ticket is 0.1 percentage point. RNG bounds must be integers even for decimal rates.
+export function shrineTierTickets(stars: keyof typeof shrineRates) {
+  const { dragon, equipment } = shrineRates[stars];
+  return Math.round(dragon * 10) + Math.round(equipment * 10);
+}
+export function drawShrineReward(sinceFour: number, sinceFive: number, fiveLimit: number, randomInt: (limit: number) => number) {
+  const roll = randomInt(1000);
+  const dragonDue = sinceFive >= fiveLimit - 1;
+  const five = shrineTierTickets(5);
+  const four = shrineTierTickets(4);
+  const stars = dragonDue || roll < five ? 5
+    : sinceFour >= shrineRules.fourWithin - 1 || roll < five + four ? 4 : 3;
+  const rates = shrineRates[stars];
+  if (!dragonDue && randomInt(shrineTierTickets(stars)) >= Math.round(rates.dragon * 10)) {
+    const items = shrineEquipment[stars];
+    return { stars, itemCode: items[randomInt(items.length)]! } as const;
+  }
+  const dragons = shrinePool[stars];
+  return { stars, species: dragons[randomInt(dragons.length)]! } as const;
+}
+
+/** Gear at any rarity advances the dragon counter, including during the legacy 50-pull cycle. */
+export function resetsDragonGuarantee(reward: ReturnType<typeof drawShrineReward>) {
+  return reward.stars === 5 && reward.species !== undefined;
+}
+export const checkInRewards = Array.from({ length: 7 }, (_, day) =>
+  day === 6 ? { eggs: 30, gold: 300 } : { eggs: 10, gold: 100 },
+);

@@ -88,7 +88,10 @@ for (const renderer of ["dom", "pixi"]) {
     expect(await page.evaluate(() => window.stableManaNode.isConnected)).toBe(
       true,
     );
-    await page.locator("[data-motion]").click();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    const settings = page.getByRole("dialog", { name: "Settings" });
+    await settings.getByRole("checkbox", { name: "Battle motion" }).uncheck();
+    await settings.getByRole("button", { name: "Close", exact: true }).click();
     await expect(board).toHaveAttribute("aria-busy", "false");
     expect(await page.evaluate(() => window.payoutsSeen)).toBe(0);
     const actual = await page

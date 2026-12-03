@@ -6,7 +6,7 @@ Bản thiết kế ngày 19/11/2026. Yêu cầu đã chốt gồm rồng khởi 
 
 - Tạo hồ sơ sẽ nhận Gem cấp 1. Vào **Team** để xem đội đang ra trận, **Monsters** để xem bộ sưu tập, **Guide** để tra sát thương ở cả hai chiều. Hồ sơ cũ được cấp bù tự động.
 - Trong **Adventure → Whispering Woods**, thắng **First footprints** để Lá gia nhập. Sang **Mossy clearing**, đổi từ Gem sang Lá trước khi ghép kiếm để thấy sát thương đổi từ ×1 thành ×1,25 trước Brookbell Frog hệ Nước. Hai thử thách lưu tiến trình theo tài khoản.
-- Gem dùng **Crystal Tap** (40 mana, 160% ATK) và **Crystal Rush** (100 Nộ đội, 320% ATK). Hai đòn đều mang hệ Thường. Phòng tập cho chọn Gem và chỉnh hệ hình nhân. Tạo hình Gem và kẻ địch dùng các bản WebP hiện có.
+- Gem dùng **Crystal Guard** (40 mana, một lần mỗi lượt): nhận **50 giáp** và tăng **35% sát thương đòn đánh thường kế tiếp**. Giáp còn lại và hiệu ứng tăng đòn đánh gắn với Gem, giữ qua lượt và khi đổi pet. Dùng lại hồi phần giáp của skill lên 50 và làm mới hiệu ứng +35%, không cộng dồn. Giáp vẫn bị tiêu hao khi chịu sát thương; giáp tạm từ ngọc/đồng đội chịu sát thương trước và vẫn hết hạn theo luật cũ. Toàn bộ ngọc kiếm thu được sau cascade tạo một đòn đánh, dùng hiệu ứng +35% đúng một lần trước khi tính chí mạng, hệ và DEF. Ghép loại ngọc khác, đổi pet hoặc dùng Ultimate không tiêu thụ hiệu ứng này. **Crystal Rush** giữ nguyên (100 Nộ đội, 320% ATK, hệ Thường). Phòng tập cho chọn Gem và chỉnh hệ hình nhân. Tạo hình Gem và kẻ địch dùng các bản WebP hiện có. Cập nhật skill ngày 01/12/2026.
 - Máy chủ kiểm tra lại chuỗi nước đi theo bàn cờ của màn chơi trước khi ghi chiến thắng và phần thưởng. Người chơi có thể thử lưu lại nếu mất kết nối ở màn chiến thắng. Các cuộc chạm trán tiếp theo thuộc phần chiến dịch mở rộng.
 
 ## Nhận Gem ở đầu game

@@ -33,14 +33,14 @@ test('companion atlas follows rendered pixels and releases backgrounds when disa
     const context = await browser.newContext({ viewport: { width: 1440, height: 960 }, deviceScaleFactor: dpr });
     const page = await context.newPage();
     await page.goto('/?preview=home');
-    await expect(page.locator('[data-companion][data-ready]')).toHaveCount(4);
+    await expect(page.locator('[data-companion="crystal"]')).toHaveAttribute('data-ready', 'true');
     const wrong = await page.locator('[data-companion]').evaluateAll(pets => pets.filter(pet => {
       const small = pet.getBoundingClientRect().width * devicePixelRatio <= 128;
       return pet.querySelector('.h-pet-sprite').style.backgroundImage.includes('-small.webp') !== small;
     }).map(pet => pet.dataset.companion));
     expect(wrong).toEqual([]);
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await page.getByRole('checkbox', { name: /Creature animations/ }).uncheck();
+    await page.getByRole('checkbox', { name: /Lobby animations/ }).uncheck();
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-companion][data-ready]')).toHaveCount(0);
     expect(await page.locator('.h-pet-sprite').evaluateAll(sprites => sprites.every(sprite => !sprite.style.backgroundImage))).toBe(true);

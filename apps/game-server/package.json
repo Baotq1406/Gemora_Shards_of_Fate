@@ -8,6 +8,7 @@
   },
   "scripts": {
     "test:docs": "tsx --test test/api-docs.test.ts",
+    "test:admin": "tsx --test test/admin-players.integration.test.ts",
     "dev": "tsx watch src/index.ts",
     "build": "prisma generate && tsc -p tsconfig.json",
     "start": "node dist/src/index.js",
@@ -20,6 +21,7 @@
     "db:status": "prisma migrate status",
     "db:check": "tsx scripts/check-db.ts",
     "admin:create": "tsx scripts/create-admin.ts",
+    "admin:prepare-players": "tsx scripts/prepare-admin-players.ts",
     "test:db": "tsx --test test/database.integration.test.ts test/onboarding.database.test.mjs",
     "test:auth": "tsx --test test/auth.integration.test.ts test/google.provider.test.ts"
   },

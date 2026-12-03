@@ -1,9 +1,10 @@
 export const SPECIES_SKILLS = {
   gem: {
     normal: {
-      name: "Crystal Tap",
-      power: 1.6,
-      description: "Deal 160% ATK to the selected target.",
+      name: "Crystal Guard",
+      guard: 50,
+      nextAttackMultiplier: 1.35,
+      description: "Gain 50 shield and empower Gem's next basic attack by 35%. Both persist through turns and switching. Recasting refreshes them without stacking; shield is consumed by damage.",
     },
     ultimate: {
       name: "Crystal Rush",

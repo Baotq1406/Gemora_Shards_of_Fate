@@ -1,0 +1,116 @@
+<div class="prism-shrine">
+  <section class="shop" lang="en" aria-label="Prism Shrine">
+    <header class="head">
+      <div class="brand">
+        <i class="prism" aria-hidden="true"></i
+        ><span id="g-dialog-title">Summon</span>
+      </div>
+      <div class="wallet" aria-label="Wallet">
+        <span
+          ><img
+            src="/art/items/rainbow-gacha-egg.webp"
+            alt="Rainbow Gacha Eggs"
+          /><b id="balance">–</b></span
+        ><span
+          ><img src="/art/items/gold-coin.webp" alt="Gold" /><b data-gold
+            >–</b
+          ></span
+        >
+      </div>
+      <button class="close" data-close aria-label="Close Summon">×</button>
+    </header>
+    <div class="hero">
+      <div class="copy">
+        <div class="kind">Permanent summon</div>
+        <h1>Prism <em>Shrine</em></h1>
+        <div class="pool">
+          <span>Pet preview</span>
+          <button
+            type="button"
+            class="rotation-toggle"
+            data-action="rotation"
+            aria-label="Pause pet slideshow"
+          >
+            Pause
+          </button>
+        </div>
+      </div>
+      <div class="art">
+        <div class="portal">
+          <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
+            <path class="ring-orbit" d="M-2.4 82A104 104 0 0 1 202.4 82M202.4 118A104 104 0 0 1-2.4 118" />
+            <path class="ring-band" d="M1.8 81A100 100 0 0 1 198.2 81M198.2 119A100 100 0 0 1 1.8 119" />
+            <path class="ring-crest" d="m100-6 6 6-6 6-6-6Zm0 200 6 6-6 6-6-6Z" />
+            <path class="ring-jewel" d="m100-3 3 3-3 3-3-3Zm0 200 3 3-3 3-3-3Z" />
+            <path class="ring-side left" d="M3 76A100 100 0 0 0 1.3 84M1.3 116A100 100 0 0 0 3 124" />
+            <path class="ring-side right" d="M3 76A100 100 0 0 0 1.3 84M1.3 116A100 100 0 0 0 3 124" transform="translate(200 0) scale(-1 1)" />
+          </svg>
+          <i class="spark a" aria-hidden="true"></i>
+          <i class="spark b" aria-hidden="true"></i>
+          <i class="spark c" aria-hidden="true"></i>
+          <i class="spark d" aria-hidden="true"></i>
+          <img
+            class="hero-pet"
+            src="/art/companions/leaf-v1.webp"
+            alt="Leafwing"
+            draggable="false"
+          />
+          <button
+            type="button"
+            class="pet-arc previous"
+            data-action="previous-pet"
+            aria-label="Previous pet"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m15 5-7 7 7 7" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="pet-arc next"
+            data-action="next-pet"
+            aria-label="Next pet"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m9 5 7 7-7 7" />
+            </svg>
+          </button>
+        </div>
+        <div class="identity" aria-live="polite">
+          <p>
+            <strong id="pet-name">Leafwing</strong
+            ><span id="element">Nature</span>
+          </p>
+          <span class="stars" aria-label="3 stars">★★★</span>
+        </div>
+      </div>
+    </div>
+    <div class="dock">
+      <div class="guarantees">
+        <h2>Guaranteed within</h2>
+        <div class="meters"></div>
+      </div>
+      <div class="pulls">
+        <button class="pull" data-action="one">
+          <strong>Summon ×1</strong
+          ><span
+            ><img src="/art/items/rainbow-gacha-egg.webp" alt="Eggs" />10</span
+          >
+        </button>
+        <button class="pull ten" data-action="ten">
+          <strong>Summon ×10</strong
+          ><span
+            ><img src="/art/items/rainbow-gacha-egg.webp" alt="Eggs" />100</span
+          >
+        </button>
+      </div>
+      <nav class="more" aria-label="Summon information">
+        <button class="text-btn" data-action="rates">Rates</button
+        ><button class="text-btn" data-action="history">History</button
+        ><button class="text-btn" data-action="exchange">Shard Exchange</button>
+      </nav>
+      <div class="hint" role="status"></div>
+    </div>
+  </section>
+  <section class="shrine-detail" hidden></section>
+</div>

@@ -1,5 +1,11 @@
 # Xem và thử API bằng Swagger
 
+PvE cấp seed ngẫu nhiên qua `POST /api/v1/players/me/opening/start` cùng `battleId`, `team` và `builds`. Server lưu seed ban đầu trong snapshot JSON `BattleStart.team` để phát lại các nước đi khi xác nhận chiến thắng. Ticket cũ thiếu seed dùng seed của màn. Reset và Retry tạo ticket mới.
+
+## Tài sản và điểm danh
+
+Dữ liệu sảnh từ `GET /api/v1/players/me/home` trả về `economy.balances.GOLD`, các chồng vật phẩm trong `economy.inventory` và lịch `economy.checkIn`. Để nhận quà, gửi `POST /api/v1/players/me/economy/check-in/claim` với `gameDate` của lịch đang xem. Server trả về cùng cấu trúc economy sau khi ghi nhận. Yêu cầu lặp trong ngày trả về số dư hiện tại. Lịch đã sang ngày khác trả về mã 409 `CHECKIN_DATE_CHANGED`. Triệu hồi x1/x10 trừ 10/100 vật phẩm `RAINBOW_GACHA_EGG`.
+
 ## Khởi chạy
 
 Sau khi cài dependencies (`.\npm-local.cmd ci`) và thiết lập database theo [hướng dẫn backend](../../apps/game-server/README.md), chạy từ gốc dự án trong hai cửa sổ:
@@ -14,7 +20,7 @@ Sau khi cài dependencies (`.\npm-local.cmd ci`) và thiết lập database theo
 
 Mở **http://localhost:8080/api/docs**. Tài liệu OpenAPI JSON: **http://localhost:8080/api/docs-json** (có thể import vào công cụ API khác).
 
-Trang này liệt kê 13 API hiện có, chia thành Health (2), Auth (8), Players (3). Chọn API → **Try it out** → nhập JSON → **Execute**. Phản hồi hiển thị mã HTTP, dữ liệu và thời gian xử lý.
+Trang này liệt kê API theo các nhóm Health, Auth, Players, Economy và Admin. Chọn API → **Try it out** → nhập JSON → **Execute**. Phản hồi hiển thị mã HTTP, dữ liệu và thời gian xử lý.
 
 **Execute gọi backend thật và có thể lưu dữ liệu.** Dùng tài khoản thử; kiểm thử tự động phải dùng database riêng có tên kết thúc `_test`.
 
@@ -30,6 +36,10 @@ Trang này liệt kê 13 API hiện có, chia thành Health (2), Auth (8), Playe
 8. `POST /api/v1/auth/logout`: gửi `{}`, nhận 204. Gọi lại `/auth/me` sẽ nhận 401.
 
 Trang Swagger và game dùng chung cookie trong cùng trình duyệt. Đăng nhập/đăng xuất ở Swagger cũng tác động đến phiên của game.
+
+## Tra cứu quản trị
+
+Các endpoint `GET /api/v1/admin/players` và `GET /api/v1/admin/players/{userId}` yêu cầu phiên ADMIN. Danh sách hỗ trợ q, status, character và cursor. Hồ sơ dùng UUID của User, đọc trực tiếp tài khoản và tài sản đã lưu. Xem [hợp đồng và tài khoản kiểm thử](../admin/ADMIN_PLAYERS_DATA_CONTRACT.md).
 
 ## Origin và Google
 

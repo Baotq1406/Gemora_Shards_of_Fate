@@ -153,6 +153,9 @@ function renderLanding(): void {
     game.mount(identity, () =>
       startPlayerScreen(destination, {
         player: user.player,
+        demoCheckIn:
+          !!demoLogin &&
+          user.email.toLowerCase() === demoLogin.email.toLowerCase(),
         justCreated,
         roster: homeData?.roster,
         economy: homeData?.economy,

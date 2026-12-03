@@ -77,6 +77,10 @@ Các đường dẫn dưới đây dùng tiền tố `/api/v1`. Đây là API đ
 
 ## 6. Lịch triển khai
 
+Ngày 1 có [kế hoạch chi tiết cho Players và Player profile](ADMIN_PLAYER_LOOKUP_AND_PROFILE_PLAN.md), gồm quy tắc tìm kiếm, hai API và ca kiểm thử hồ sơ chỉ đọc.
+
+Khi viết mã, đặt các trang Players, Transactions và Audit log trong `apps/admin-dashboard/src/pages/`, panel hồ sơ trong `panels/`. Truy vấn và lệnh quản trị thuộc `apps/game-server/src/admin/`. Phần thu hồi và xác minh phiên thuộc `auth/`. Game client gửi heartbeat qua `src/api/` và gắn vòng đời gửi với trạng thái đăng nhập, bao gồm giai đoạn tạo nhân vật. [Hướng dẫn cấu trúc dự án](../PROJECT_STRUCTURE.md)
+
 | Ngày | Công việc | Kết quả nghiệm thu cuối ngày |
 | --- | --- | --- |
 | **1 · Danh sách và hồ sơ** | 1 giờ chốt DTO và các trường UI. 2 giờ truy vấn danh sách, tìm kiếm, phân trang. 2 giờ trang hồ sơ cùng trạng thái chưa tạo nhân vật. 1–2 giờ kiểm thử PostgreSQL và giao diện. | Tra được tài khoản mới bằng email/ID, nhân vật có tên bằng tên, tài khoản cũ thiếu profile bằng ID. Đọc lặp hồ sơ không phát sinh quà, pet, đồ hoặc lịch sử kinh tế. |

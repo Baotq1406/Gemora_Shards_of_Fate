@@ -102,8 +102,9 @@ function bestPlayerReply(
     const preview = simulateMatch(engine, input, move, null);
     if (!preview) continue;
     for (const pet of available) {
-      // Existing player shields expire as the turn is handed back.
-      const start = { ...pet, guard: 0 };
+      // Only temporary shields expire before the player's reply. Pet-owned
+      // persistent guard and the pending attack charge survive the handoff.
+      const start = { ...pet, guard: pet.persistentGuard ?? 0 };
       const scoreFor = (critical: boolean) => {
         const reply = {
           ...base,

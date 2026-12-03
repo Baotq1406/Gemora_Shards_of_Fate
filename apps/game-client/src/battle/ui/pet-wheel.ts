@@ -1,5 +1,8 @@
 /** Capture on the stationary nav so crossing the board cannot start a tile drag. */
-export function bindPetWheel(nav: HTMLElement, signal: AbortSignal): void {
+export function bindPetWheel(
+  nav: HTMLElement,
+  signal: AbortSignal,
+): () => void {
   let pointer: number | null = null;
   let timer: number | undefined;
   const opts = { signal };
@@ -95,6 +98,7 @@ export function bindPetWheel(nav: HTMLElement, signal: AbortSignal): void {
     "keydown",
     (e) => {
       if (e.key === "Escape" && nav.classList.contains("wheel-open")) {
+        e.preventDefault();
         close();
         wheel()?.focus();
       }
@@ -110,4 +114,5 @@ export function bindPetWheel(nav: HTMLElement, signal: AbortSignal): void {
   );
   window.addEventListener("blur", close, opts);
   signal.addEventListener("abort", close, { once: true });
+  return close;
 }

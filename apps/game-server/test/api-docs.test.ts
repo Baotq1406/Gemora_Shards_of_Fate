@@ -40,11 +40,12 @@ test('OpenAPI covers the real routes, payloads, cookies, redirects and disabled 
         const spec = await (await fetch(base + '/api/docs-json')).json();
         assert.deepEqual(Object.entries(spec.paths).flatMap(([path, methods]) => Object.keys(methods as object).map(method => `${method} ${path}`)).sort(), [
           'get /api/v1/health', 'get /api/v1/health/ready', 'get /api/v1/admin/me',
+          'get /api/v1/admin/players', 'get /api/v1/admin/players/{userId}',
           'get /api/v1/auth/providers', 'post /api/v1/auth/register', 'post /api/v1/auth/login',
           'get /api/v1/auth/me', 'post /api/v1/auth/logout', 'get /api/v1/auth/google/start',
           'get /api/v1/auth/google/callback', 'post /api/v1/auth/google/link',
           'get /api/v1/players/me/equipment', 'post /api/v1/players/me/equipment', 'post /api/v1/players/me/opening/start', 'get /api/v1/players/me/home', 'post /api/v1/players/me/onboarding', 'post /api/v1/players/me/avatar', 'post /api/v1/players/me/opening/complete', 'post /api/v1/players/me/team',
-          'post /api/v1/players/me/economy/summon', 'post /api/v1/players/me/economy/exchange', 'get /api/v1/players/me/economy/exchange',
+          'post /api/v1/players/me/economy/forge/enhance', 'post /api/v1/players/me/economy/forge/dismantle', 'post /api/v1/players/me/economy/check-in/claim', 'post /api/v1/players/me/economy/summon', 'post /api/v1/players/me/economy/exchange', 'get /api/v1/players/me/economy/exchange',
           'post /api/v1/players/me/economy/mail/{mailId}/claim', 'get /api/v1/players/me/economy/mail', 'get /api/v1/players/me/economy/history',
           'get /api/v1/players/me/economy/mail/status', 'post /api/v1/players/me/economy/mail/read',
         ].sort());

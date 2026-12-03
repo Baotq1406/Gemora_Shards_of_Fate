@@ -17,20 +17,15 @@ export function createBattleMotion(
   let sprite: HTMLElement | null = null;
   let revision = 0;
   let pose: Animation | undefined;
-  let idle: HTMLImageElement | undefined;
-  let preparingIdle = false;
   let performing = false;
   let enemyPose: Animation | undefined;
-  let enemyClip: BattleClip | undefined;
   let enemyRevision = 0;
   const enemyImages = new Map<string, HTMLImageElement>();
-  function syncEnemy(name: "attack" | "idle") {
+  function playEnemyAttack() {
     const element = root.querySelector<HTMLElement>("[data-enemy-atlas]");
     if (!element) return;
-    if (enemyClip === name) return;
-    enemyClip = name;
     const ticket = ++enemyRevision;
-    const src = `${element.dataset.enemyAtlas}-${name}.webp`;
+    const src = `${element.dataset.enemyAtlas}-attack.webp`;
     const image = enemyImages.get(src) ?? new Image();
     if (!enemyImages.has(src)) {
       image.src = src;
@@ -41,14 +36,17 @@ export function createBattleMotion(
       .then(() => {
         if (ticket !== enemyRevision || !active()) return;
         enemyPose?.cancel();
-        enemyPose = playClip(element, name, image);
-        if (name === "attack") enemyPose.onfinish = () => syncEnemy("idle");
+        enemyPose = playClip(element, "attack", image);
+        enemyPose.onfinish = () => {
+          if (ticket !== enemyRevision) return;
+          enemyPose?.cancel();
+          enemyPose = undefined;
+          element.parentElement!.classList.remove("has-atlas");
+          delete element.dataset.clip;
+        };
       })
-      .catch(() => {
-        if (ticket === enemyRevision) enemyClip = undefined;
-      });
+      .catch(() => {});
   }
-  let nextIdle: HTMLImageElement | undefined;
   const actionImages = new Map<BattleClip, HTMLImageElement>();
   let visible = true;
   const active = () =>
@@ -77,7 +75,6 @@ export function createBattleMotion(
     enemyRevision++;
     enemyPose?.cancel();
     enemyPose = undefined;
-    enemyClip = undefined;
     root
       .querySelector("[data-enemy-atlas]")
       ?.parentElement?.classList.remove("has-atlas");
@@ -95,42 +92,16 @@ export function createBattleMotion(
       if (sprite) observer.unobserve(sprite);
       sprite = next;
       if (sprite) observer.observe(sprite);
-      idle = nextIdle;
-      nextIdle = undefined;
-      preparingIdle = false;
       actionImages.clear();
     }
-    if (active() && !enemyClip) syncEnemy("idle");
     if (!sprite) return;
-    if (!active()) {
-      if (!enabled()) {
-        actionImages.clear();
-        idle = undefined;
-        nextIdle = undefined;
-      }
-      sprite.parentElement!.classList.remove("has-atlas");
-      sprite.style.backgroundImage = "";
-      delete sprite.dataset.loaded;
-      delete sprite.dataset.clip;
-      return;
-    }
-    if (sprite.dataset.art === "crystal" || performing || pose || preparingIdle)
-      return;
-    const current = sprite;
-    const art = current.dataset.art!;
-    idle ??= clipImage(art, "idle");
-    const image = idle;
-    preparingIdle = true;
-    void image
-      .decode()
-      .then(() => {
-        if (current !== sprite || !active() || performing || pose) return;
-        pose = playClip(current, "idle", image);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (current === sprite) preparingIdle = false;
-      });
+    if (!enabled()) actionImages.clear();
+    if (active() && performing) return;
+    // The portrait is the resting view for every pet, including after a cast is interrupted.
+    sprite.parentElement!.classList.remove("has-atlas");
+    sprite.style.backgroundImage = "";
+    delete sprite.dataset.loaded;
+    delete sprite.dataset.clip;
   }
   const observer = new IntersectionObserver((entries) => {
     // A resize can batch both leave/enter entries for the same sprite.
@@ -142,16 +113,14 @@ export function createBattleMotion(
     }
   });
   const modal = new MutationObserver(sync);
-  modal.observe(root.querySelector("dialog")!, {
-    attributes: true,
-    attributeFilter: ["open"],
-  });
+  for (const dialog of root.querySelectorAll("dialog")) {
+    modal.observe(dialog, { attributes: true, attributeFilter: ["open"] });
+  }
   document.addEventListener("visibilitychange", sync, { signal });
   signal.addEventListener(
     "abort",
     () => {
       actionImages.clear();
-      idle = undefined;
       cancel();
       observer.disconnect();
       modal.disconnect();
@@ -195,7 +164,13 @@ export function createBattleMotion(
       x,
       offensive ? box.y + box.height * 0.46 : y + 20,
     );
-    const art = destination.querySelector<HTMLElement>("img") ?? destination;
+    // The still image is hidden while an atlas owns the visible fighter.
+    const art =
+      destination.querySelector<HTMLElement>(
+        ".has-atlas > .b-pet-sprite, .has-atlas > [data-enemy-atlas]",
+      ) ??
+      destination.querySelector<HTMLElement>("img") ??
+      destination;
     const attacker = root
       .querySelector<HTMLElement>(".b-pet-motion")
       ?.getBoundingClientRect();
@@ -276,7 +251,7 @@ export function createBattleMotion(
         const foe = root.querySelector<HTMLElement>(
           ".b-forest-battle .b-dummy img",
         );
-        if (root.querySelector("[data-enemy-atlas]")) syncEnemy("attack");
+        if (root.querySelector("[data-enemy-atlas]")) playEnemyAttack();
         else if (foe)
           void animate(
             foe,
@@ -305,7 +280,7 @@ export function createBattleMotion(
     const useful = frame.effects.some(
       (e) => e.amount && !["expire", "shuffle"].includes(e.kind),
     );
-    if (!useful && frame.stage !== "skill") return;
+    if (!useful && !offensive && frame.stage !== "skill") return;
     const name = frame.ultimate
       ? "ultimate"
       : frame.stage === "skill" || !offensive
@@ -316,7 +291,11 @@ export function createBattleMotion(
     const ticket = revision;
     performing = true;
     const current = sprite!;
-    if (current.dataset.art !== "crystal") {
+    const useActionPose =
+      offensive || frame.stage === "skill" || frame.ultimate;
+    pose?.cancel();
+    pose = undefined;
+    if (useActionPose) {
       const image =
         actionImages.get(name) ?? clipImage(current.dataset.art!, name);
       actionImages.set(name, image);
@@ -330,8 +309,6 @@ export function createBattleMotion(
       ]);
       window.clearTimeout(timeout);
       if (!active() || ticket !== revision) return;
-      pose?.cancel();
-      pose = undefined;
       if (image.complete && image.naturalWidth)
         (pose = playClip(current, name, image)).playbackRate = 1 / pace;
       else current.parentElement!.classList.remove("has-atlas");
@@ -361,29 +338,33 @@ export function createBattleMotion(
           remove(aura);
         })()
       : Promise.resolve();
-    const cast = animate(
-      actor,
-      offensive
-        ? [
-            { transform: "translateX(0)" },
-            {
-              transform: "translateX(-12px) rotate(-5deg)",
-              offset: 0.25,
-              easing: "cubic-bezier(.55,0,.9,.55)",
-            },
-            {
-              transform: `translateX(${frame.ultimate ? 48 : 32}px) rotate(6deg) scale(${frame.ultimate ? 1.08 : 1.04})`,
-              offset: clip.release / clip.duration,
-            },
-            { transform: "translateX(0)" },
-          ]
-        : [
-            { transform: "translateY(0)" },
-            { transform: "translateY(-12px) scale(1.05)", offset: 0.45 },
-            { transform: "translateY(0)" },
-          ],
-      clip.duration * pace,
-      "linear",
+    const cast = (
+      useActionPose
+        ? animate(
+            actor,
+            offensive
+              ? [
+                  { transform: "translateX(0)" },
+                  {
+                    transform: "translateX(-12px) rotate(-5deg)",
+                    offset: 0.25,
+                    easing: "cubic-bezier(.55,0,.9,.55)",
+                  },
+                  {
+                    transform: `translateX(${frame.ultimate ? 48 : 32}px) rotate(6deg) scale(${frame.ultimate ? 1.08 : 1.04})`,
+                    offset: clip.release / clip.duration,
+                  },
+                  { transform: "translateX(0)" },
+                ]
+              : [
+                  { transform: "translateY(0)" },
+                  { transform: "translateY(-12px) scale(1.05)", offset: 0.45 },
+                  { transform: "translateY(0)" },
+                ],
+            clip.duration * pace,
+            "linear",
+          )
+        : release
     ).then(() => {
       if (ticket !== revision) return;
       pose?.cancel();
@@ -416,13 +397,15 @@ export function createBattleMotion(
         if (hit) {
           const start = actor.getBoundingClientRect(),
             end = dest.getBoundingClientRect();
-          // The three attack drawings release from the muzzle, palms or leaf.
+          // Match the projectile origin to the illustration in the release frame.
           const origin =
             current.dataset.art === "leaf"
               ? [0.86, 0.55]
               : current.dataset.art === "water"
                 ? [0.84, 0.66]
-                : [0.88, 0.72];
+                : current.dataset.art === "crystal"
+                  ? [0.78, 0.46]
+                  : [0.88, 0.72];
           const x = start.x + start.width * origin[0],
             y = start.y + start.height * origin[1];
           const dx = end.x + end.width / 2 - x,
@@ -457,10 +440,8 @@ export function createBattleMotion(
       }),
     ]);
   }
-  async function switchPet(art: string, change: () => void) {
-    if (active() && art !== "crystal") {
-      nextIdle = clipImage(art, "idle");
-      void nextIdle.decode().catch(() => {});
+  async function switchPet(change: () => void) {
+    if (active()) {
       performing = true;
       pose?.pause();
     }

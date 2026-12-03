@@ -2,6 +2,14 @@
 
 Generated with built-in image_gen using `cute-crystal-island.png` as reference. No CLI/API fallback. Transparent background enabled for portal, arena, pets, forge and bag; disabled for base. PNG masters and WebP delivery images are in `apps/game-client/public/art/home/`. Buildings have 768 px and 384 px delivery variants. Original alpha preserved; only resize/encoding performed after generation.
 
+## Prism Shrine summon intro
+
+- `dragon-ritual-sanctuary.webp` shows the dragon-wing arch and stone dais. The artwork keeps the area above the dais clear for the floating crest and animated light.
+- `dragon-ritual-crest.webp` is a transparent bronze dragon emblem. Refer to the PNG masters in `assets/source/runtime/art/home/` for new exports.
+- The intro takes the maximum star rating of the current batch, including equipment. One cyan ring indicates 3★, two amber rings indicate 4★, and three rings with prismatic motes indicate 5★. The same cue applies when replaying a stored batch.
+
+The two PNG masters total 3,182,635 bytes. The WebP files total 183,350 bytes. At runtime the 1672 × 941 background and 512 × 512 emblem together occupy about 7 MiB when decoded to RGBA.
+
 ## Prompts
 
 ### base

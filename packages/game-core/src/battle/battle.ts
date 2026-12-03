@@ -269,7 +269,11 @@ function applyEffect(state: Battle, kind: ActionKind, count: number, critical?: 
   if (kind === "attack") {
     target = focus(state);
     const enemy = state.enemies[target];
-    const hit = heroDamage(state, hero, (hero.atk * count) / 3, enemy, critical);
+    // Payout groups all collected swords into one attack after cascades settle.
+    // A pending charge is consumed only here, never by switching or support casts.
+    const multiplier = hero.nextAttackMultiplier ?? 1;
+    delete hero.nextAttackMultiplier;
+    const hit = heroDamage(state, hero, (hero.atk * count * multiplier) / 3, enemy, critical);
     amount = hit.amount;
     text = `${hero.name}: ${amount} damage → ${enemy.name}${hit.matchup}`;
     text += finishDamage(state);
@@ -652,14 +656,15 @@ function enemyTurn(
     snapshot(frames, state, "enemy", [], effects);
   const expired: Effect[] = [];
   state.heroes.forEach((hero, target) => {
-    if (hero.guard)
+    const temporaryGuard = hero.guard - (hero.persistentGuard ?? 0);
+    if (temporaryGuard)
       expired.push({
         kind: "expire",
         target,
-        amount: hero.guard,
+        amount: temporaryGuard,
         text: `${hero.name}: shield expired`,
       });
-    hero.guard = 0;
+    hero.guard = hero.persistentGuard ?? 0;
     hero.usedSkill = false;
   });
   if (state.practice) {
@@ -863,7 +868,20 @@ function castSkill(input: Battle, actor: number, ultimate: boolean): Outcome {
   const skill = SPECIES_SKILLS[h.species][ultimate ? "ultimate" : "normal"];
   if (state.practice) state.practice.metrics.casts++;
   const effects: Effect[] = [];
-  if (SPECIES[h.species].skillType === "damage") {
+  if ("nextAttackMultiplier" in skill) {
+    // guard includes both layers. Replace only this skill's persistent portion,
+    // preserving temporary shields from sigils/allies and never stacking casts.
+    const amount = skill.guard - (h.persistentGuard ?? 0);
+    h.guard += amount;
+    h.persistentGuard = skill.guard;
+    h.nextAttackMultiplier = skill.nextAttackMultiplier;
+    effects.push({
+      kind: "guard",
+      target: actor,
+      amount,
+      text: `${skill.name}: ${h.name} gains ${amount} shield; next basic attack +${Math.round((skill.nextAttackMultiplier - 1) * 100)}% (no stacking)`,
+    });
+  } else if (SPECIES[h.species].skillType === "damage") {
     const target = focus(state),
       e = state.enemies[target];
     const { amount, blocked, matchup } = heroDamage(

@@ -7,21 +7,20 @@ import {
 import { isBattleSpecies } from "@gemora/game-core/catalog";
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { ValidatedInput } from "../components/ValidatedInput";
 import { formatDateTime } from "../data";
-import type { Battle, Pet, Player, Stage } from "../data";
+import type { Battle, Pet, Stage } from "../data";
 import { type PanelState } from "./types";
 import { StatusBadge, elementLabel } from "../components/page-ui";
 
 export function DetailPanel({
   panel,
   onClose,
-  onTogglePlayer,
   onSavePet,
   onSaveStage,
 }: {
   panel: PanelState;
   onClose: () => void;
-  onTogglePlayer: (player: Player) => void;
   onSavePet: (pet: Pet) => void;
   onSaveStage: (stage: Stage) => void;
 }) {
@@ -47,12 +46,6 @@ export function DetailPanel({
             ×
           </button>
         </div>
-        {panel.kind === "player" && (
-          <PlayerDetail
-            player={panel.item}
-            onToggle={() => onTogglePlayer(panel.item)}
-          />
-        )}
         {panel.kind === "pet" && (
           <PetEditor
             key={panel.item.species}
@@ -76,65 +69,9 @@ export function DetailPanel({
 }
 
 export function panelTitle(panel: PanelState): string {
-  if (panel.kind === "player") return panel.item.username;
   if (panel.kind === "pet") return panel.item.name;
   if (panel.kind === "stage") return panel.item.name;
   return panel.item.id;
-}
-
-export function PlayerDetail({
-  player,
-  onToggle,
-}: {
-  player: Player;
-  onToggle: () => void;
-}) {
-  return (
-    <div className="panel-body">
-      <div className="profile-summary">
-        <span className="large-avatar">
-          {player.username.slice(0, 2).toUpperCase()}
-        </span>
-        <div>
-          <strong>{player.username}</strong>
-          <span>{player.email}</span>
-          <StatusBadge value={player.status} />
-        </div>
-      </div>
-      <dl className="detail-list">
-        <div>
-          <dt>Player ID</dt>
-          <dd>{player.id}</dd>
-        </div>
-        <div>
-          <dt>Level</dt>
-          <dd>{player.level}</dd>
-        </div>
-        <div>
-          <dt>Highest stage</dt>
-          <dd>Stage {player.highestStage}</dd>
-        </div>
-        <div>
-          <dt>Last active</dt>
-          <dd>{formatDateTime(player.lastActive)}</dd>
-        </div>
-      </dl>
-      <div className="notice">
-        This action only changes data in prototype memory.
-      </div>
-      <button
-        className={
-          player.status === "ACTIVE" ? "danger-button" : "primary-button"
-        }
-        type="button"
-        onClick={onToggle}
-      >
-        {player.status === "ACTIVE"
-          ? "Lock demo account"
-          : "Unlock demo account"}
-      </button>
-    </div>
-  );
 }
 
 export function PetEditor({
@@ -188,7 +125,8 @@ export function PetEditor({
       </dl>
       <label>
         Pet name
-        <input
+        <ValidatedInput
+          validationMessage="Enter a pet name."
           required
           value={draft.name}
           onChange={(event) => setDraft({ ...draft, name: event.target.value })}
@@ -246,7 +184,8 @@ export function StageEditor({
     <form className="panel-body editor-form" onSubmit={submit}>
       <label>
         Stage name
-        <input
+        <ValidatedInput
+          validationMessage="Enter a stage name."
           required
           value={draft.name}
           onChange={(event) => setDraft({ ...draft, name: event.target.value })}
@@ -267,7 +206,8 @@ export function StageEditor({
       </label>
       <label>
         Gold reward
-        <input
+        <ValidatedInput
+          validationMessage="Enter a whole number of 0 or greater."
           type="number"
           min="0"
           required

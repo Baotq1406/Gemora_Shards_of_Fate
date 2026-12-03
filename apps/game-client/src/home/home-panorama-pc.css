@@ -1,0 +1,213 @@
+/* Touch panoramas and the scrolling island route use the original art and controls. */
+.h-home .h-pc-only {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .h-home[data-layout="panorama"] {
+    --hud-inset: clamp(16px, 1.4vw, 24px);
+    --parchment: linear-gradient(#fff9e4, #f5dfad);
+    --bronze: #a27947;
+    --relief: inset 0 1px #fffcef, 0 2px 4px #50381f55;
+    --pets-path-offset-x: 6.3%;
+
+    .h-island {
+      /* Keep the path junctions and building entrances on the same painted plane. */
+      width: clamp(calc(100cqh * 1671 / 941), 100cqw, 240cqh);
+      height: auto;
+      aspect-ratio: 1671 / 941;
+      top: 14%;
+      transform: translate(-50%, -14%);
+
+      /* Cover the old junction with the clean lawn and reuse the painted spur
+         farther right. Both layers track the same plane as the Pets entrance. */
+      &::before,
+      &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-size: 100% 100%;
+        background-repeat: no-repeat;
+        mask-image: radial-gradient(ellipse 3.2% 6.3% at 43.1% 34.7%, black 78%, transparent);
+        pointer-events: none;
+      }
+      &::before {
+        background-image: url("/art/home/base-v3.webp");
+      }
+      &::after {
+        background-image: url("/art/home/base-v4.webp");
+        transform: translate(var(--pets-path-offset-x), -0.25%);
+      }
+    }
+    @media (min-aspect-ratio: 12/5) {
+      .h-scene {
+        /* Extend the sky at the sides of ultrawide screens. */
+        background: linear-gradient(#4d8ba22e, #4d8ba25c), url("/art/home/base-v4.webp") center top / auto 900% no-repeat;
+      }
+      .h-island {
+        mask-image: linear-gradient(90deg, transparent, black 4%, black 96%, transparent);
+      }
+    }
+
+    /* Keep building sprites and labels above the painted path layers. */
+    .h-landmarks { z-index: 1; }
+    /* Place each foundation just over the end of its sandstone spur. */
+    .h-landmark-slot { display: contents; }
+    .h-landmark {
+      inset: auto;
+      left: var(--foot-x);
+      top: var(--foot-y);
+      width: var(--sprite-width);
+      height: auto;
+      aspect-ratio: 1;
+      transform: translate(-50%, calc(-1 * var(--foundation)));
+      pointer-events: auto;
+    }
+    .h-slot-portal   { --foot-x: 31%; --foot-y: 32%; --sprite-width: 13.4%; --foundation: 92%; }
+    .h-slot-pets {
+      --foot-x: calc(43.7% + var(--pets-path-offset-x));
+      --foot-y: 34.2%;
+      --sprite-width: 15.4%;
+      --foundation: 88%;
+    }
+    .h-slot-arena {
+      /* Use the same painted entrance as the touch panorama. */
+      --foot-x: var(--arena-center);
+      --foot-y: 51.5%;
+      --sprite-width: var(--arena-size);
+      --foundation: 88%;
+    }
+    .h-slot-forge    { --foot-x: 35%; --foot-y: 73%; --sprite-width: 15.8%; --foundation: 93%; }
+    .h-slot-practice { --foot-x: 54%; --foot-y: 74.5%; --sprite-width: 14.9%; --foundation: 98%; }
+
+    /* Place companions on open lawn, clear of building silhouettes and paths. */
+    .h-companion-crystal {
+      --pet-x: 44.5%;
+      --pet-y: 54%;
+      --pet-size: 6.3%;
+    }
+    .h-companion-leaf {
+      --pet-x: 24%;
+      --pet-y: 58.5%;
+      --pet-size: 5%;
+    }
+    .h-companion-fire {
+      --pet-x: 61%;
+      --pet-y: 46.5%;
+      --pet-size: 4.6%;
+    }
+    .h-companion-water {
+      /* Stand on the lawn below Arena, clear of both buildings' nameplates. */
+      --pet-x: 67.5%;
+      --pet-y: 66.5%;
+      --pet-size: 5.2%;
+    }
+    .h-landmark::before,
+    .h-companion-pet::before {
+      content: "";
+      position: absolute;
+      inset: calc(var(--foundation) - 12%) 2% auto 11%;
+      height: 15%;
+      background: radial-gradient(ellipse, #59482e91 5%, #5e533a55 44%, transparent 72%);
+      transform: rotate(-4deg);
+      pointer-events: none;
+    }
+    .h-companion-pet::before { inset: auto 6% 0 23%; }
+    .h-building { transform-origin: 50% var(--foundation); transition: transform 180ms ease-out, filter 180ms ease-out; }
+    .h-landmark:hover .h-building { transform: scale(1.03); filter: brightness(1.055); }
+    .h-landmark:active .h-building { transform: scale(.97); }
+    .h-portal .h-building::after,
+    .h-pets .h-building::after {
+      content: "";
+      position: absolute;
+      pointer-events: none;
+      inset: 30% 36% 38%;
+      border-radius: 50%;
+      background: radial-gradient(ellipse, #c2f8ff60, #7defff28 55%, transparent 72%);
+    }
+    .h-pets .h-building::after {
+      inset: 24% 36% 43%;
+      background: radial-gradient(ellipse, #ffeaff60, #ebb5ff28 55%, transparent 72%);
+    }
+    .h-arena .h-building > img:first-child { filter: saturate(.5) brightness(.96); }
+    .h-arena .h-lock { display: none; }
+    .h-sign {
+      top: calc(var(--foundation) - 1%);
+      bottom: auto;
+      min-width: 0;
+      min-height: 0;
+      padding: 3px 12px 4px;
+      flex-direction: row;
+      justify-content: center;
+      gap: 7px;
+      border: 1px solid var(--bronze);
+      border-radius: 6px 6px 10px 10px;
+      background: var(--parchment);
+      box-shadow: var(--relief);
+    }
+    .h-sign strong { font: 400 clamp(15px, 1.08vw, 20px)/1.1 var(--font-display); }
+    /* The branch meets the right-hand steps of the Practice building. */
+    .h-practice .h-sign {
+      left: 67%;
+      top: calc(var(--foundation) - 1.5%);
+    }
+    .h-portal .h-sign {
+      color: #fff2cf;
+      border-color: #efce86;
+      background: linear-gradient(#35695e, #214d48);
+      box-shadow: inset 0 0 0 1px #83a08a, 0 2px 4px #443a2799;
+    }
+    .h-portal .h-sign small { border-color: #93ad96; }
+    .h-sign small {
+      padding-left: 7px;
+      border-left: 1px solid #bda07a;
+      font: 700 clamp(10px, .72vw, 12px)/1 var(--font-ui);
+    }
+    .h-pc-only { display: block; }
+    .h-arena .h-sign-status { display: none; }
+    .h-landmark:focus-visible .h-sign {
+      outline: 2px solid #694522;
+      outline-offset: 3px;
+      box-shadow: 0 0 0 3px #fff7da;
+    }
+
+    .h-header {
+      padding: var(--hud-inset);
+      /* Equal side columns keep the logo centered as the profile name changes. */
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      pointer-events: none;
+    }
+    .h-header > * { pointer-events: auto; }
+    .h-header > .map-brand { justify-self: center; padding: 4px 14px; }
+    .h-header :is(.map-control, .h-tools button) {
+      border-color: var(--bronze);
+      background: var(--parchment);
+      box-shadow: var(--relief);
+    }
+    .h-dock {
+      width: min(calc(100% - 32px), 462px);
+      padding: 4px 12px;
+      margin-bottom: var(--hud-inset);
+      background: var(--parchment);
+      border: 1px solid var(--bronze);
+      box-shadow: inset 0 0 0 2px #fff1cf, 0 3px 8px #48331e66;
+    }
+    .h-dock button { min-height: 54px; border-radius: 11px; }
+    .h-dock button:hover { background: #ad793c19; }
+    .h-dock .h-bag { padding-top: 0; }
+    .h-dock .h-bag img {
+      bottom: 23px;
+      width: 60px;
+      height: 60px;
+      filter: drop-shadow(0 0 6px #ffd064a6) drop-shadow(0 3px 2px #623b3766);
+    }
+    /* Keep the label aligned with the neighboring icons' labels. */
+    .h-dock .h-bag span { margin-top: 27px; }
+    .h-dock .g-icon { width: 25px; height: 25px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .h-building { transition: none; }
+      .h-landmark:is(:hover, :active) .h-building { transform: none; }
+    }
+  }
+}

@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import island from "../../../game-client/public/art/cute-crystal-island.webp?url";
 import prism from "../../../game-client/public/art/board/tile-prism-v1.webp?url";
 import { checkAdminSession, signInAdmin, signOutAdmin } from "./admin-auth";
 import type { AdminAccessState } from "./admin-auth";
 import { App } from "../App";
+import { ValidatedInput } from "../components/ValidatedInput";
 import "./admin-sign-in.css";
 
 const useDemoCredentials =
@@ -13,6 +14,12 @@ const useDemoCredentials =
 
 export function AdminAccess() {
   const [access, setAccess] = useState<AdminAccessState>({ kind: "checking" });
+  const sessionExpired = useCallback(() => {
+    setAccess({
+      kind: "sign-in",
+      message: "Your session has expired. Sign in again.",
+    });
+  }, []);
 
   useEffect(() => {
     let activeCheck: AbortController | undefined;
@@ -49,6 +56,7 @@ export function AdminAccess() {
     return (
       <App
         admin={access.admin}
+        onSessionExpired={sessionExpired}
         onSignOut={async () => {
           await signOutAdmin();
           setAccess({ kind: "sign-in" });
@@ -159,7 +167,8 @@ function SignInForm({
     <form className="sign-in-form" onSubmit={handleSubmit}>
       <div className="sign-in-field">
         <label htmlFor="admin-email">Email</label>
-        <input
+        <ValidatedInput
+          validationMessage="Enter a valid email address."
           id="admin-email"
           name="email"
           type="email"
@@ -177,7 +186,8 @@ function SignInForm({
       <div className="sign-in-field">
         <label htmlFor="admin-password">Password</label>
         <div className="sign-in-password">
-          <input
+          <ValidatedInput
+            validationMessage="Enter your password."
             id="admin-password"
             name="password"
             type={passwordVisible ? "text" : "password"}

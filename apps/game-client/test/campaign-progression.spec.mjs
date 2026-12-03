@@ -7,10 +7,12 @@ import {
   applyOpeningMove,
 } from "@gemora/game-core/opening";
 
-function winningMoves(stage) {
+function winningMoves(stage, snapshot) {
   let state = createOpeningBattle(
     stage,
-    stage === 1 ? ["gem"] : ["gem", "leafwing"],
+    snapshot.team,
+    snapshot.builds,
+    snapshot.seed,
   );
   const moves = [];
   while (state.status === "active") {
@@ -84,7 +86,8 @@ test("Whispering Woods unlocks ten stages and preserves first-clear rewards", as
       r.url().endsWith("/opening/start"),
     );
     await page.getByRole("link", { name: "Play", exact: true }).click();
-    battleId = (await (await started).json()).battleId;
+    const snapshot = await (await started).json();
+    battleId = snapshot.battleId;
     const target = page.getByRole("button", {
       name: "Target " + foe.enemy,
       exact: true,
@@ -95,14 +98,11 @@ test("Whispering Woods unlocks ten stages and preserves first-clear rewards", as
     await expect(page.locator("#b-target-hud")).toContainText(
       `${hp} / ${hp} HP`,
     );
-    if (foe.stage === 10)
-      await expect(target.locator("[data-enemy-atlas]")).toHaveAttribute(
-        "data-clip",
-        "idle",
-      );
+    await expect(target.locator("img")).toHaveCSS("opacity", "1");
+    await expect(target.locator('[data-clip="idle"]')).toHaveCount(0);
     if (foe.stage === 10)
       await page.screenshot({ path: testInfo.outputPath(foe.sprite + ".png") });
-    const proof = winningMoves(stage);
+    const proof = winningMoves(stage, snapshot);
     const response = await complete(stage, proof);
     expect(response.status()).toBe(200);
     expect((await response.json()).openingCleared).toBe(stage);
@@ -148,6 +148,7 @@ test("woods demo opens all ten opponents without a player session", async ({
   await expect(page.locator("#b-board")).toHaveAttribute("data-renderer", "pixi");
   await expect(page.locator("#b-target-hud")).toContainText("Elderbloom");
   await page.getByRole("link", { name: "Back to Whispering Woods" }).click();
+  await page.locator(".b-pause-dialog").getByRole("button", { name: "Back to Map" }).click();
   await expect(page.locator(".d-node.available")).toHaveCount(10);
   await expect(page.locator('[data-stage="9"]')).toBeFocused();
   expect(await page.locator(".d-map-scroll").evaluate(el=>el.scrollTop)).toBe(before);

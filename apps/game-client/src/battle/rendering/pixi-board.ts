@@ -38,6 +38,7 @@ export async function createPixiBoard(
   cells: HTMLElement[],
   onLoss: () => void,
   lifetime: AbortSignal,
+  onAnimationFrame: (time: number, continues: boolean) => void,
 ): Promise<BoardRenderer> {
   const textures = new Map<string, Texture>();
   const urls = [...ACTIONS, "prism" as const].map((kind) => [
@@ -64,7 +65,7 @@ export async function createPixiBoard(
       resolution: Math.min(devicePixelRatio, 2),
     });
     lifetime.throwIfAborted();
-    return new PixiBoard(board, cells, gpu, textures, onLoss);
+    return new PixiBoard(board, cells, gpu, textures, onLoss, onAnimationFrame);
   } catch (error) {
     if (gpu.gl) gpu.destroy();
     for (const texture of textures.values()) texture.destroy(true);
@@ -95,6 +96,7 @@ class PixiBoard implements BoardRenderer {
     private gpu: WebGLRenderer,
     private textures: Map<string, Texture>,
     private onLoss: () => void,
+    private onAnimationFrame: (time: number, continues: boolean) => void,
   ) {
     const canvas = gpu.canvas;
     canvas.className = "b-pixi-board";
@@ -191,8 +193,11 @@ class PixiBoard implements BoardRenderer {
   // One demand-driven loop for concurrent gem and particle animations; no idle ticker.
   private tick = (time: number) => {
     this.frame = 0;
+    const animatingBoard = this.jobs.size > 0 && !this.flight;
     for (const job of this.jobs) job(time);
     this.paint();
+    if (animatingBoard && !this.dead && !document.hidden && this.tiles.length)
+      this.onAnimationFrame(time, this.jobs.size > 0);
     if (this.jobs.size) this.frame = requestAnimationFrame(this.tick);
   };
   private animate(duration: number, update: Tween): Promise<void> {
