@@ -1,7 +1,7 @@
+import { portrait } from "../team/pet-profile";
 import { petCatalog } from "@gemora/game-core/catalog";
 import {
-  drawShrineReward,
-  resetsDragonGuarantee,
+  eggsPerSummon,
   shrineEquipment,
   shrinePool,
   shrineRates,
@@ -17,52 +17,21 @@ import markup from "./prism-shrine.html?raw";
 import "./prism-shrine.css";
 import "./shrine-intro.css";
 import { mountShrineReveal } from "./shrine-reveal";
+import { itemName, mountSummonHistory, rewardName } from "./shrine-history";
+import type { ShrineSummons } from "./shrine-summons";
+import type { SummonPull } from "../api/players";
 
 const tiers = [3, 4, 5] as const;
 const summonPets = tiers.flatMap((stars) =>
   shrinePool[stars].map((id) => ({ id, stars })),
 );
 type SummonPet = (typeof summonPets)[number]["id"];
-const portraits: Record<SummonPet, string> = {
-  leafwing: "leaf-v1",
-  coralfin: "water-v1",
-  emberhorn: "fire-v1",
-  glimwing: "shrine/glimwing",
-  ashclaw: "shrine/ashclaw",
-  frostshell: "shrine/frostshell",
-  thornpaw: "shrine/thornpaw",
-  duskfox: "shrine/duskfox",
-  auralis: "shrine/auralis-paw-retouch",
-  noctyra: "shrine/noctyra",
-};
-const portrait = (id: SummonPet) => `/art/companions/${portraits[id]}.webp`;
-export type ShrineReward = ReturnType<typeof drawShrineReward> & {
-  duplicate?: boolean;
-  shardsGranted?: number;
-};
-type Reward = ShrineReward;
+export interface ShrineGallery {
+  pet: SummonPet;
+}
 const back = '<button data-action="back">Back to shrine</button>';
 const rotationDelayMs = 5500;
-export function createShrinePreview() {
-  return {
-    pet: "leafwing" as SummonPet,
-    history: [] as Reward[][],
-    sinceFour: 0,
-    sinceFive: 0,
-  };
-}
-const itemName = (code: string) =>
-  code
-    .toLowerCase()
-    .split("_")
-    .map((word) => word[0].toUpperCase() + word.slice(1))
-    .join(" ");
-function rewardName(reward: Reward) {
-  return reward.species
-    ? petCatalog[reward.species].name
-    : itemName(reward.itemCode);
-}
-function ratesPanel() {
+function ratesPanel(fiveWithin: number) {
   const rows = ([5, 4, 3] as const)
     .map((stars) => {
       const { dragon, equipment } = shrineRates[stars];
@@ -83,34 +52,34 @@ function ratesPanel() {
     .join("");
   return (
     `<div class="shrine-rates"><table><caption>Base chance per summon</caption><thead><tr><th scope="col">Rarity</th><th scope="col">Dragon</th><th scope="col">Items</th><th scope="col">Total</th></tr></thead><tbody>${rows}</tbody></table>
-  <div class="shrine-guarantees"><p><b>Within ${shrineRules.fourWithin} pulls</b>A 4★ or higher dragon or item.</p><p><b>Within ${shrineRules.fiveWithin} pulls</b>A guaranteed 5★ dragon.</p></div>
+  <div class="shrine-guarantees"><p><b>Within ${shrineRules.fourWithin} pulls</b>A 4★ or higher dragon or item.</p><p><b>Within ${fiveWithin} pulls</b>A guaranteed 5★ dragon.</p></div>
   <p>Single and ten-pulls share both counters. Any 4★ or higher reward resets the 10-pull counter. A 5★ item advances the dragon counter. A 5★ dragon resets both.</p>
   <details><summary>Individual reward chances</summary><ul>${pools}</ul></details></div>` +
     back
   );
 }
 
-// The home screen owns the preview counters. Replaying only reveals its stored rewards.
+// Replaying an animation only uses the returned batch. A draw always goes through its source.
 export function showShrine(
   open: OpenHomeDialog,
   links: {
     gold: () => number;
-    eggs?: () => number;
-    summon?: (count: 1 | 10) => Promise<Reward[]>;
-    previewRoom: (count: number) => string;
-    storePreview: (rewards: Reward[]) => void;
+    eggs: () => number;
+    tickets: () => number;
+    summons: ShrineSummons;
     forge: () => void;
     exchange: (resume: () => void) => void;
     back?: { label: string; open: () => void };
   },
-  view = createShrinePreview(),
+  view: ShrineGallery,
 ) {
   open(markup, (overlay, close, signal) => {
     const el = <T extends HTMLElement = HTMLElement>(s: string) =>
       overlay.querySelector<T>(s)!;
     const shop = el(".shop"),
-      detail = el(".shrine-detail"),
-      history = view.history;
+      detail = el(".shrine-detail");
+    const { summons } = links;
+    const account = summons.mode === "account";
     const portal = el(".portal");
     const rotation = el<HTMLButtonElement>(".rotation-toggle");
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -121,7 +90,7 @@ export function showShrine(
     let gesture: { id: number; x: number; y: number } | undefined;
     let slide: Animation | undefined;
     let selected = view.pet,
-      last: Reward[] = [];
+      last: SummonPull[] = [];
     let returnTo = "rates";
     const motion = () => homeMotionEnabled() && !reducedMotion.matches;
     function stopRotation() {
@@ -177,31 +146,23 @@ export function showShrine(
       else finish();
     }
     function showRewards() {
-      const seen = new Set(
-        history
-          .slice(1)
-          .flat()
-          .map((reward) => reward.species),
-      );
       const cards = last.map((reward) => {
         const { species, stars } = reward;
-        const duplicate = reward.duplicate ?? (species && seen.has(species));
-        if (species) seen.add(species);
         return {
-          name: rewardName(reward),
+          name: escapeHtml(rewardName(reward)),
           stars,
           dragon: Boolean(species),
           art: species
             ? `<img src="${portrait(species)}" alt="">`
-            : equipmentIcon(reward.itemCode),
+            : equipmentIcon(reward.itemCode ?? undefined),
           note: species
-            ? duplicate
-              ? `+${{ 3: 5, 4: 15, 5: 50 }[stars]} Memory Shards`
+            ? reward.duplicate
+              ? `<i class="shrine-dragon-seal" aria-hidden="true"></i>+${reward.shardsGranted} Dragon Seals`
               : "New"
             : "Equipment",
         };
       });
-      panel(links.summon ? "Summon results" : "Summon preview", "");
+      panel(account ? "Summon results" : "Summon preview", "");
       reveal = new AbortController();
       mountShrineReveal(detail, cards, motion, reducedMotion, reveal.signal);
     }
@@ -302,21 +263,56 @@ export function showShrine(
       event.preventDefault();
       step(event.key === "ArrowRight" ? 1 : -1);
     });
-    el("#balance").textContent = String(links.eggs?.() ?? 120);
+    function refreshDock() {
+      const pity = summons.guarantee();
+      const four = shrineRules.fourWithin - (pity?.pullsSince4Plus ?? 0);
+      const five =
+        (pity?.fiveWithin ?? shrineRules.fiveWithin) - (pity?.pullsSince5 ?? 0);
+      const pending = summons.pending?.();
+      const tickets = links.tickets();
+      el(".meters").innerHTML =
+        `<span><b>4★+</b> ${four} ${four === 1 ? "pull" : "pulls"}</span><span><b>5★</b> ${five} ${five === 1 ? "pull" : "pulls"}</span>`;
+      el("#balance").textContent = String(links.eggs());
+      el("[data-gold]").textContent = String(links.gold());
+      for (const count of [1, 10] as const) {
+        const button = el<HTMLButtonElement>(
+          `[data-action="${count === 1 ? "one" : "ten"}"]`,
+        );
+        const resume = pending?.count === count;
+        const payment = resume
+          ? (pending.payment ?? "eggs")
+          : tickets >= count
+            ? "tickets"
+            : "eggs";
+        button.dataset.resumeKey = resume ? pending.key : "";
+        button.dataset.payment = payment;
+        button.disabled = drawing || (!!pending && !resume);
+        button.querySelector("strong")!.textContent =
+          `${resume ? "Resume" : payment === "tickets" ? "Free" : "Summon"} x${count}`;
+        const cost = button.querySelector<HTMLElement>("[data-cost]")!;
+        cost.textContent = String(count * eggsPerSummon);
+        cost.parentElement!.hidden = resume || payment === "tickets";
+      }
+      const hint = el(".hint");
+      if (drawing) hint.textContent = "Summoning…";
+      else if (pending)
+        hint.textContent = `Resume your last x${pending.count} summon to recover its result.`;
+      else if (tickets)
+        hint.textContent = `${tickets} free summon ${tickets === 1 ? "ticket" : "tickets"} available.`;
+      else if (account) hint.textContent = "Summons spend Rainbow Gacha Eggs.";
+      else
+        hint.innerHTML =
+          'Free preview · <a href="/home">Open your account to save summons</a>';
+    }
+    refreshDock();
     choose(view.pet);
     scheduleRotation();
-    el("[data-gold]").textContent = String(links.gold());
     if (links.back) {
       el(".more").insertAdjacentHTML(
         "beforeend",
         `<button class="text-btn" data-action="return">${links.back.label}</button>`,
       );
     }
-    el(".hint").textContent = links.summon
-      ? "Summons spend Rainbow Gacha Eggs."
-      : "Free preview · Banner rates apply";
-    el(".meters").innerHTML =
-      `<span><b>4★+</b> ${shrineRules.fourWithin} pulls</span><span><b>5★</b> ${shrineRules.fiveWithin} pulls</span>`;
     overlay.addEventListener("click", async (event) => {
       const b = (event.target as Element).closest<HTMLButtonElement>("button");
       if (!b || drawing) return;
@@ -339,58 +335,34 @@ export function showShrine(
         case "one":
         case "ten": {
           const count = b.dataset.action === "one" ? 1 : 10;
+          const resumeKey = b.dataset.resumeKey;
+          const payment = b.dataset.payment === "tickets" ? "tickets" : "eggs";
           returnTo = b.dataset.action;
-          if (links.summon) {
-            drawing = true;
-            el(".hint").textContent = "Summoning…";
-            try {
-              last = await links.summon(count);
-            } catch (error) {
-              if (!signal.aborted) {
-                const full =
-                  error instanceof ApiError &&
-                  error.code === "EQUIPMENT_BAG_FULL";
-                panel(
-                  full ? "Equipment bag full" : "Summon unavailable",
-                  `<p>${escapeHtml(errorMessage(error))}</p>${full ? '<button data-action="forge">Go to Forge</button>' : ""}${back}`,
-                );
-              }
-              return;
-            } finally {
-              drawing = false;
-            }
+          drawing = true;
+          refreshDock();
+          try {
+            last = (await summons.draw(count, signal, resumeKey, payment))
+              .pulls;
+          } catch (error) {
             if (signal.aborted) return;
-            el("#balance").textContent = String(links.eggs?.() ?? 0);
-            el(".hint").textContent = "Summons spend Rainbow Gacha Eggs.";
-          } else {
-            const room = links.previewRoom(count);
-            if (room) {
-              panel(
-                "Equipment bag full",
-                `<p>${escapeHtml(room)}</p><button data-action="forge">Go to Forge</button>${back}`,
-              );
-              return;
-            }
-            last = Array.from(
-              { length: b.dataset.action === "one" ? 1 : 10 },
-              () => {
-                const reward = drawShrineReward(
-                  view.sinceFour,
-                  view.sinceFive,
-                  shrineRules.fiveWithin,
-                  (limit) => Math.floor(Math.random() * limit),
-                );
-                view.sinceFour = reward.stars >= 4 ? 0 : view.sinceFour + 1;
-                view.sinceFive = resetsDragonGuarantee(reward)
-                  ? 0
-                  : view.sinceFive + 1;
-                return reward;
-              },
+            const code = error instanceof ApiError ? error.code : undefined;
+            const full = code === "EQUIPMENT_BAG_FULL";
+            const message =
+              code === "INSUFFICIENT_ITEMS"
+                ? payment === "tickets"
+                  ? `Free x${count} requires ${count} Prism Summon Tickets.`
+                  : `Summon x${count} requires ${count * eggsPerSummon} Rainbow Gacha Eggs.`
+                : errorMessage(error);
+            panel(
+              full ? "Equipment bag full" : "Summon unavailable",
+              `<p>${escapeHtml(message)}</p>${full ? '<button data-action="forge">Go to Forge</button>' : ""}${back}`,
             );
-            links.storePreview(last);
+            return;
+          } finally {
+            drawing = false;
+            if (!signal.aborted) refreshDock();
           }
-          history.unshift(last);
-          playSummonIntro();
+          if (!signal.aborted) playSummonIntro();
           break;
         }
         case "forge":
@@ -412,21 +384,17 @@ export function showShrine(
           break;
         case "history":
           returnTo = "history";
-          panel(
-            links.summon ? "Summons this session" : "Preview history",
-            history.length
-              ? history
-                  .map(
-                    (p) =>
-                      `<details><summary>Summon ×${p.length}</summary><p>${p.map(rewardName).join(" · ")}</p></details>`,
-                  )
-                  .join("") + back
-              : "<p>No summons yet.</p>" + back,
-          );
+          panel(account ? "Summon history" : "Preview history", "");
+          mountSummonHistory(detail, summons.history);
           break;
         case "rates":
           returnTo = "rates";
-          panel("Summon rates", ratesPanel());
+          panel(
+            "Summon rates",
+            ratesPanel(
+              summons.guarantee()?.fiveWithin ?? shrineRules.fiveWithin,
+            ),
+          );
           break;
         case "exchange":
           close();

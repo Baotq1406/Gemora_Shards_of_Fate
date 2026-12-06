@@ -16,8 +16,10 @@ if (
       }
       const { startBattleScreen } = await import("./battle/battle-screen");
       const team = previewTeam();
-      const { demoEquipment } = await import("./team/pet-equipment");
-      const { combatStats } = await import("@gemora/game-core");
+      const { demoEquipment, equipmentOnPet } =
+        await import("./team/pet-equipment");
+      const { total } = await import("./team/pet-profile");
+      const { readDemoGrowth } = await import("./team/pet-growth-preview");
       const gear = await demoEquipment().list();
       startBattleScreen({
         stage,
@@ -26,10 +28,11 @@ if (
         builds: Object.fromEntries(
           team.map((s) => [
             s,
-            combatStats(
-              s,
-              gear.filter((i) => i.equippedSpecies === s).map((i) => i.bonus),
-            ),
+            {
+              ...total(s, gear, readDemoGrowth(s).level),
+              equipmentSet: equipmentOnPet(gear, s).find((set) => set.active)
+                ?.active,
+            },
           ]),
         ),
       });

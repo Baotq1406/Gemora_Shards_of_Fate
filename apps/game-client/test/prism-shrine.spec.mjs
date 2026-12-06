@@ -115,7 +115,8 @@ test("mixed batch opens chests and eggs by rarity, with Skip and Replay", async 
   await page.getByRole("button", { name: "Skip", exact: true }).click();
   await expect(progress).toHaveText("10 / 10 revealed");
   await expect(tiles.first()).toContainText("New");
-  await expect(tiles.last()).toContainText("+50 Memory Shards");
+  await expect(tiles.nth(4)).toContainText("+5 Dragon Seals");
+  await expect(tiles.last()).toContainText("+50 Dragon Seals");
   const names = await tiles.locator("strong").allTextContents();
   await page.getByRole("button", { name: "Replay", exact: true }).click();
   await expect(tiles.locator(".shrine-hatch")).toHaveCount(3);
@@ -133,6 +134,18 @@ test("mixed batch opens chests and eggs by rarity, with Skip and Replay", async 
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await page.getByRole("button", { name: "History", exact: true }).click();
   await expect(page.locator(".shrine-detail summary")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Pets", exact: true }).click();
+  const search = page.getByRole("searchbox", { name: "Search pets" });
+  await search.fill("Auralis");
+  const card = page.locator('[data-pick="auralis"]');
+  await card.click();
+  await expect(page.getByRole("heading", { name: "Collection only" })).toBeVisible();
+  await expect(page.locator(".pet-stage img")).toHaveJSProperty("complete", true);
+  await page.keyboard.press("Escape");
+  await expect(search).toHaveValue("Auralis");
+  await expect(card).toBeFocused();
+  await expect(page.locator("[data-pick]")).toHaveCount(1);
 });
 
 test("Summon gallery rotates, wraps, pauses and responds to swipe", async ({
@@ -183,7 +196,7 @@ test("Summon gallery rotates, wraps, pauses and responds to swipe", async ({
 });
 
 for (const width of [360, 1280]) {
-  test(`Forge, material purchase and Shard Exchange at ${width}px`, async ({
+  test(`Forge, material purchase and Seal Exchange at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 800 });
@@ -197,39 +210,39 @@ for (const width of [360, 1280]) {
     });
     await dockShop.click();
     await expect(page.getByRole("dialog", { name: "Shop" })).toContainText(
-      "Crystal Shard",
+      "Small EXP Berry",
     );
-    await page.locator('[data-material="ore"]').click();
+    await expect(page.locator("[data-offer=PET_EXP_BERRY_LARGE]")).toContainText("+2,000 pet EXP");
+    await page.getByRole("button", { name: "Forge Supplies" }).click();
+    await page.locator("[data-offer=UPGRADE_STONE]").click();
     const purchase = page.getByRole("region", { name: "Purchase details" });
     await expect(purchase).toContainText("20 Gold · 330 Gold left");
     await purchase.getByRole("button", { name: "Increase quantity" }).click();
     await expect(purchase).toContainText("40 Gold · 310 Gold left");
     await purchase.getByRole("button", { name: "Decrease quantity" }).click();
     await purchase.getByRole("button", { name: "Buy", exact: true }).click();
-    await expect(page.locator('[data-material="ore"]')).toContainText(
-      "Owned 2",
-    );
+    await expect(page.getByRole("status")).toContainText("Received 1 × Upgrade Stone");
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Bag", exact: true }).click();
     await page.getByRole("button", { name: /^Items / }).click();
-    await expect(page.getByRole("button", { name: "Iron Ore" })).toContainText("×2");
+    await expect(page.getByRole("button", { name: "Upgrade Stone" })).toContainText("×1");
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Summon", exact: true }).click();
     await expect(page.locator("[data-gold]")).toHaveText("330");
     await page.getByRole("button", { name: "Previous pet" }).click();
     await expect(page.locator("#pet-name")).toHaveText("Coralfin");
-    await page.getByRole("button", { name: "Shard Exchange" }).click();
-    await page.locator("[data-shop-pet=auralis]").click();
-    await expect(purchase).toContainText("Need 70 more Memory Shards");
+    await page.getByRole("button", { name: "Seal Exchange" }).click();
+    await page.locator("[data-offer=PRISM_RELIC]").click();
+    await expect(purchase).toContainText("Need 70 more Dragon Seals");
     await expect(
       purchase.getByRole("button", { name: "Exchange", exact: true }),
     ).toBeDisabled();
     await purchase.getByRole("button", { name: "Cancel" }).click();
-    await page.locator("[data-shop-pet=ashclaw]").click();
+    await page.locator("[data-offer=PET_EXP_BERRY_MEDIUM]").click();
     await purchase
       .getByRole("button", { name: "Exchange", exact: true })
       .click();
-    await expect(page.locator("[data-shop-pet=ashclaw]")).toBeDisabled();
+    await expect(page.locator(".island-shop-balance")).toContainText("68 Dragon Seals");
     await page.getByRole("button", { name: "Back to Summon" }).click();
     await expect(page.locator("#pet-name")).toHaveText("Coralfin");
     await page.keyboard.press("Escape");

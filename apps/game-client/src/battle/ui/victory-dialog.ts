@@ -1,6 +1,8 @@
 import "./victory-dialog.css";
 import { svg } from "../../app/icons";
 import { tileArt } from "../rendering/board-renderer";
+import type { VictoryStars, WoodsReceipt } from "@gemora/game-core/opening";
+import { victoryRewards } from "../../campaign/campaign-rewards";
 
 const starOutline =
   "M41 6Q44 1 47 6L57 26 80 30Q87 31 83 37L66 54 69 77Q70 84 64 81L44 70 24 81Q18 84 19 77L22 54 5 37Q1 31 8 30L31 26Z";
@@ -36,6 +38,7 @@ export function createVictoryDialog(host: HTMLElement, encounterTitle: string) {
     </div>
     <div class="b-victory-footer">
       <p class="b-victory-message" role="status"></p>
+      <div class="b-victory-rewards"></div>
       <div class="b-victory-actions"></div>
     </div>`;
   const title = dialog.querySelector("h2")!;
@@ -44,18 +47,22 @@ export function createVictoryDialog(host: HTMLElement, encounterTitle: string) {
   const message =
     dialog.querySelector<HTMLParagraphElement>(".b-victory-message")!;
   const actions = dialog.querySelector(".b-victory-actions")!;
+  const prizes = dialog.querySelector(".b-victory-rewards")!;
+  function setStars(starCount: VictoryStars) {
+    stars.setAttribute("role", "img");
+    stars.setAttribute("aria-label", `${starCount} out of 3 stars`);
+    stars.innerHTML = Array.from({ length: 3 }, (_, index) =>
+      victoryStar(index < starCount),
+    ).join("");
+  }
   // A completed battle stays behind the modal until the player navigates.
   dialog.addEventListener("cancel", (event) => event.preventDefault());
   host.append(dialog);
 
   return {
-    show(starCount: 1 | 2 | 3, motion: boolean) {
+    show(starCount: VictoryStars, motion: boolean) {
       dialog.classList.toggle("b-victory-motion", motion);
-      stars.setAttribute("role", "img");
-      stars.setAttribute("aria-label", `${starCount} out of 3 stars`);
-      stars.innerHTML = Array.from({ length: 3 }, (_, index) =>
-        victoryStar(index < starCount),
-      ).join("");
+      setStars(starCount);
       dialog.showModal();
     },
     saving() {
@@ -73,8 +80,28 @@ export function createVictoryDialog(host: HTMLElement, encounterTitle: string) {
       actions.replaceChildren(retry);
       retry.focus();
     },
-    ready(mapUrl: string, retryUrl: string, nextUrl?: string, reward = "") {
-      message.textContent = reward;
+    ready(
+      mapUrl: string,
+      retryUrl: string,
+      nextUrl?: string,
+      reward?: WoodsReceipt,
+      shrineUrl?: string,
+      legacyMessage = "",
+    ) {
+      if (
+        reward &&
+        stars.getAttribute("aria-label") !== `${reward.stars} out of 3 stars`
+      )
+        setStars(reward.stars);
+      prizes.innerHTML = reward ? victoryRewards(reward) : "";
+      message.textContent = [
+        reward?.leafwing ? "Leafwing joined your collection!" : legacyMessage,
+        reward?.pending.length
+          ? "Items saved. Make room in your Items bag, then collect them from the map."
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
       const link = (
         label: string,
         href: string,
@@ -108,6 +135,14 @@ export function createVictoryDialog(host: HTMLElement, encounterTitle: string) {
         retry,
       );
       if (nextUrl) actions.append(link("Next", nextUrl, svg("arrow"), true));
+      if (
+        shrineUrl &&
+        reward?.prizes.some(
+          (item, index) =>
+            item.kind === "ticket" && !reward.pending.includes(index),
+        )
+      )
+        actions.append(link("Go to Shrine", shrineUrl, svg("spark"), true));
     },
   };
 }

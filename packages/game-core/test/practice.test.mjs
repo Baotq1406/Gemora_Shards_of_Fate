@@ -50,8 +50,8 @@ test("practice supports a single pet or reordered team and uses their actual ski
   const r = useSkill(state, 0);
   assert.equal(r.ok, true);
   assert.equal(r.state.heroes[0].guard, 144);
-  assert.equal(r.state.heroes[1].guard, 96);
-  assert.equal(r.state.practice.metrics.shield, 240);
+  assert.equal(r.state.heroes[1].guard, 127);
+  assert.equal(r.state.practice.metrics.shield, 271);
   assert.equal(r.state.practice.metrics.casts, 1);
   assert.equal(state.practice.metrics.casts, 0);
   const single = createPractice(3, options({ pets: ["water"] }));
@@ -77,7 +77,7 @@ test("immortal dummy takes full measured damage without losing HP or triggering 
 test("training measures healing and shield generation while dummies remain passive", () => {
   const healer = createPractice(1, options({ pets: ["water"], hpPercent: 50 }));
   const healed = useSkill(healer, 0);
-  assert.equal(healed.state.practice.metrics.healing, 96);
+  assert.equal(healed.state.practice.metrics.healing, 127);
   const { state, move } = lesson("guard", { count: 2 });
   const r = swapTiles(state, ...move);
   const totals = r.frames.flatMap((f) => f.effects);

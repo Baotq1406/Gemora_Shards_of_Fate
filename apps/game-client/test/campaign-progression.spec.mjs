@@ -68,6 +68,17 @@ test("Whispering Woods unlocks ten stages and preserves first-clear rewards", as
       })
     ).status(),
   ).toBe(200);
+  // Progression is tested with a veteran team so the random battle seed cannot
+  // turn a fragile starter strategy into a loss late in the map.
+  const { Client } = await import("pg");
+  const db = new Client({ connectionString: process.env.TEST_DATABASE_URL });
+  const profile = (await (await page.request.get("/api/v1/players/me/home")).json()).player;
+  await db.connect();
+  try {
+    await db.query('UPDATE "OwnedPet" SET level = 60, "levelCap" = 60 WHERE "profileId" = $1', [profile.id]);
+  } finally {
+    await db.end();
+  }
   let battleId;
   const complete = (stage, moves) =>
     post("players/me/opening/complete", { stage, moves, battleId });
@@ -105,7 +116,15 @@ test("Whispering Woods unlocks ten stages and preserves first-clear rewards", as
     const proof = winningMoves(stage, snapshot);
     const response = await complete(stage, proof);
     expect(response.status()).toBe(200);
-    expect((await response.json()).openingCleared).toBe(stage);
+    const saved = await response.json();
+    expect(saved.openingCleared).toBe(stage);
+    expect(saved.victory.firstReward).toBe(true);
+    if (stage === 10) {
+      const eggChest = saved.victory.prizes.find(p => p.chest === "eggs");
+      expect(eggChest.quantity).toBeGreaterThanOrEqual(5);
+      expect(eggChest.quantity).toBeLessThanOrEqual(10);
+      expect((await (await complete(stage, proof)).json()).victory).toEqual(saved.victory);
+    }
     if (stage === 1)
       expect((await (await complete(stage, proof)).json()).pets).toHaveLength(
         2,
@@ -114,13 +133,27 @@ test("Whispering Woods unlocks ten stages and preserves first-clear rewards", as
   expect((await complete(11, [])).status()).toBe(400);
   await page.goto("/campaign?realm=nature");
   await expect(page.locator(".d-node.cleared")).toHaveCount(10);
-  await page.getByRole("button", { name: "Water realm, locked" }).click();
+  await page.locator('[data-stage="9"]').click();
+  const boss = page.getByRole("dialog");
+  await expect(boss.getByText(/Forest Chest.*10%/)).toBeVisible();
+  await boss.locator("summary").filter({ hasText: /Egg Chest.*3%/ }).click({ timeout: 5000 });
+  await expect(boss.getByText(/1.3 Rainbow Eggs/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  const realmToggle = page.locator('[data-action="woods-realms"]');
+  if (await realmToggle.isVisible()) await realmToggle.click();
+  await page.getByRole("button", { name: "Water realm, locked" }).click({ timeout: 5000 });
   await expect(page.getByRole("dialog")).toContainText("future update");
 });
 
 test("woods demo opens all ten opponents without a player session", async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem("gemora.preview.pet-growth.v1", JSON.stringify({
+      pets: { gem: { level: 12, cap: 30, exp: 0 } },
+      stock: {},
+    }));
+  });
   const writes = [];
   const renderRequests = [];
   page.on("request", (r) => {
@@ -132,12 +165,13 @@ test("woods demo opens all ten opponents without a player session", async ({
   await page.locator('[data-stage="9"]').click();
   const encounter = await page.locator(".d-encounter-badge").innerText();
   await page.getByRole("button", { name: "Edit team" }).click();
+  await expect(page.getByText(/Lead 101\.1 SPD/)).toBeVisible();
   await page.getByRole("button", { name: "Back to encounter" }).click();
   await expect(page.locator(".d-encounter-badge")).toHaveText(encounter);
   await page.getByRole("button", { name: "Edit team" }).click();
   await page.locator('[data-position="0"]').click();
   await page.locator('[data-pick="coralfin"]').click();
-  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.getByRole("button", { name: "Save team" }).click();
   await expect(page.locator(".d-encounter-badge")).toHaveText(encounter);
   await page.getByRole("button", { name: "Edit team" }).click();
   await expect(page.locator('[data-position="0"]')).toContainText("Coralfin");

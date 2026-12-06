@@ -1,5 +1,9 @@
+import { equipmentDefinition } from "./equipment/catalog.ts";
+
 /** Item identity and amounts shared by the server and the signed-out calendar preview. */
 export const eggItemCode = "RAINBOW_GACHA_EGG";
+export const summonTicketCode = "PRISM_SUMMON_TICKET";
+export type SummonPayment = "eggs" | "tickets";
 export const eggsPerSummon = 10;
 export const shrinePool = {
   3: ["emberhorn","coralfin","leafwing","glimwing"],
@@ -31,8 +35,8 @@ export function equipmentRoomError(used: number, incoming: number) {
 }
 
 export function equipmentStars(itemCode: string) {
-  const code = itemCode.toUpperCase().replace(/ /g, "_");
-  return ([3, 4, 5] as const).find(tier => (shrineEquipment[tier] as readonly string[]).includes(code));
+  // Ownership metadata survives changes to the active banner pool.
+  return equipmentDefinition(itemCode)?.stars;
 }
 
 // Preview quotes and persisted grants use the same rarity table.
@@ -74,6 +78,19 @@ export function drawShrineReward(sinceFour: number, sinceFive: number, fiveLimit
 export function resetsDragonGuarantee(reward: ReturnType<typeof drawShrineReward>) {
   return reward.stars === 5 && reward.species !== undefined;
 }
+/** An old 50-pull cycle expires only when its dragon is granted. */
+export function advanceShrineGuarantee(
+  state: { pullsSince4Plus: number; pullsSince5: number; fiveWithin: number },
+  reward: ReturnType<typeof drawShrineReward>,
+) {
+  const dragon = resetsDragonGuarantee(reward);
+  return {
+    pullsSince4Plus: reward.stars >= 4 ? 0 : state.pullsSince4Plus + 1,
+    pullsSince5: dragon ? 0 : state.pullsSince5 + 1,
+    fiveWithin: dragon ? shrineRules.fiveWithin : state.fiveWithin,
+  };
+}
+
 export const checkInRewards = Array.from({ length: 7 }, (_, day) =>
   day === 6 ? { eggs: 30, gold: 300 } : { eggs: 10, gold: 100 },
 );

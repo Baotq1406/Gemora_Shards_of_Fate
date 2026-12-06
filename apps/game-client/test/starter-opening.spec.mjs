@@ -16,8 +16,8 @@ test.beforeEach(async ({ page }) => {
   }, OPENING.map(encounter => encounter.seed));
 });
 import { randomUUID } from 'node:crypto';
-import { legalMoves } from '@gemora/game-core';
-import { OPENING, createOpeningBattle, applyOpeningMove } from '@gemora/game-core/opening';
+import { combatStats, legalMoves } from '@gemora/game-core';
+import { OPENING, createOpeningBattle, applyOpeningMove, victoryStars } from '@gemora/game-core/opening';
 
 async function win(page, state) {
   let current = state;
@@ -35,6 +35,7 @@ async function win(page, state) {
     await expect(page.locator('#b-board')).toHaveAttribute('aria-busy', 'false', { timeout: 15000 });
   }
   expect(current.status).toBe('won');
+  return current;
 }
 
 for (const width of [1280, 390]) test(`starter grant and forest encounters at ${width}px`, async ({ page }, testInfo) => {
@@ -59,11 +60,14 @@ for (const width of [1280, 390]) test(`starter grant and forest encounters at ${
   });
   await page.getByRole('button', { name: 'Pets', exact: true }).click();
   await expect(page.locator('[data-pick="gem"]')).toContainText('Gem');
-  expect(gearRequests).toEqual(['?scope=worn']);
+  expect(gearRequests).toEqual([]);
+  await page.locator('[data-pick="gem"]').click();
+  await expect(page.getByRole('button', { name: 'Level Up' })).toBeVisible();
   await page.locator('[data-slot="1"]').click();
   await expect(page.locator('.gear-results')).toContainText('Wind Feather');
   expect(gearRequests).toEqual(['?scope=worn', '']);
   await page.locator('[data-dismiss]').click();
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name:'Adventure PvE' }).click();
   await expect(page).toHaveURL(/\/campaign$/);
@@ -83,9 +87,11 @@ for (const width of [1280, 390]) test(`starter grant and forest encounters at ${
     }, {times:1});
   }
   await expect(page.locator('#b-board')).toHaveAttribute('data-renderer','pixi');
-  await win(page, createOpeningBattle(1, firstSnapshot.team, firstSnapshot.builds, firstSnapshot.seed));
+  const won = await win(page, createOpeningBattle(1, firstSnapshot.team, firstSnapshot.builds, firstSnapshot.seed));
   if (width === 390) await page.getByRole('button', {name:'Retry saving victory'}).click();
-  await expect(page.getByRole('img', { name: '3 out of 3 stars' })).toBeVisible();
+  await expect(page.getByRole('img', { name: `${victoryStars(won)} out of 3 stars` })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Go to Shrine' })).toHaveAttribute('href', '/home?summon=1');
+  await expect(page.getByText('+10 Free Summons', { exact: true })).toBeVisible();
   const secondStarted = page.waitForResponse(r => r.url().endsWith('/opening/start'));
   await page.getByRole('link', { name:'Next' }).click();
   const secondSnapshot = await (await secondStarted).json();
@@ -104,8 +110,22 @@ for (const width of [1280, 390]) test(`starter grant and forest encounters at ${
   await page.reload();
   await expect(page.locator('.d-compact-progress')).toHaveText('2/10');
   const saved = await (await page.request.get('/api/v1/players/me/home')).json();
-  expect(saved.economy.inventory.find(item => item.itemCode === 'WILD_DRAKE_SCALE')?.quantity).toBe(2);
+  expect(saved.economy.inventory.find(item => item.itemCode === 'PRISM_SUMMON_TICKET')?.quantity).toBe(10);
+  expect(saved.economy.inventory.find(item => item.itemCode === 'WILD_DRAKE_SCALE')).toBeUndefined();
+  const stage = saved.roster.campaignProgress.find(stage => stage.realm === 'nature' && stage.stage === 2);
+  expect(stage.bestStars).toBe(stage.rewardedStars);
+  const eggs = saved.economy.inventory.find(item => item.itemCode === 'RAINBOW_GACHA_EGG').quantity;
+  expect(eggs).toBe(stage.bestStars * 3);
   expect(saved.roster.pets.map(p => [p.species,p.slot])).toEqual([['gem',1],['leafwing',2]]);
+  await page.goto('/home?summon=1');
+  await expect(page.getByRole('button', { name: 'Free x10', exact: true })).toBeVisible();
+  const draw = page.waitForResponse(response => response.url().endsWith('/economy/summon'));
+  await page.getByRole('button', { name: 'Free x10', exact: true }).click();
+  expect((await draw).status()).toBe(200);
+  await expect(page.getByRole('heading', { name: 'Summon results' })).toBeVisible();
+  const summoned = await (await page.request.get('/api/v1/players/me/home')).json();
+  expect(summoned.economy.inventory.find(item => item.itemCode === 'PRISM_SUMMON_TICKET')).toBeUndefined();
+  expect(summoned.economy.inventory.find(item => item.itemCode === 'RAINBOW_GACHA_EGG').quantity).toBe(eggs);
   expect(errors).toEqual([]);
 });
 
@@ -124,9 +144,15 @@ test('Woods demo uses a single background and can exit from its map or battle', 
     await page.getByRole('link', { name: 'Play demo', exact: true }).click();
     await expect(page.locator('#b-board')).toBeVisible();
     expect(await page.evaluate(() => {
-      const background = getComputedStyle(document.body, '::before');
-      return { size: background.backgroundSize, repeat: background.backgroundRepeat };
-    })).toEqual({ size: 'cover', repeat: 'no-repeat' });
+      const compact = matchMedia('(max-width: 759px), (orientation: landscape) and (max-width: 1000px) and (max-height: 540px)').matches;
+      const scene = compact ? document.querySelector('.b-stage') : document.body;
+      const background = getComputedStyle(scene, '::before');
+      return {
+        size: background.backgroundSize.split(', ').at(-1),
+        repeat: background.backgroundRepeat.split(', ').at(-1),
+        images: background.backgroundImage.match(/url\(/g)?.length,
+      };
+    })).toEqual({ size: 'cover', repeat: 'no-repeat', images: 1 });
     const exit = page.getByRole('link', { name: 'Exit demo', exact: true });
     await expect(exit).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -183,16 +209,32 @@ test('Woods demo victory supports retry, next, and returning to the selected enc
 });
 
 test('Woods victory offers the map as the primary action after stage ten', async ({ page }) => {
+  const team = ['gem', 'leafwing'];
+  const level = 60;
+  const builds = Object.fromEntries(team.map(pet => [pet, combatStats(pet, [], level)]));
+  await page.addInitScript(({ team, level }) => {
+    sessionStorage.setItem('gemora.preview.pet-growth.v1', JSON.stringify({
+      pets: Object.fromEntries(team.map(pet => [pet, { level, cap: 60, exp: 0 }])),
+      stock: {},
+    }));
+  }, { team, level });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/?preview=campaign&realm=nature&demo=woods&battle=9');
   await expect(page.locator('#b-board')).toHaveAttribute('data-renderer', 'pixi');
   const result = page.getByRole('dialog', { name: 'Victory' });
-  await win(page, createOpeningBattle(9, ['gem', 'leafwing']));
+  await win(page, createOpeningBattle(9, team, builds));
   await result.getByRole('link', { name: 'Next' }).click();
   await expect(page).toHaveURL(/battle=10$/);
   await expect(page.locator('#b-board')).toHaveAttribute('data-renderer', 'pixi');
-  await win(page, createOpeningBattle(10, ['gem', 'leafwing']));
+  await win(page, createOpeningBattle(10, team, builds));
+  const eggChest = result.locator('.campaign-earned-chest').filter({ hasText: 'Open Egg Chest' });
+  const contents = eggChest.locator('.campaign-reward-row');
+  await expect(eggChest).toBeVisible();
+  await expect(contents).toBeHidden();
+  await eggChest.locator('summary').click();
+  await expect(contents).toBeVisible();
+  await expect(contents).toContainText(/\+(?:[5-9]|10) Rainbow Eggs/);
   await expect(result.getByRole('link', { name: 'Next' })).toHaveCount(0);
   await expect(result.getByRole('link', { name: 'Back to Map' })).toHaveClass('b-victory-primary');
   page.once('dialog', dialog => dialog.accept());

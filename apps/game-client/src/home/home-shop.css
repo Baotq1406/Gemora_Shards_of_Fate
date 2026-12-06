@@ -101,15 +101,12 @@ body .g-dialog:has(.island-shop) {
 }
 .island-shop-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 165px), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-}
-.island-shop-grid[data-category="materials"] {
-  grid-template-columns: repeat(2, minmax(0, 230px));
 }
 .island-shop .island-shop-card {
   display: grid;
-  grid-template-rows: 76px auto 1fr auto auto;
+  grid-template-rows: 70px auto 1fr auto;
   justify-items: start;
   gap: 6px;
   text-align: left;
@@ -118,10 +115,28 @@ body .g-dialog:has(.island-shop) {
   border-radius: 10px;
   background: linear-gradient(155deg, #284344, #1e3037 75%);
 }
+.island-shop .island-shop-card:only-child {
+  grid-column: 1 / -1;
+  grid-template-columns: 76px minmax(0, 1fr);
+  grid-template-rows: auto auto auto;
+  align-items: center;
+  column-gap: 16px;
+  background: linear-gradient(110deg, #365c51, #233a3c 80%);
+}
+.island-shop-card:only-child .island-shop-art {
+  grid-row: 1 / 4;
+  align-self: stretch;
+}
 .island-shop-card:hover:not(:disabled),
 .island-shop-card:focus-visible {
   border-color: #a8cba2;
 }
+.shop-catalog h3 {
+  margin: 0 0 10px;
+  color: #edd6a8;
+  font: 600 1.15rem Georgia, serif;
+}
+.shop-catalog .island-shop-grid + h3 { margin-top: 24px; }
 .island-shop-card strong {
   font-size: 1rem;
 }
@@ -141,22 +156,6 @@ body .g-dialog:has(.island-shop) {
   border-radius: 7px;
   color: #bcdfbe;
   background: radial-gradient(ellipse, #56776f63, #162b33 86%);
-}
-.island-shop-art .g-icon {
-  width: 35px;
-  height: 35px;
-}
-.island-shop-art[data-element="dark"] {
-  color: #deb7f3;
-}
-.island-shop-art[data-element="fire"] {
-  color: #ffc39a;
-}
-.island-shop-art[data-element="water"] {
-  color: #a6e3fb;
-}
-.island-shop-art[data-element="light"] {
-  color: #f7e09b;
 }
 .island-shop-art img {
   width: 66px;

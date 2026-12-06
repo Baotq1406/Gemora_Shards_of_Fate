@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pets · Gemora</title>
+<style>
+@font-face{font-family:Nunito;src:url("../../apps/game-client/public/fonts/nunito-variable.ttf")}@font-face{font-family:Lilita;src:url("../../apps/game-client/public/fonts/lilita-one.ttf")}
+:root{color-scheme:light;font:650 16px/1.45 Nunito,system-ui,sans-serif;color:#382b1f;background:#273e35;--ink:#46331f;--edge:#d7c08d;--green:#215747;--cream:#fff7e3}
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;align-content:center;justify-items:center;padding:32px 24px;background:linear-gradient(140deg,#142c2fe6,#294238bc),url("../../apps/game-client/public/art/home/enchanted-lagoon.webp") center/cover fixed}
+main{width:min(975px,100%);background:var(--cream);border:2px solid #e9c47d;border-radius:25px;box-shadow:0 0 0 5px #795634,0 24px 76px #10231f7d;overflow:hidden}
+header{padding:25px 30px 21px;border-bottom:1px solid var(--edge);display:flex;align-items:center;gap:16px;background:linear-gradient(100deg,#f9e9c6,#fff7e3 76%)}
+h1,h2,h3,p{margin:0}h1,h2,h3{color:var(--ink)}h1{font:normal clamp(2rem,4vw,2.8rem)/1.1 Lilita,Nunito,sans-serif}h2{font-size:1.25rem}h3{font-size:1rem}.body{padding:24px 30px 30px}.caption,small{font-size:.83rem;color:#675741}.caption{margin-top:4px}.review{width:min(975px,100%);margin-top:15px;color:#faf0d5;font-size:.82rem;text-align:center}
+button,select{font:inherit;color:inherit}button{cursor:pointer}.btn,select{min-height:44px;padding:8px 14px;border-radius:11px;border:1px solid #bca579;background:#fff9e8;font-weight:800}.primary,.tab[aria-pressed="true"]{border-color:#234f42;background:var(--green);color:#fff8df}.btn:hover,select:hover,.card:hover,.slot:hover,.row:hover{border-color:#86652d}.btn:disabled{cursor:default;opacity:.55}button:focus-visible,select:focus-visible{outline:3px solid #236e66;outline-offset:3px}
+.toolbar,.tabs,.block-head,.foot,.picker-title{display:flex;align-items:center;gap:8px}.toolbar,.block-head,.foot,.picker-title{justify-content:space-between}.toolbar{margin-bottom:18px}.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}.card,.slot{display:flex;flex-direction:column;min-width:0;text-align:left;border-radius:15px;background:#fffcf1;overflow:hidden;border:1px solid var(--edge);padding:0}.card{box-shadow:0 3px 0 #8665261b;transition:transform .15s}.card:hover{transform:translateY(-2px)}
+.stage,.portrait{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 50% 80%,#fffaf390,transparent 65%),linear-gradient(165deg,var(--tint),#fff1c9)}.stage{width:100%;aspect-ratio:1.03;display:grid;place-items:end center}.stage:after,.portrait:after{content:"";position:absolute;z-index:-1;inset:68% -12% -16%;border-radius:50%;border:1px solid #fff5cf99;background:#fff5cf55}.stage img{width:90%;height:88%;object-fit:contain;filter:drop-shadow(0 4px 2px #6a4b302d);position:absolute;bottom:5%}.flag{position:absolute;z-index:1;top:8px;left:8px;border-radius:6px;padding:2px 7px;color:#fff9df;background:#305948;font-size:.69rem;font-weight:850}
+.card-text{padding:11px 12px 12px;width:100%;border-top:1px solid #d7c08d80}.card-text b{display:block;font-size:1.06rem;color:#3a301f;overflow-wrap:anywhere}.meta{display:flex;justify-content:space-between;gap:3px;flex-wrap:wrap;font-size:.78rem;color:#5b5040}.rank{display:block;color:var(--rank,#785220);font-size:.78rem;margin:4px 0 0;letter-spacing:.03em}
+.detail{display:grid;grid-template-columns:minmax(220px,.78fr) minmax(0,1.22fr);gap:22px}.profile,.box{border:1px solid var(--edge);border-radius:16px;overflow:hidden;background:#fffbee}.portrait{height:196px;display:grid;place-items:center;border-bottom:1px solid var(--edge)}.portrait img{width:86%;height:94%;object-fit:contain;filter:drop-shadow(0 6px 4px #4c40233b)}.profile-foot,.box{padding:16px}.profile-foot>.btn{width:100%;margin-top:12px}.xp{width:100%;height:9px;margin:8px 0 0;background:#e1d6b4;border-radius:8px;overflow:hidden}.xp i{display:block;height:100%;background:linear-gradient(90deg,#377863,#779b54)}.panels{display:grid;align-content:start;gap:13px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:0 20px;margin:6px 0 0}.stats div{display:flex;justify-content:space-between;gap:6px;padding:7px 0;border-bottom:1px solid #dfd4b6}.stats dt{font-size:.88rem;color:#64543d}.stats dd{margin:0;font-variant-numeric:tabular-nums;font-weight:850}
+.slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}.slot{text-align:center;align-items:center;justify-content:flex-start;padding:8px 4px;background:#fbf1d8;gap:2px}.slot img,.slot .plus{width:43px;height:43px;object-fit:contain}.slot .plus{display:grid;place-items:center;font-size:1.7rem;color:#80734f}.slot b{font-size:.82rem;line-height:1.2}
+dialog{padding:21px;border:2px solid #cfa765;border-radius:18px;background:#fff7e3;color:var(--ink);width:min(440px,calc(100vw - 32px));max-height:90dvh;overflow-y:auto;box-shadow:0 18px 60px #192f294d}dialog::backdrop{background:#1c2b24a8}.picker-title{align-items:start;margin-bottom:12px}.picker-title .btn{min-width:44px}.rows{display:grid;gap:7px}.row{border:1px solid var(--edge);border-radius:10px;padding:8px 10px;background:#fffcf4;display:flex;align-items:center;text-align:left;gap:10px;min-width:0}.row img{height:39px;width:39px;object-fit:contain}.row strong,.row small{display:block}.row button{padding:4px;min-width:44px}.row .step{margin-left:auto;display:flex;align-items:center;gap:6px}.row[aria-pressed=true]{background:#e9eedb;border-color:#366651}.summary{padding:12px;border-radius:10px;background:#eee9d5;font-size:.9rem;margin-top:12px}.summary p+p{margin-top:3px}.foot{justify-content:flex-end;margin-top:12px}.empty{padding:14px 0}.status{color:#315744;font-weight:800}.status:not(:empty){margin-top:12px}
+@media(max-width:800px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.body{padding:19px}.detail{gap:12px}}@media(max-width:620px){body{align-content:start;padding:14px 9px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}header{padding:17px 15px}.body{padding:13px}.detail{grid-template-columns:1fr}.profile{display:grid;grid-template-columns:33% 1fr}.portrait{height:auto;min-height:123px;border:0;border-right:1px solid var(--edge)}.portrait img{height:114px}.profile-foot,.box{padding:12px}.toolbar{gap:4px;flex-wrap:wrap}.btn,select{padding:7px 10px}.tabs{gap:4px}.stage{aspect-ratio:1.3}.review{font-size:.75rem}dialog{margin:auto 0 0;width:100%;max-width:none;max-height:85dvh;border-radius:17px 17px 0 0}.stats{gap:0 13px}.card:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<main id="screen"></main>
+<p class="review" lang="vi">Bản mẫu tương tác · Số lượng vật phẩm và đường tăng cấp dùng để minh họa. Tải lại để thử từ đầu.</p>
+<dialog id="picker" aria-labelledby="picker-name"></dialog>
+<script>
+// This standalone design review uses transient examples. The game supplies its own canonical progression and inventory.
+const art = "../../apps/game-client/public/art/";
+const pets = [
+  {name:"Gem",type:"Normal",rank:"Starter",role:"Lead",image:"gemora-baby-dragon.webp",tint:"#d1cedc",hp:1000,atk:115,spd:100,gear:[0,1,2]},
+  {name:"Leafwing",type:"Nature",stars:3,role:"Reserve 1",image:"companions/leaf-v1.webp",tint:"#b9d4a8",hp:1200,atk:95,spd:90,gear:[null,null,null]},
+  {name:"Coralfin",type:"Water",stars:3,image:"companions/water-v1.webp",tint:"#a9d8db",hp:800,atk:100,spd:97,gear:[null,null,null]},
+  {name:"Emberhorn",type:"Fire",stars:3,image:"companions/fire-v1.webp",tint:"#e6b598",hp:1000,atk:130,spd:104,gear:[null,null,null]},
+  {name:"Auralis",type:"Light",stars:5,image:"companions/shrine/auralis.webp",tint:"#ead294"}
+];
+const gear = [
+  {name:"Ruby Lens",icon:"ruby-lens",bonus:[0,0,0,0,25,0]},
+  {name:"Vital Seed",icon:"vital-seed",bonus:[160,0,0,0,0,0]},
+  {name:"Fang Charm",icon:"fang-charm",bonus:[0,20,0,5,0,0]},
+  {name:"Wind Feather",icon:"wind-feather",bonus:[0,0,12,0,0,3]}
+];
+const berries = [{size:"Small",exp:100,stock:5},{size:"Medium",exp:500,stock:2},{size:"Large",exp:2000,stock:1}];
+const labels = ["HP","ATK","SPD","Crit Rate","Crit DMG","Dodge"];
+const screenEl = document.querySelector("#screen"), picker = document.querySelector("#picker");
+let pet, teamOnly = false, sort = "default", scrollYBefore = 0, message = "";
+let slot = 0, selected = null, quantity = [];
+for (const p of pets) p.exp = 0;
+const fmt = value => value.toLocaleString("en-US");
+const image = src => '<img src="' + art + src + '" alt="">';
+const itemImage = code => image("items/" + code + ".webp");
+const rarity = p => p.rank || p.stars + "★";
+const display = (i,n) => fmt(n) + (i >= 3 ? "%" : "");
+function growth(total) {
+  let level = 1, next = 100;
+  while (total >= next) { total -= next; level++; next = level * 100; }
+  return {level, xp:total, next};
+}
+function stats(p, items = p.gear, exp = p.exp) {
+  const levels = growth(exp).level - 1;
+  const out = [p.hp + levels*20, p.atk + levels*3, p.spd, 5, 150, 0];
+  for (const id of items) if (id !== null) gear[id].bonus.forEach((v,i) => out[i] += v);
+  return out;
+}
+function diff(before, after) {
+  return labels.flatMap((s,i) => before[i] === after[i] ? [] : ["<p>"+s+" <b>"+display(i,before[i])+" → "+display(i,after[i])+"</b></p>"]).join("");
+}
+function roster() {
+  pet = null;
+  const visible = pets.filter(p => !teamOnly || p.role);
+  if (sort === "default") {
+    const teamPosition = p => p.role === "Lead" ? 0 : p.role === "Reserve 1" ? 1 : 2;
+    visible.sort((a,b) => teamPosition(a)-teamPosition(b) || growth(b.exp).level-growth(a.exp).level || a.name.localeCompare(b.name));
+  }
+  if (sort === "level") visible.sort((a,b) => growth(b.exp).level-growth(a.exp).level || a.name.localeCompare(b.name));
+  if (sort === "name") visible.sort((a,b) => a.name.localeCompare(b.name));
+  screenEl.innerHTML = '<header><div><h1>Pets</h1><p class="caption">'+pets.length+' dragons owned</p></div></header><div class="body"><div class="toolbar"><div class="tabs">'+
+    [false,true].map((v,i) => '<button class="btn tab" data-filter="'+i+'" aria-pressed="'+(teamOnly===v)+'">'+(v?"In team":"All pets")+'</button>').join("")+
+    '</div><select aria-label="Sort pets"><option value="default">Team first</option><option value="level">Level</option><option value="name">Name</option></select></div><div class="grid">'+
+    visible.map(p => '<button class="card" data-pet="'+p.name+'" style="--tint:'+p.tint+';--rank:'+(p.stars===3?"#356484":"#795221")+'"><span class="stage">'+(p.role?'<span class="flag">'+p.role+'</span>':'')+image(p.image)+'</span><span class="card-text"><b>'+p.name+'</b><span class="meta"><span>'+p.type+'</span><span>Lv. '+growth(p.exp).level+'</span></span><span class="rank">'+rarity(p)+'</span></span></button>').join("")+'</div></div>';
+  screenEl.querySelector("select").value = sort;
+}
+function detail() {
+  const g = growth(pet.exp);
+  const profile = '<div class="profile"><div class="portrait" style="--tint:'+pet.tint+'">'+image(pet.image)+'</div><div class="profile-foot"><div class="block-head"><b>Level '+g.level+'</b>'+(pet.gear?'<small>'+g.xp+' / '+fmt(g.next)+' EXP</small>':'')+'</div>'+
+    (pet.gear?'<div class="xp"><i style="width:'+(100*g.xp/g.next)+'%"></i></div><button class="btn primary" data-level>Level Up</button>':'<p class="caption">Collection only</p>')+'</div></div>';
+  const content = pet.gear ? '<div class="panels"><section class="box"><h2>Stats</h2><dl class="stats">'+stats(pet).map((v,i) => '<div><dt>'+labels[i]+'</dt><dd>'+display(i,v)+'</dd></div>').join("")+
+    '</dl></section><section class="box"><h2>Equipment</h2><div class="slots">'+pet.gear.map((id,i) => '<button class="slot" data-slot="'+i+'"><small>Slot '+(i+1)+'</small>'+(id===null?'<span class="plus">+</span><b>Equip</b>':itemImage(gear[id].icon)+'<b>'+gear[id].name+'</b>')+'</button>').join("")+'</div></section></div>' :
+    '<section class="box"><h2>Collection pet</h2><p class="caption">Battle stats, level upgrades and equipment will appear when this dragon is battle-ready.</p></section>';
+  screenEl.innerHTML = '<header><button class="btn" data-back>‹ Pets</button><div><h1 tabindex="-1">'+pet.name+'</h1><p class="caption">'+[pet.type,rarity(pet),pet.role].filter(Boolean).join(" · ")+'</p></div></header><div class="body"><div class="detail">'+profile+content+'</div><p class="status" role="status">'+message+'</p></div>';
+}
+function title(name, context) {
+  return '<div class="picker-title"><div><small>'+context+'</small><h2 id="picker-name">'+name+'</h2></div><button class="btn" aria-label="Close" data-close>×</button></div>';
+}
+function levelPicker() {
+  const add = quantity.reduce((sum,n,i) => sum + n * berries[i].exp,0), before = growth(pet.exp), after = growth(pet.exp+add);
+  picker.innerHTML = title("Level Up",pet.name)+'<div class="rows">'+berries.map((b,i) => '<div class="row">'+itemImage("pet-exp-berry-"+b.size.toLowerCase())+'<span><strong>'+b.size+' Berry</strong><small>+'+fmt(b.exp)+' EXP · Own '+b.stock+'</small></span><span class="step"><button class="btn" data-i="'+i+'" data-step="-1" aria-label="Remove one '+b.size+' Berry" '+(quantity[i]===0?'disabled':'')+'>−</button><b>'+quantity[i]+'</b><button class="btn" data-i="'+i+'" data-step="1" aria-label="Add one '+b.size+' Berry" '+(quantity[i]>=b.stock?'disabled':'')+'>+</button></span></div>').join("")+'</div>'+
+    '<div class="summary" aria-live="polite"><p><b>Lv. '+before.level+' → '+after.level+'</b> · +'+fmt(add)+' EXP</p><p>EXP after use · '+fmt(after.xp)+' / '+fmt(after.next)+'</p>'+diff(stats(pet),stats(pet,pet.gear,pet.exp+add))+'</div><div class="foot"><button class="btn primary" data-use '+(!add?'disabled':'')+'>Use berries</button></div>';
+}
+function owner(id) {
+  return pets.find(p => p.gear?.includes(id));
+}
+function equipmentPicker() {
+  const current = pet.gear[slot], proposed = [...pet.gear], source = selected===null ? null : owner(selected);
+  if (source===pet && selected!==current) proposed[pet.gear.indexOf(selected)] = current;
+  proposed[slot] = selected;
+  const changes = diff(stats(pet),stats(pet,proposed));
+  const swap = selected!==current && source;
+  const action = selected===null?"Unequip":swap?"Swap":"Equip";
+  let transfer = "";
+  if (swap) {
+    const from = source.gear.indexOf(selected);
+    transfer = '<p>'+source.name+' · Slot '+(from+1)+' → '+pet.name+' · Slot '+(slot+1)+'</p><p>'+source.name+' · Slot '+(from+1)+' receives '+(current===null?"an empty slot":gear[current].name)+'.</p>';
+  }
+  picker.innerHTML = title("Choose equipment",pet.name+" · Slot "+(slot+1))+'<div class="rows">'+gear.map((g,i) => '<button class="row" data-gear="'+i+'" aria-pressed="'+(selected===i)+'">'+itemImage(g.icon)+'<span><strong>'+g.name+'</strong><small>'+(owner(i)?.name??"In bag")+(i===current?" · Current":"")+'</small></span></button>').join("")+
+    (current!==null?'<button class="row" data-gear="none" aria-pressed="'+(selected===null)+'">Leave slot empty</button>':'')+'</div><div class="summary" aria-live="polite"><p><b>'+(current===null?"Empty":gear[current].name)+' → '+(selected===null?"Empty":gear[selected].name)+'</b></p>'+transfer+(changes||'<p>Pet totals stay the same.</p>')+'</div><div class="foot"><button class="btn primary" data-equip '+(current===selected?'disabled':'')+'>'+action+'</button></div>';
+}
+screenEl.addEventListener("change", e => { if (e.target.matches("select")) { sort=e.target.value; roster(); screenEl.querySelector("select").focus(); } });
+screenEl.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const d = b.dataset;
+  if (d.filter!==undefined) { teamOnly=d.filter==="1"; roster(); screenEl.querySelector('[data-filter="'+d.filter+'"]').focus(); }
+  else if (d.pet) { scrollYBefore=window.scrollY; pet=pets.find(p=>p.name===d.pet); message=""; detail(); screenEl.querySelector("h1").focus(); }
+  else if ("back" in d) { const name=pet.name; roster(); screenEl.querySelector('[data-pet="'+name+'"]')?.focus({preventScroll:true}); window.scrollTo(0,scrollYBefore); }
+  else if ("level" in d) { quantity=berries.map(()=>0); picker.dataset.mode="level"; levelPicker(); picker.showModal(); }
+  else if (d.slot!==undefined) { slot=Number(d.slot); selected=pet.gear[slot]; picker.dataset.mode="gear"; equipmentPicker(); picker.showModal(); }
+});
+picker.addEventListener("click", e => {
+  const b=e.target.closest("button"); if (!b) return;
+  const d=b.dataset;
+  if ("close" in d) picker.close();
+  else if (d.step) { const i=Number(d.i); quantity[i]+=Number(d.step); levelPicker(); const group=picker.querySelectorAll('[data-i="'+i+'"]:not(:disabled)'); (Array.from(group).find(btn=>btn.dataset.step===d.step)??group[0])?.focus(); }
+  else if ("use" in d) {
+    quantity.forEach((n,i)=>{berries[i].stock-=n; pet.exp+=n*berries[i].exp;});
+    message=pet.name+" gained EXP."; detail(); picker.close();
+  } else if (d.gear) { selected=d.gear==="none"?null:Number(d.gear); equipmentPicker(); picker.querySelector('[data-gear="'+d.gear+'"]').focus(); }
+  else if ("equip" in d) {
+    const source=selected===null?null:owner(selected);
+    if (source) source.gear[source.gear.indexOf(selected)]=pet.gear[slot];
+    pet.gear[slot]=selected; message="Equipment updated."; detail(); picker.close();
+  }
+});
+picker.addEventListener("close",()=>screenEl.querySelector(picker.dataset.mode==="level"?"[data-level]":'[data-slot="'+slot+'"]')?.focus());
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&pet&&!picker.open){screenEl.querySelector("[data-back]").click();}});
+roster();
+</script>
+</html>

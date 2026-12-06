@@ -1,4 +1,5 @@
 import type { Element } from "../combat/elements.ts";
+import type { Species } from "../pets/stats.ts";
 
 export const DUMMY_TIERS = {
   straw: { name: "Rank I · Straw", def: 0 },
@@ -14,6 +15,9 @@ export type PracticeOptions = {
   hpPercent: 50 | 75 | 100;
   mana: 0 | 50 | 100;
   switchCooldown: boolean;
+  /** Full +0 sets available only in the practice sandbox. */
+  equipmentSets?: Partial<Record<Species, string>>;
+  sparring?: boolean;
 };
 export type PracticeMetrics = {
   damage: number;
@@ -25,6 +29,7 @@ export type PracticeMetrics = {
   completedTurns: number;
   turnDamage: number;
   lastTurnDamage: number;
+  equipment?: { damage: number; prevented: number; healing: number; shield: number; mana: number };
 };
 export const DEFAULT_PRACTICE: PracticeOptions = {
   pets: ["fire", "water", "nature"],

@@ -385,3 +385,11 @@ body .g-dialog:has(.shrine-detail:not([hidden]) .shrine-card:only-child) {
     animation: none !important;
   }
 }
+
+.shrine-dragon-seal {
+  display: inline-block;
+  width: 1.4em;
+  height: 1.4em;
+  vertical-align: middle;
+  background: url("/art/items/dragon-seal.webp") center / contain no-repeat;
+}

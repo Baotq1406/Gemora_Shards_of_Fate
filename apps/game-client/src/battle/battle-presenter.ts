@@ -86,7 +86,7 @@ export function createBattlePresenter(
         renderHud();
         if (!effect.amount && effect.kind !== "attack")
           rewardTray.querySelector("b")!.textContent = `${label} · Full`;
-        say(effect.text);
+        say(frame.effects.map((entry) => entry.text).join(" · "));
       };
       if (
         prismMana &&

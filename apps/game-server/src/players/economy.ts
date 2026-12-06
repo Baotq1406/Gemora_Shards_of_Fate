@@ -1,3 +1,4 @@
+import { berryQuote, capCrystal, ascendPet, expBerries } from '@gemora/game-core';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import { isPetSpecies, type PetSpecies } from '@gemora/game-core/catalog';
@@ -5,24 +6,23 @@ import type { CurrencyCode, EconomyKind, Prisma } from '../generated/prisma/clie
 import { lockProfile } from './roster.js';
 import { checkInCode, checkInStatus } from './check-in.js';
 import { requireEquipmentRoom } from "./equipment.js";
-import { bagCapacity, catalystCode, upgradeRecipe, salvageYield, stoneCode, drawShrineReward, eggItemCode, eggsPerSummon, resetsDragonGuarantee, shrinePool as pool, shrineRules as rules } from '@gemora/game-core/economy';
+import { bagCapacity, catalystCode, upgradeRecipe, salvageYield, stoneCode, drawShrineReward, eggItemCode, eggsPerSummon, advanceShrineGuarantee, shrineRules as rules, summonTicketCode, type SummonPayment } from '@gemora/game-core/economy';
+
+import { dragonSealCode, duplicateSeals, shopOffers } from "@gemora/game-core/shop";
 
 type Tx = Prisma.TransactionClient;
 type Asset = { currencyCode: CurrencyCode } | { itemCode: string } | { species: PetSpecies };
-const shards = { itemCode: 'MEMORY_SHARD' };
+const shards = { itemCode: dragonSealCode };
 const eggs = { itemCode: eggItemCode };
 const bannerPool = 'prism-shrine';
 const bannerVersion = 'prism-shrine-v5';
-const duplicateReward = { 3: 5, 4: 15, 5: 50 } as const;
-const exchangePrices = new Map<string, number>([
-  ...pool[4].map(species => [species, 50] as const),
-  ...pool[5].map(species => [species, 150] as const),
-]);
-export const exchangeOffers = [...exchangePrices].map(([species, price]) => ({ species, price }));
-const receiptSelect = {
-  id: true, kind: true, createdAt: true,
-  entries: { select: { currencyCode: true, itemCode: true, species: true, delta: true }, orderBy: { id: 'asc' } },
+const summonBatchSelect = {
+  id: true, createdAt: true,
   pulls: { select: { position: true, bannerVersion: true, species: true, itemCode: true, stars: true, duplicate: true, shardsGranted: true }, orderBy: { position: 'asc' } },
+} satisfies Prisma.EconomyTransactionSelect;
+const receiptSelect = {
+  ...summonBatchSelect, kind: true,
+  entries: { select: { currencyCode: true, itemCode: true, species: true, delta: true }, orderBy: { id: 'asc' } },
 } satisfies Prisma.EconomyTransactionSelect;
 
 function receipt(tx: Tx, id: string) {
@@ -30,7 +30,7 @@ function receipt(tx: Tx, id: string) {
 }
 
 // All callers hold the player's row lock until the balance and ledger both commit.
-async function applyAsset(tx: Tx, profileId: string, transactionId: string, asset: Asset, delta: number) {
+export async function applyAsset(tx: Tx, profileId: string, transactionId: string, asset: Asset, delta: number, deferIfFull = false) {
   if ('currencyCode' in asset) {
     const { currencyCode } = asset;
     if (delta < 0) {
@@ -41,13 +41,16 @@ async function applyAsset(tx: Tx, profileId: string, transactionId: string, asse
     }
   } else if ('itemCode' in asset) {
     const { itemCode } = asset;
+    if (await tx.equipmentDefinition.findUnique({where:{itemCode}})) throw new ConflictException('Equipment must be granted as individual copies.');
     if (delta < 0) {
       const result = await tx.inventoryStack.updateMany({ where: { profileId, itemCode, quantity: { gte: -delta } }, data: { quantity: { increment: delta } } });
       if (!result.count) throw new ConflictException({code: 'INSUFFICIENT_ITEMS', message: 'Not enough items.'});
     } else {
       const stack = await tx.inventoryStack.findUnique({ where: { profileId_itemCode: { profileId, itemCode } } });
-      if (!stack?.quantity && await tx.inventoryStack.count({ where: { profileId, quantity: { gt: 0 } } }) >= bagCapacity)
+      if (!stack?.quantity && await tx.inventoryStack.count({ where: { profileId, quantity: { gt: 0 } } }) >= bagCapacity) {
+        if (deferIfFull) return false;
         throw new ConflictException({ code: "ITEM_BAG_FULL", message: "Items bag is full. Use an item stack to free a slot." });
+      }
       await tx.inventoryStack.upsert({ where: { profileId_itemCode: { profileId, itemCode } }, create: { profileId, itemCode, quantity: delta }, update: { quantity: { increment: delta } } });
     }
   } else {
@@ -74,9 +77,21 @@ export async function claimCheckIn(tx: Tx, profileId: string, expectedDate: stri
   return economySnapshot(tx, profileId, now);
 }
 
+export function inventoryStacks(tx: Tx, profileId: string) {
+  return tx.inventoryStack.findMany({ where: { profileId, quantity: { gt: 0 } }, orderBy: { itemCode: 'asc' }, select: { itemCode: true, quantity: true, item: { select: { name: true } } } });
+}
+
+/** Callers hold the profile lock and commit copies and ledger together. */
+async function grantEquipment(tx: Tx, profileId: string, transactionId: string, itemCode: string, quantity: number) {
+  if (!await tx.equipmentDefinition.findUnique({where:{itemCode}})) throw new ConflictException('Unknown equipment.');
+  await requireEquipmentRoom(tx, profileId, quantity);
+  await tx.ownedEquipment.createMany({data:Array.from({length:quantity},()=>({profileId,itemCode}))});
+  await tx.economyEntry.create({data:{transactionId,itemCode,delta:quantity}});
+}
+
 export async function economySnapshot(tx: Tx, profileId: string, now = new Date()) {
   const wallets = await tx.playerWallet.findMany({ where: { profileId }, select: { currencyCode: true, balance: true } });
-  const inventory = await tx.inventoryStack.findMany({ where: { profileId, quantity: { gt: 0 } }, orderBy: { itemCode: 'asc' }, select: { itemCode: true, quantity: true, item: { select: { name: true } } } });
+  const inventory = await inventoryStacks(tx, profileId);
   const pity = await tx.playerBannerState.findUnique({ where: { profileId_bannerPool: { profileId, bannerPool } } });
   const balances = { GOLD: 0 };
   for (const wallet of wallets) balances[wallet.currencyCode] = wallet.balance;
@@ -95,36 +110,36 @@ async function playerAction(tx: Tx, profileId: string, kind: EconomyKind, reques
   return receipt(tx, id);
 }
 
-export function summon(tx: Tx, profileId: string, requestKey: string, count: 1 | 10) {
-  return playerAction(tx, profileId, 'SUMMON', requestKey, String(count), async id => {
-    // Reserve for the largest possible result before spending eggs or advancing pity.
+export function summon(tx: Tx, profileId: string, requestKey: string, count: 1 | 10, payment: SummonPayment = 'eggs') {
+  const argument = payment === 'tickets' ? `${count}:tickets` : String(count);
+  return playerAction(tx, profileId, 'SUMMON', requestKey, argument, async id => {
+    // Reserve for the largest possible result before spending a balance or advancing pity.
     await requireEquipmentRoom(tx, profileId, count);
-    await applyAsset(tx, profileId, id, eggs, -eggsPerSummon * count);
+    if (payment === 'tickets') await applyAsset(tx, profileId, id, { itemCode: summonTicketCode }, -count);
+    else await applyAsset(tx, profileId, id, eggs, -eggsPerSummon * count);
     const key = { profileId, bannerPool };
     const saved = await tx.playerBannerState.findUnique({ where: { profileId_bannerPool: key } });
-    let pullsSince4Plus = saved?.pullsSince4Plus ?? 0;
-    let pullsSince5 = saved?.pullsSince5 ?? 0;
-    let legacyFiveGuarantee = saved?.legacyFiveGuarantee ?? false;
+    let state = {
+      pullsSince4Plus: saved?.pullsSince4Plus ?? 0,
+      pullsSince5: saved?.pullsSince5 ?? 0,
+      fiveWithin: saved?.legacyFiveGuarantee ? 50 : rules.fiveWithin,
+    };
     for (let position = 1; position <= count; position++) {
-      const reward = drawShrineReward(pullsSince4Plus, pullsSince5, legacyFiveGuarantee ? 50 : rules.fiveWithin, randomInt);
+      const reward = drawShrineReward(state.pullsSince4Plus, state.pullsSince5, state.fiveWithin, randomInt);
       const { stars } = reward;
       let duplicate = false;
       if (reward.itemCode) {
         const itemCode = reward.itemCode;
-        await tx.ownedEquipment.create({ data: { profileId, itemCode } });
-        await tx.economyEntry.create({ data: { transactionId: id, itemCode, delta: 1 } });
+        await grantEquipment(tx, profileId, id, itemCode, 1);
       } else {
         duplicate = !await applyAsset(tx, profileId, id, { species: reward.species }, 1);
       }
-      const shardsGranted = duplicate ? duplicateReward[stars] : 0;
+      const shardsGranted = duplicate ? duplicateSeals[stars] : 0;
       if (duplicate) await applyAsset(tx, profileId, id, shards, shardsGranted);
       await tx.summonPull.create({ data: { transactionId: id, position, bannerVersion, ...reward, duplicate, shardsGranted } });
-      const dragonGranted = resetsDragonGuarantee(reward);
-      if (dragonGranted) legacyFiveGuarantee = false;
-      pullsSince4Plus = stars >= 4 ? 0 : pullsSince4Plus + 1;
-      pullsSince5 = dragonGranted ? 0 : pullsSince5 + 1;
+      state = advanceShrineGuarantee(state, reward);
     }
-    const counters = { pullsSince4Plus, pullsSince5, legacyFiveGuarantee };
+    const counters = { pullsSince4Plus: state.pullsSince4Plus, pullsSince5: state.pullsSince5, legacyFiveGuarantee: state.fiveWithin === 50 };
     await tx.playerBannerState.upsert({ where: { profileId_bannerPool: key }, create: { ...key, ...counters }, update: counters });
   });
 }
@@ -158,18 +173,40 @@ export function enhance(tx: Tx, profileId: string, copyId: string, level: number
   });
 }
 
-/** Called only after replaying a winning PvE ticket. The receipt outlives expired tickets. */
-export function grantVictoryScale(tx: Tx, profileId: string, battleId: string, stage: number) {
-  return playerAction(tx, profileId, 'PVE_REWARD', battleId, String(stage), id =>
-    applyAsset(tx, profileId, id, {itemCode: catalystCode}, 1).then(() => undefined));
+export function growPet(tx: Tx, profileId: string, species: PetSpecies, requestKey: string, quantities: number[] | number) {
+  const ascending = typeof quantities === 'number';
+  const argument = species + '/' + JSON.stringify(quantities);
+  return playerAction(tx, profileId, ascending ? 'PET_ASCEND' : 'PET_FEED', requestKey, argument, async id => {
+    const pet = await tx.ownedPet.findUnique({where:{profileId_species:{profileId,species}}});
+    if (!pet) throw new NotFoundException('Pet not owned.');
+    const state = {level:pet.level, exp:pet.exp, cap:pet.levelCap};
+    let next;
+    if (ascending) {
+      const crystal = capCrystal(state.cap);
+      if (quantities !== state.cap || state.level !== state.cap || !crystal) throw new ConflictException('Reach the current level cap first.');
+      next = ascendPet(state);
+      await applyAsset(tx,profileId,id,{itemCode:crystal.code},-1);
+    } else {
+      const quote = berryQuote(state, quantities);
+      if (!quote.allowed) throw new ConflictException('Invalid berry selection or level cap reached.');
+      for (const [index, berry] of expBerries.entries()) {
+        if (quantities[index]) await applyAsset(tx,profileId,id,{itemCode:berry.code},-quantities[index]!);
+      }
+      next = quote.after;
+    }
+    await tx.ownedPet.update({where:{profileId_species:{profileId,species}},data:{level:next.level,exp:next.exp,levelCap:next.cap}});
+  });
 }
 
-export function exchange(tx: Tx, profileId: string, requestKey: string, species: PetSpecies) {
-  return playerAction(tx, profileId, 'EXCHANGE', requestKey, species, async id => {
-    const price = exchangePrices.get(species);
-    if (!price) throw new ConflictException('This pet is unavailable in the exchange.');
-    if (!await applyAsset(tx, profileId, id, { species }, 1)) throw new ConflictException('Pet already owned.');
-    await applyAsset(tx, profileId, id, shards, -price);
+export function exchange(tx: Tx, profileId: string, requestKey: string, itemCode: string, quantity: number) {
+  return playerAction(tx, profileId, 'EXCHANGE', requestKey, itemCode + '/' + quantity, async id => {
+    const offer = shopOffers.find(entry => entry.code === itemCode);
+    if (!offer || !Number.isInteger(quantity) || quantity < 1 || quantity > 99) throw new ConflictException('Invalid shop selection.');
+    const amount = offer.amount * quantity;
+    await applyAsset(tx, profileId, id, offer.group === 'Forge' ? { currencyCode: 'GOLD' } : shards, -offer.price * quantity);
+    if (offer.group === 'Equipment') {
+      await grantEquipment(tx, profileId, id, itemCode, amount);
+    } else await applyAsset(tx, profileId, id, { itemCode }, amount);
   });
 }
 
@@ -186,9 +223,7 @@ export function claimMail(tx: Tx, profileId: string, mailId: string) {
         if (itemCode === catalystCode) throw new ConflictException('Wild Drake Scales are earned in PvE.');
         const gear = await tx.equipmentDefinition.findUnique({ where: { itemCode } });
         if (gear) {
-          await requireEquipmentRoom(tx, profileId, gift.quantity);
-          await tx.ownedEquipment.createMany({ data: Array.from({ length: gift.quantity }, () => ({ profileId, itemCode })) });
-          await tx.economyEntry.create({ data: { transactionId: id, itemCode, delta: gift.quantity } });
+          await grantEquipment(tx, profileId, id, itemCode, gift.quantity);
         } else await applyAsset(tx, profileId, id, { itemCode }, gift.quantity);
       }
       else if (gift.species && isPetSpecies(gift.species)) await applyAsset(tx, profileId, id, { species: gift.species }, 1);
@@ -201,6 +236,21 @@ export function claimMail(tx: Tx, profileId: string, mailId: string) {
 export function history(tx: Tx, profileId: string, after?: string) {
   return tx.economyTransaction.findMany({ where: { profileId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 25,
     ...(after && { cursor: { profileId_id: { profileId, id: after } }, skip: 1 }), select: receiptSelect });
+}
+
+/** Page by committed batches so a ten-pull always stays together, even across banner versions. */
+export async function summonHistory(tx: Tx, profileId: string, after?: string) {
+  const pageSize = 25;
+  const batches = await tx.economyTransaction.findMany({
+    where: { profileId, kind: 'SUMMON' },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    ...(after && { cursor: { profileId_id: { profileId, id: after } }, skip: 1 }),
+    select: summonBatchSelect,
+    take: pageSize + 1,
+  });
+  const hasMore = batches.length > pageSize;
+  if (hasMore) batches.pop();
+  return { batches, nextCursor: hasMore ? batches[pageSize - 1]!.id : null };
 }
 
 export function inbox(tx: Tx, profileId: string, after?: string) {

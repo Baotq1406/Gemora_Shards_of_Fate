@@ -17,19 +17,18 @@ import {
 } from "./display-settings";
 import { companionPets } from "../team/companion-pets";
 import {
+  equipmentRoomError,
   eggItemCode,
+  summonTicketCode,
   stoneCode,
   catalystCode,
   salvageYield,
-  equipmentRoomError,
 } from "@gemora/game-core/economy";
 import { showEvents } from "../home/events";
-import {
-  createShrinePreview,
-  showShrine,
-  type ShrineReward,
-} from "../home/prism-shrine";
+import { showShrine, type ShrineGallery } from "../home/prism-shrine";
+import { accountSummons, previewSummons } from "../home/shrine-summons";
 import { showShop } from "../home/home-shop";
+import { dragonSealCode, shopOffers } from "@gemora/game-core/shop";
 import { createShopPreview } from "../home/shop-preview";
 import { createRewardWallet } from "../home/reward-wallet";
 import type { PlayerIdentity } from "@gemora/shared-types";
@@ -40,14 +39,23 @@ import "../onboarding/onboarding-frame.css";
 import "../home/home-landmarks.css";
 import "../campaign/map-header.css";
 import "../home/home-panorama-pc.css";
-import { showInventory } from "../home/inventory";
+import {
+  showEquipmentForge,
+  showInventory,
+  type InventoryActions,
+} from "../home/inventory";
 import {
   escapeHtml as escape,
   eggQuantity,
   showMail,
 } from "../home/home-services";
-import { previewTeam, savePreviewTeam } from "../campaign/woods-demo";
-import { demoEquipment } from "../team/pet-equipment";
+import {
+  previewTeam,
+  previewWoodsRewards,
+  savePreviewTeam,
+} from "../campaign/woods-demo";
+import { demoEquipment, previewEquip } from "../team/pet-equipment";
+import { createPreviewGrowth } from "../team/pet-growth-preview";
 import { showTeam } from "../team/home-team";
 import {
   bindCampaign,
@@ -72,6 +80,7 @@ export interface PlayerUIOptions {
   create: (name: string, avatar: string) => Promise<void>;
   avatar: (key: string) => Promise<PlayerIdentity>;
   account: () => void;
+  refreshSession: () => Promise<void>;
   signOut: (button: HTMLButtonElement, status: HTMLElement) => Promise<void>;
 }
 const avatarKeys = ["crystal-dragon", "moon", "sun", "leaf", "crystal"];
@@ -121,12 +130,41 @@ export function startPlayerScreen(
   let economy = live?.economy;
   const wallet = createRewardWallet(() => economy);
   const shopPreview = createShopPreview();
-  const shrinePreview = createShrinePreview();
+  if (!live && import.meta.env.DEV) {
+    const { totals } = previewWoodsRewards();
+    shopPreview.gold += totals.gold ?? 0;
+    if (totals.egg)
+      shopPreview.stacks.set(
+        eggItemCode,
+        (shopPreview.stacks.get(eggItemCode) ?? 0) + totals.egg,
+      );
+  }
+  const growthPreview = live
+    ? undefined
+    : createPreviewGrowth(shopPreview.stacks);
+  const demoPets: PetSpecies[] = ["gem", "leafwing", "coralfin", "emberhorn"];
   let mailHasUpdates = false;
   let badgeRequest = 0;
   let savingHome = false;
   let economyNeedsRefresh = false;
   const demoGear = demoEquipment();
+  const shrineGallery: ShrineGallery = { pet: "leafwing" };
+  const shrinePreview = live
+    ? undefined
+    : previewSummons(demoPets, demoGear.bagCount, (pulls) => {
+        demoGear.addRewards(
+          pulls.flatMap((pull) => (pull.itemCode ? [pull.itemCode] : [])),
+        );
+        for (const pull of pulls) shopPreview.shards += pull.shardsGranted;
+      });
+  const summons = live?.player
+    ? accountSummons(
+        live.player.id,
+        updateEconomy,
+        () => economy?.banner,
+        live.refreshSession,
+      )
+    : shrinePreview;
   let demoTeam: PetSpecies[] = live ? [] : previewTeam();
   let resetTimer: number | undefined;
   let snapshotReceivedAt = performance.now();
@@ -405,74 +443,94 @@ export function startPlayerScreen(
     );
   }
 
-  // A lost response or a failed refresh must replay the same paid draw.
-  let pendingDraw: { count: 1 | 10; key: string } | undefined;
-  async function accountSummon(count: 1 | 10): Promise<ShrineReward[]> {
-    if (savingHome)
-      throw new ApiError(
-        409,
-        "Another update is in progress. Try again in a moment.",
-      );
-    if (pendingDraw && pendingDraw.count !== count) {
-      throw new ApiError(
-        409,
-        `Retry Summon x${pendingDraw.count} to recover your previous draw.`,
-      );
-    }
-    const draw = (pendingDraw ??= { count, key: crypto.randomUUID() });
-    try {
-      const receipt = await updateEconomy(() =>
-        players.summon(count, draw.key),
-      );
-      pendingDraw = undefined;
-      // The receipt contains only members of the versioned Shrine reward pool.
-      return receipt.pulls.map(
-        (pull) =>
-          ({
-            ...pull,
-            species: pull.species ?? undefined,
-            itemCode: pull.itemCode ?? undefined,
-          }) as ShrineReward,
-      );
-    } catch (error) {
-      if (
-        error instanceof ApiError &&
-        error.status >= 400 &&
-        error.status < 500
-      )
-        pendingDraw = undefined;
-      throw error;
-    }
-  }
   function openSummon(back?: { label: string; open: () => void }) {
+    if (!summons) return;
     showShrine(
       openDialog,
       {
         gold: () => (live ? (economy?.balances.GOLD ?? 0) : shopPreview.gold),
-        eggs: live ? () => (economy ? eggQuantity(economy) : 0) : undefined,
-        summon: live ? accountSummon : undefined,
-        previewRoom: (count) => equipmentRoomError(demoGear.bagCount(), count),
-        storePreview: (rewards) =>
-          demoGear.addRewards(
-            rewards.flatMap((r) => (r.itemCode ? [r.itemCode] : [])),
-          ),
+        eggs: () =>
+          live
+            ? economy
+              ? eggQuantity(economy)
+              : 0
+            : (shopPreview.stacks.get(eggItemCode) ?? 0),
+        tickets: () =>
+          live
+            ? (economy?.inventory.find((s) => s.itemCode === summonTicketCode)
+                ?.quantity ?? 0)
+            : (previewWoodsRewards().totals.ticket ?? 0),
+        summons,
         forge: () => showInfo("Forge"),
         back,
         exchange: (resume) =>
-          openShop(
-            { tab: "exchange" },
-            { label: "Back to Summon", open: resume },
-          ),
+          openShop("exchange", { label: "Back to Summon", open: resume }),
       },
-      shrinePreview,
+      shrineGallery,
     );
   }
 
+  // Retain the request key after an uncertain response, including a failed balance refresh.
+  let pendingPurchase: { signature: string; key: string } | undefined;
   function openShop(
-    entry: Parameters<typeof showShop>[2] = { tab: "materials" },
+    tab: "materials" | "exchange" = "exchange",
     back?: { label: string; open: () => void },
   ) {
-    showShop(openDialog, shopPreview, entry, { back });
+    const balance = (which: "materials" | "exchange") =>
+      which === "materials"
+        ? live
+          ? (economy?.balances.GOLD ?? 0)
+          : shopPreview.gold
+        : live
+          ? (economy?.inventory.find((s) => s.itemCode === dragonSealCode)
+              ?.quantity ?? 0)
+          : shopPreview.shards;
+    showShop(openDialog, tab, {
+      preview: !live,
+      back,
+      balance,
+      buy: async (offer, quantity) => {
+        if (live) {
+          const signature = offer.code + "/" + quantity;
+          if (pendingPurchase?.signature !== signature)
+            pendingPurchase = { signature, key: crypto.randomUUID() };
+          const key = pendingPurchase.key;
+          try {
+            await updateEconomy(() =>
+              players.exchange(offer.code, quantity, key),
+            );
+            pendingPurchase = undefined;
+          } catch (error) {
+            if (
+              error instanceof ApiError &&
+              error.status >= 400 &&
+              error.status < 500
+            )
+              pendingPurchase = undefined;
+            throw error;
+          }
+          return;
+        }
+        const gold = offer.group === "Forge",
+          cost = offer.price * quantity,
+          amount = offer.amount * quantity;
+        if (balance(gold ? "materials" : "exchange") < cost)
+          throw new Error("Insufficient balance.");
+        if (offer.group === "Equipment") {
+          const full = equipmentRoomError(demoGear.bagCount(), amount);
+          if (full) throw new Error(full);
+          demoGear.addRewards(Array<string>(amount).fill(offer.code));
+        } else if (offer.code === stoneCode) demoGear.addStones(amount);
+        else
+          shopPreview.stacks.set(
+            offer.code,
+            (shopPreview.stacks.get(offer.code) ?? 0) + amount,
+          );
+        if (gold) shopPreview.gold -= cost;
+        else shopPreview.shards -= cost;
+        if (offer.group === "Pet growth") growthPreview?.save();
+      },
+    });
   }
 
   function showInfo(title: string): void {
@@ -630,50 +688,11 @@ export function startPlayerScreen(
       return;
     }
     if (title === "Forge" || title === "Inventory") {
-      showInventory(openDialog, title === "Forge" ? "Forge" : "Bag", {
-        load: async () => {
-          if (live) {
-            const [gear, home] = await Promise.all([
-              players.equipment(),
-              players.home(),
-            ]);
-            acceptHome(home.roster, home.economy);
-            return { gear, stacks: home.economy.inventory };
-          }
-          const stack = (itemCode: string, name: string, quantity: number) => ({
-            itemCode,
-            item: { name },
-            quantity,
-          });
-          return {
-            gear: await demoGear.list(),
-            stacks: [
-              stack(eggItemCode, "Rainbow Gacha Eggs", 120),
-              stack("MEMORY_SHARD", "Memory Shard", shopPreview.shards),
-              stack("IRON_ORE", "Iron Ore", shopPreview.materials.ore),
-              stack(
-                "CRYSTAL_SHARD",
-                "Crystal Shard",
-                shopPreview.materials.shard,
-              ),
-              stack(catalystCode, "Wild Drake Scale", demoGear.scales()),
-              stack(stoneCode, "Upgrade Stone", demoGear.stones()),
-            ],
-          };
-        },
-        enhance: async (id, level) => {
-          if (live) await players.enhance(id, level);
-          else demoGear.enhance(id, level);
-        },
-        dismantle: async (id) => {
-          if (live) {
-            await players.dismantle(id);
-            return;
-          }
-          const copy = (await demoGear.list()).find((item) => item.id === id)!;
-          demoGear.dismantle(id, salvageYield(copy.itemCode));
-        },
-      });
+      showInventory(
+        openDialog,
+        title === "Forge" ? "Forge" : "Bag",
+        inventoryActions(),
+      );
       return;
     }
     if (title === "Preview" || title === "First quest") {
@@ -710,23 +729,132 @@ export function startPlayerScreen(
     );
   }
 
+  function inventoryActions(): InventoryActions {
+    return {
+      load: async () => {
+        if (live) {
+          const snapshot = await players.inventory();
+          return {
+            gear: snapshot.equipment.entries,
+            stacks: snapshot.items.entries,
+          };
+        }
+        const stack = (itemCode: string, name: string, quantity: number) => ({
+          itemCode,
+          item: { name },
+          quantity,
+        });
+        return {
+          gear: await demoGear.list(),
+          stacks: [
+            ...shopOffers
+              .filter((o) => shopPreview.stacks.has(o.code))
+              .map((o) =>
+                stack(o.code, o.name, shopPreview.stacks.get(o.code)!),
+              ),
+            stack(dragonSealCode, "Dragon Seal", shopPreview.shards),
+            stack("IRON_ORE", "Iron Ore", shopPreview.materials.ore),
+            stack(
+              "CRYSTAL_SHARD",
+              "Crystal Shard",
+              shopPreview.materials.shard,
+            ),
+            stack(catalystCode, "Wild Drake Scale", demoGear.scales()),
+            stack(stoneCode, "Upgrade Stone", demoGear.stones()),
+          ],
+        };
+      },
+      enhance: async (id, level) => {
+        if (live) await players.enhance(id, level);
+        else demoGear.enhance(id, level);
+      },
+      dismantle: async (id) => {
+        if (live) {
+          await players.dismantle(id);
+          return;
+        }
+        const copy = (await demoGear.list()).find((item) => item.id === id)!;
+        demoGear.dismantle(id, salvageYield(copy.itemCode));
+      },
+    };
+  }
+
+  let pendingGrowth:
+    | { signature: string; key: string; selection: number[] | number }
+    | undefined;
   function openTeam(returnToStage?: () => void, enemySpeed?: number) {
-    const demoPets: PetSpecies[] = ["gem", "leafwing", "coralfin", "emberhorn"];
     const pets = live
       ? (roster?.pets ?? [])
-      : demoPets.map((species) => ({
+      : [...(shrinePreview?.owned ?? demoPets)].map((species) => ({
           ...petCatalog[species],
           species,
           level: 1,
           slot: demoTeam.indexOf(species) + 1 || null,
         }));
-    showTeam(
-      openDialog,
-      pets,
-      live ? players.equipment : demoGear.list,
-      async (species, items, original) => {
+    showTeam(openDialog, pets, {
+      gear: {
+        list: live ? players.equipment : demoGear.list,
+        worn: live ? players.wornEquipment : demoGear.list,
+        forge: (dialog, id, done) =>
+          showEquipmentForge(dialog, inventoryActions(), id, done),
+        equip: async (pet, slot, item, current) => {
+          if (live)
+            return players.equip(pet, slot, item?.id ?? null, {
+              targetId: current?.id ?? null,
+              fromPet: item?.equippedSpecies ?? null,
+              fromSlot: item?.equipSlot ?? null,
+            });
+          const next = previewEquip(
+            await demoGear.list(),
+            pet,
+            slot,
+            item?.id ?? null,
+          );
+          demoGear.replace(next);
+          return next;
+        },
+      },
+      growth: growthPreview ?? {
+        state: (pet) => {
+          const p = roster!.pets.find((p) => p.species === pet)!;
+          return { level: p.level, exp: p.exp ?? 0, cap: p.levelCap ?? 30 };
+        },
+        count: (code) =>
+          economy?.inventory.find((i) => i.itemCode === code)?.quantity ?? 0,
+        use: async (pet, amounts) => {
+          const p = roster!.pets.find((p) => p.species === pet)!;
+          const selection = p.level === p.levelCap ? p.levelCap! : amounts;
+          const signature = pet + JSON.stringify(amounts);
+          const pending = (pendingGrowth ??= {
+            signature,
+            selection,
+            key: crypto.randomUUID(),
+          });
+          if (pending.signature !== signature)
+            throw new ApiError(409, "Retry your previous pet upgrade first.");
+          try {
+            await updateEconomy(async () => {
+              const next = await players.growPet(
+                pet,
+                pending.key,
+                pending.selection,
+              );
+              acceptHome(next);
+            });
+            pendingGrowth = undefined;
+          } catch (error) {
+            if (
+              error instanceof ApiError &&
+              error.status >= 400 &&
+              error.status < 500
+            )
+              pendingGrowth = undefined;
+            throw error;
+          }
+        },
+      },
+      saveTeam: async (species) => {
         if (!live) {
-          demoGear.replace(items);
           demoTeam = species;
           savePreviewTeam(species);
           return;
@@ -738,40 +866,17 @@ export function startPlayerScreen(
           );
         savingHome = true;
         try {
-          const changes = items.flatMap((item, i) => {
-            const old = original[i];
-            if (
-              item.equippedSpecies === old.equippedSpecies &&
-              item.equipSlot === old.equipSlot
-            )
-              return [];
-            return [
-              {
-                id: item.id,
-                fromPet: old.equippedSpecies,
-                fromSlot: old.equipSlot,
-                pet: item.equippedSpecies,
-                slot: item.equipSlot,
-              },
-            ];
-          });
-          acceptHome(
-            await players.saveTeam(
-              species,
-              changes.length ? changes : undefined,
-            ),
-          );
+          acceptHome(await players.saveTeam(species));
         } finally {
           savingHome = false;
         }
       },
-      returnToStage,
+      resume: returnToStage,
       enemySpeed,
-      live ? players.wornEquipment : undefined,
-      returnToStage
+      summon: returnToStage
         ? undefined
         : () => openSummon({ label: "Back to Pets", open: () => openTeam() }),
-    );
+    });
   }
 
   function render(): void {
@@ -845,6 +950,7 @@ export function startPlayerScreen(
         campaignState,
         () => change("home"),
         openTeam,
+        live ? () => updateEconomy(players.claimOpeningRewards) : undefined,
       );
     }
     if (live) {
@@ -935,6 +1041,12 @@ export function startPlayerScreen(
   document.body.classList.toggle("gemora-live", !!live);
   window.addEventListener("popstate", restoreScreen);
   render();
+  const entry = new URL(location.href);
+  if (initial === "home" && entry.searchParams.get("summon") === "1") {
+    entry.searchParams.delete("summon");
+    history.replaceState(history.state, "", entry);
+    openSummon();
+  }
   return () => {
     disposed = true;
     disposeHome?.();

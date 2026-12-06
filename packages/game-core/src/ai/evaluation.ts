@@ -94,33 +94,49 @@ function bestPlayerReply(
   let best: { move: MatchMove; score: number } | null = null;
   const available =
     hero.hp > 0
-      ? [hero]
-      : input.heroes.filter((pet, i) => i !== input.actor && pet.hp > 0);
-  const base = { ...input, seed: 0, actor: 0, target: 0 };
+      ? [input.actor]
+      : input.heroes.flatMap((pet, i) =>
+          i !== input.actor && pet.hp > 0 ? [i] : [],
+        );
+  const base = { ...input, seed: 0, target: 0, turn: input.turn + 1 };
   const attempts = engine.legalMoves(input.board);
   for (const move of attempts) {
     const preview = simulateMatch(engine, input, move, null);
     if (!preview) continue;
-    for (const pet of available) {
+    for (const actor of available) {
+      const pet = actor === input.actor ? hero : input.heroes[actor];
       // Only temporary shields expire before the player's reply. Pet-owned
       // persistent guard and the pending attack charge survive the handoff.
       const start = { ...pet, guard: pet.persistentGuard ?? 0 };
       const scoreFor = (critical: boolean) => {
         const reply = {
           ...base,
-          heroes: [{ ...start }],
+          actor,
+          heroes: input.heroes.map((ally, i) => ({
+            ...(i === actor ? start : i === input.actor ? hero : ally),
+          })),
           enemies: [{ ...foe }],
         };
-        for (const [kind, count] of preview.collected)
-          engine.applyEffect(reply, kind, count, critical);
-        return rewardValue(
-          { ...start, rage: input.rage },
-          { ...reply.heroes[0], rage: reply.rage },
-          foe,
-          reply.enemies[0],
-          input.enemies.some((e, i) => i !== enemyIndex && e.hp > 0)
-            ? 90
-            : 1500,
+        engine.applyMatchRewards(reply, preview.collected, undefined, critical);
+        const allyHealing = reply.heroes.reduce(
+          (total, ally, i) =>
+            total +
+            (i !== actor && i !== input.actor
+              ? ally.hp - input.heroes[i].hp
+              : 0),
+          0,
+        );
+        return (
+          rewardValue(
+            { ...start, rage: input.rage },
+            { ...reply.heroes[actor], rage: reply.rage },
+            foe,
+            reply.enemies[0],
+            input.enemies.some((e, i) => i !== enemyIndex && e.hp > 0)
+              ? 90
+              : 1500,
+          ) +
+          0.7 * allyHealing
         );
       };
       const crit = preview.collected.has("attack")

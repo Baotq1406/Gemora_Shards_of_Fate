@@ -50,8 +50,8 @@ test('functional matches affect only selected hero and do not give automatic att
     const clear=outcome.frames.find(f=>f.stage==='action' && f.effects[0].kind===kind);
     assert.ok(clear.effects.some(e=>e.kind===kind));
     if (!clear.effects.some(e=>e.kind==='attack')) assert.deepEqual(clear.state.enemies,state.enemies);
-    if (kind==='heal') assert.equal(clear.state.heroes[1].hp-state.heroes[1].hp,48);
-    if (kind==='guard') assert.equal(clear.state.heroes[1].guard,72);
+    if (kind==='heal') assert.equal(clear.state.heroes[1].hp-state.heroes[1].hp,63);
+    if (kind==='guard') assert.equal(clear.state.heroes[1].guard,95);
     if (kind==='mana') assert.equal(clear.state.heroes[1].mana-state.heroes[1].mana,18);
     assert.equal(clear.state.heroes[0].mana,state.heroes[0].mana);
   }

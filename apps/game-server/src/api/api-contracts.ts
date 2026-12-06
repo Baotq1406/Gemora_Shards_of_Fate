@@ -1,6 +1,7 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiCookieAuth, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import type { SchemaObject } from '@nestjs/swagger';
+import { equipmentEffects } from '@gemora/game-core';
 
 const string = (extra: Partial<SchemaObject> = {}): SchemaObject => ({ type: 'string', ...extra });
 export const object = (properties: Record<string, SchemaObject>, required = Object.keys(properties)): SchemaObject => ({ type: 'object', properties, required, additionalProperties: false });
@@ -25,18 +26,42 @@ export const onboardingBody = object({
   avatarKey: { ...avatarKey, default: 'crystal-dragon' },
 }, ['playerName']);
 const integer: SchemaObject = { type: 'integer' };
-export const rosterSchema = object({ openingCleared: integer, pets: { type: 'array', items: object({
-  species: string(), name: string(), element: string(), level: integer, slot: { ...integer, nullable: true }
+export const rosterSchema = object({
+  openingCleared: integer,
+  campaignProgress: { type: 'array', items: object({ realm: string(), stage: integer, bestStars: integer, rewardedStars: integer }) },
+  pendingCampaignRewards: integer,
+  pets: { type: 'array', items: object({
+  species: string(), name: string(), element: string(), level: integer, exp: integer, levelCap: integer, slot: { ...integer, nullable: true }
 }) } });
-const statsSchema = object({atk:integer,maxHp:integer,speed:integer,critRateBp:integer,critDamageBp:integer,dodgeRateBp:integer});
+const statsSchema = object({
+  atk: integer, maxHp: integer, speed: { type: 'number', example: 100.1 }, critRateBp: integer,
+  critDamageBp: integer, dodgeRateBp: integer,
+  equipmentSet: string({ enum: Object.keys(equipmentEffects) }),
+}, ['atk', 'maxHp', 'speed', 'critRateBp', 'critDamageBp', 'dodgeRateBp']);
 export const openingResponse = object({
   ...rosterSchema.properties,
   reward: string({ enum: ['leafwing'] }),
   scalesGranted: integer,
-}, ['openingCleared', 'pets']);
+  victory: object({
+    stars: { ...integer, enum: [1, 2, 3] },
+    firstReward: { type: 'boolean' },
+    leafwing: { type: 'boolean' },
+    prizes: { type: 'array', items: object({
+      kind: string({ enum: ['gold', 'egg', 'stone', 'berry', 'scale', 'ticket'] }),
+      quantity: integer,
+      chest: string({ enum: ['forest', 'eggs'] }),
+    }, ['kind', 'quantity']) },
+    pending: { type: 'array', items: integer },
+  }),
+}, ['openingCleared', 'pets', 'campaignProgress', 'pendingCampaignRewards']);
+export const campaignClaimSchema = object({ claimed: integer, pending: integer });
 const bonusSchema = object({atkFlat:integer,hpFlat:integer,speedFlat:integer,critRateBp:integer,critDamageBp:integer,dodgeRateBp:integer});
-export const gearBody = object({species:string(),slot:{...integer,minimum:1,maximum:3},itemId:{...uuid,nullable:true}});
-export const gearList: SchemaObject = {type:'array',items:object({id:uuid,itemCode:string(),name:string(),equippedSpecies:{...string(),nullable:true},equipSlot:{...integer,nullable:true},level:integer,baseBonus:bonusSchema,bonus:bonusSchema})};
+export const gearBody = object({species:string(),slot:{...integer,minimum:1,maximum:3},itemId:{...uuid,nullable:true},expected:object({targetId:{...uuid,nullable:true},fromPet:string({nullable:true}),fromSlot:{...integer,nullable:true}})},['species','slot','itemId']);
+export const gearList: SchemaObject = {type:'array',items:object({id:uuid,itemCode:string(),name:string(),equippedSpecies:{...string(),nullable:true},equipSlot:{...integer,nullable:true},stars:{...integer,nullable:true},level:integer,baseBonus:bonusSchema,bonus:bonusSchema})};
+export const inventorySchema = object({
+  equipment:object({capacity:integer,used:integer,entries:gearList}),
+  items:object({capacity:integer,used:integer,entries:{type:'array',items:object({itemCode:string(),quantity:integer,item:object({name:string()})})}})
+});
 export const startResponse = object({battleId:uuid,seed:{type:'integer',minimum:0,maximum:4294967295},team:{type:'array',items:string()},builds:{type:'object',additionalProperties:statsSchema}});
 export const openingBody = object({ battleId: uuid, stage: { ...integer, minimum: 1, maximum: 10 }, moves: { type: 'array', maxItems: 160, items: { type: 'array', items: { oneOf: [string(), integer] } } } }, ['battleId','stage','moves']);
 export const economySchema = object({ balances: object({ GOLD: integer }),

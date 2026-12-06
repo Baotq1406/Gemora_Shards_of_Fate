@@ -17,9 +17,12 @@ export async function grantPet(tx: Transaction, profileId: string, species: 'gem
 }
 export async function roster(tx: Transaction, profileId: string) {
   const profile = await tx.playerProfile.findUniqueOrThrow({ where: { id: profileId }, select: {
-    openingCleared: true, pets: { orderBy: [{ slot: 'asc' }, { species: 'asc' }], select: { species: true, level: true, slot: true } }
+    openingCleared: true,
+    campaignProgress: { orderBy: [{ realm: 'asc' }, { stage: 'asc' }], select: { realm: true, stage: true, bestStars: true, rewardedStars: true } },
+    pets: { orderBy: [{ slot: 'asc' }, { species: 'asc' }], select: { species: true, level: true, exp: true, levelCap: true, slot: true } }
   } });
-  return { openingCleared: profile.openingCleared, pets: profile.pets.map(pet => {
+  const pendingCampaignRewards = await tx.campaignRewardReceipt.count({ where: { profileId, pending: { isEmpty: false } } });
+  return { openingCleared: profile.openingCleared, campaignProgress: profile.campaignProgress, pendingCampaignRewards, pets: profile.pets.map(pet => {
     const species = pet.species;
     if (!isPetSpecies(species)) throw new Error('Unknown species in saved roster.');
     return { ...pet, species, name: petCatalog[species].name, element: petCatalog[species].element };

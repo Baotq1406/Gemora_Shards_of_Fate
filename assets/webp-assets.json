@@ -949,6 +949,48 @@
       "output": "art/items/wild-drake-scale.webp",
       "quality": 0.88,
       "width": 256
+    },
+    {
+      "source": "assets/source/runtime/art/items/pet-exp-berry-small.png",
+      "output": "art/items/pet-exp-berry-small.webp",
+      "quality": 0.88,
+      "width": 224
+    },
+    {
+      "source": "assets/source/runtime/art/items/pet-exp-berry-medium.png",
+      "output": "art/items/pet-exp-berry-medium.webp",
+      "quality": 0.88,
+      "width": 224
+    },
+    {
+      "source": "assets/source/runtime/art/items/pet-exp-berry-large.png",
+      "output": "art/items/pet-exp-berry-large.webp",
+      "quality": 0.88,
+      "width": 224
+    },
+    {
+      "source": "assets/source/runtime/art/items/pet-cap-crystal-30.png",
+      "output": "art/items/pet-cap-crystal-30.webp",
+      "quality": 0.88,
+      "width": 224
+    },
+    {
+      "source": "assets/source/runtime/art/items/pet-cap-crystal-40.png",
+      "output": "art/items/pet-cap-crystal-40.webp",
+      "quality": 0.88,
+      "width": 224
+    },
+    {
+      "source": "assets/source/runtime/art/items/pet-cap-crystal-50.png",
+      "output": "art/items/pet-cap-crystal-50.webp",
+      "quality": 0.88,
+      "width": 224
+    },
+    {
+      "source": "assets/source/runtime/art/items/dragon-seal.png",
+      "output": "art/items/dragon-seal.webp",
+      "quality": 0.88,
+      "width": 224
     }
   ]
 }

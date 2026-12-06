@@ -2108,3 +2108,11 @@ body.board-page.b-battle-layout {
   .b-battle-layout .b-action-dock { grid-row: 4; }
   .b-battle-layout .b-command-line { grid-row: 6; }
 }
+.b-practice-equipment {
+  margin: 12px 0;
+}
+
+.b-practice-equipment summary {
+  cursor: pointer;
+  margin-bottom: 8px;
+}

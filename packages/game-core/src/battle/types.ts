@@ -1,9 +1,10 @@
-import type { CombatStats, Species } from "../pets/stats.ts";
+import type { PetBuild, Species } from "../pets/stats.ts";
+import type { EquipmentEffect } from "../equipment/catalog.ts";
 import type { Element } from "../combat/elements.ts";
 import type { ActionKind, Board, MatchBonus } from "../board/types.ts";
 import type { PracticeOptions, PracticeMetrics } from "../practice/settings.ts";
 
-export type Hero = CombatStats & {
+export type Hero = PetBuild & {
   name: string;
   species: Species;
   element: Element;
@@ -18,6 +19,12 @@ export type Hero = CombatStats & {
   nextAttackMultiplier?: number;
   mana: number;
   usedSkill: boolean;
+  honeybloomTurn?: number;
+  eclipseTurn?: number;
+  wardenReadyTurn?: number;
+  sunforgeUntil?: number;
+  /** Shared by all enemy hits in this phase, even through a forced switch. */
+  verdantUsed?: true;
 };
 export type Enemy = {
   /** Search policy only. All PvE enemies resolve the same match rules as players. */
@@ -59,6 +66,9 @@ export type Effect = {
   target: number;
   text: string;
   blocked?: number;
+  equipmentSet?: EquipmentEffect;
+  /** Actual HP damage added or prevented by the set after shields and overkill. */
+  equipmentAmount?: number;
 };
 export type Frame = {
   stage:

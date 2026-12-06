@@ -24,9 +24,11 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   async checkEconomySchema(): Promise<void> {
     // Resolve version-specific columns so readiness catches unapplied economy migrations.
     await this.$queryRaw`
-      SELECT "OwnedEquipment"."level", "DailyClaim"."cycleDay", "SummonPull"."itemCode", "PlayerBannerState"."legacyFiveGuarantee"
-      FROM "PlayerWallet", "ItemDefinition", "InventoryStack", "EconomyTransaction",
-        "EquipmentDefinition", "OwnedEquipment", "BattleStart", "EconomyEntry", "DailyClaim", "PlayerBannerState", "SummonPull", "PlayerMail", "MailAttachment"
+      SELECT "OwnedPet".exp, "OwnedPet"."levelCap", "OwnedEquipment"."level", "DailyClaim"."cycleDay", "SummonPull"."itemCode", "PlayerBannerState"."legacyFiveGuarantee",
+        "EquipmentDefinition"."pieceType", "EquipmentSet"."effectKey", "CampaignStageProgress"."bestStars", "CampaignRewardReceipt"."pending"
+      FROM "OwnedPet", "PlayerWallet", "ItemDefinition", "InventoryStack", "EconomyTransaction",
+        "EquipmentDefinition", "EquipmentSet", "OwnedEquipment", "BattleStart", "EconomyEntry", "DailyClaim", "PlayerBannerState", "SummonPull", "PlayerMail", "MailAttachment",
+        "CampaignStageProgress", "CampaignRewardReceipt"
       WHERE false
       LIMIT 0
     `;

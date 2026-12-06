@@ -15,17 +15,18 @@ Cập nhật ngày 30/11/2026. Tài liệu này mô tả vị trí mã nguồn h
 | Chọn sự kiện, danh sách và nội dung sự kiện | `apps/game-client/src/home/events.ts`, `events.css` |
 | Lịch điểm danh, số trứng và vàng | `apps/game-client/src/home/check-in.ts`, `reward-card.ts`, `check-in-progress.ts`, `check-in.css` |
 | Bag, Forge enhancement, dismantling and PvE catalyst drops | `apps/game-client/src/home/inventory.ts`, `inventory.css`; bag limits in `packages/game-core/src/economy.ts`, transactional grants in `apps/game-server/src/players/economy.ts`. |
+| Dragon Seal exchange, Forge supplies and pet EXP berry values | Catalog and bundle amounts in `packages/game-core/src/shop.ts`, storefront in `apps/game-client/src/home/home-shop.ts`, account purchases in `apps/game-server/src/players/economy.ts`. |
 | Shared claimed stamp for reward cards | `apps/game-client/src/app/claimed-stamp-overlay.ts`, `claimed-stamp-overlay.css` |
 | Lobby resource counters and check-in reward flights | `apps/game-client/src/home/reward-wallet.ts`, `reward-wallet.css` |
 | Cài đặt chuyển động và Show FPS | `apps/game-client/src/app/display-settings.ts` |
 | Đo nhịp khung hình trình duyệt ở sảnh và trong trận | `apps/game-client/src/app/frame-rate.ts`, nhãn trận đấu trong `src/battle/battle-screen.ts` |
 | FPS của lần ghép gần nhất | `apps/game-client/src/battle/rendering/board-frame-rate.ts` |
 | Định mức gacha và quà bảy ngày | `packages/game-core/src/economy.ts` (`@gemora/game-core/economy`) |
-| Prism Shrine và hiệu ứng mở thưởng | `apps/game-client/src/home/prism-shrine.ts` quản lý lượt quay thử. `shrine-reveal.ts` và `shrine-reveal.css` hiển thị kết quả. |
+| Prism Shrine, lịch sử và hiệu ứng mở thưởng | Trong `apps/game-client/src/home/`, `prism-shrine.ts` điều khiển giao diện, `shrine-summons.ts` nối API tài khoản và cung cấp chế độ quay thử, `shrine-history.ts` hiển thị từng đợt quay, `shrine-reveal.ts` phát hiệu ứng từ kết quả đã nhận. Server ghi thưởng và đọc lịch sử theo hồ sơ trong `apps/game-server/src/players/economy.ts`. |
 | Icon vật phẩm chibi | Bản cắt PNG ở `assets/source/items/chibi/`, ảnh WebP của client ở `apps/game-client/public/art/items/`. |
 | Ngày điểm danh và giao dịch phát, tiêu tài sản | `apps/game-server/src/players/check-in.ts`, `economy.ts` |
 | Bố cục sảnh PC, vị trí công trình trên nền quảng trường | `apps/game-client/src/home/home-panorama-pc.css` |
-| Popup đội hình, chỉ số, trang bị | `apps/game-client/src/team/` |
+| Pets, formation and equipment | `apps/game-client/src/team/home-team.ts` controls navigation, `pet-profile.ts` renders profiles, and `equipment-picker.ts` confirms each slot independently. Demo EXP is isolated in `pet-growth-preview.ts` and `level-picker.ts`. |
 | Hướng dẫn hệ | `apps/game-client/src/guide/` |
 | Bản đồ, chọn màn, tải đội hình để vào PvE | `apps/game-client/src/campaign/` |
 | Màn trận đấu chung, khóa input và vòng đời | `apps/game-client/src/battle/` |
@@ -41,6 +42,7 @@ Cập nhật ngày 30/11/2026. Tài liệu này mô tả vị trí mã nguồn h
 | Danh mục pet, chỉ số và kỹ năng | `packages/game-core/src/pets/` |
 | Thiết lập và chỉ số đo của phòng tập | `packages/game-core/src/practice/` |
 | Màn PvE và kiểm chứng nhật ký trận | `packages/game-core/src/campaign/` |
+| Phần thưởng Whispering Woods | Luật và tỷ lệ trong `packages/game-core/src/campaign/rewards.ts`, tiến trình và biên nhận trong `apps/game-server/src/players/campaign-rewards.ts`, hiển thị trong `apps/game-client/src/campaign/campaign-rewards.ts`. Xem [bảng phần thưởng](gameplay/NATURE_MAP_REWARDS_PLAN.md). |
 | Đánh giá, mô phỏng và chiến lược AI | `packages/game-core/src/ai/` |
 | Hợp đồng API dùng chung | `packages/shared-types/src/` |
 | Auth, người chơi, quản trị và Prisma | `apps/game-server/src/auth/`, `players/`, `admin/`, `database/` |
@@ -65,7 +67,7 @@ Trong game-core, `board/rules.ts` truy vấn bàn thuần, `battle/battle.ts` s�
 
 | Thư mục | Nội dung |
 | --- | --- |
-| `docs/gameplay/` | GDD, PRD, cốt truyện, luật Match-3, pet, gacha |
+| `docs/gameplay/` | GDD, PRD, cốt truyện, luật Match-3, pet, gacha và [cân bằng trang bị](gameplay/EQUIPMENT_STATS_AND_SET_BALANCE_PLAN.md) |
 | `docs/client/` | Kế hoạch màn hình, map và luồng UI |
 | `docs/backend/` | API, auth, database và hướng dẫn Prisma |
 | `docs/admin/` | Kế hoạch vận hành và quản trị |
@@ -96,3 +98,9 @@ Hướng dẫn chạy nằm ở [RUN_PROJECT.md](RUN_PROJECT.md). Luật ghép h
 ## Kiểm tra sau khi sắp xếp
 
 Chạy `npm run build:ui`, `npm run build:server`, `npm run test -w @gemora/game-core` và `npm run test:docs`. Chạy `npm run test:browser -w @gemora/game-client` cho các luồng giao diện. Test cần database dùng biến `TEST_DATABASE_URL` trỏ tới database riêng có hậu tố `_test`, theo cấu hình hiện có của dự án.
+
+## Inventory and pet growth
+
+- Bag snapshots and item consumption endpoints belong to `apps/game-server/src/players/players.module.ts`, with transactional grants in `economy.ts`.
+- Pet base stats belong to `packages/game-core/src/pets/catalog.ts`. `stats.ts` builds combat stats by applying the level curve from `growth.ts` before equipment bonuses. Shared EXP and ascension rules also live in `growth.ts`. Client preview persistence belongs to `apps/game-client/src/team/pet-growth-preview.ts`.
+- Delivery scope is recorded in [the inventory backend plan](backend/INVENTORY_BACKEND_PLAN.md).

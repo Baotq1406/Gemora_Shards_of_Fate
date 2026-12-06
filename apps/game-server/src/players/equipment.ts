@@ -1,12 +1,12 @@
 import {
   combatStats,
   enhancedBonus,
-  type EquipmentBonus,
+  equipmentSetProgress,
   type Species,
   type TeamBuild,
 } from "@gemora/game-core";
 import { ConflictException } from "@nestjs/common";
-import { bagCapacity, equipmentRoomError } from "@gemora/game-core/economy";
+import { bagCapacity, equipmentRoomError, equipmentStars } from "@gemora/game-core/economy";
 import { equippedSpecies } from "@gemora/game-core/catalog";
 import type { Prisma } from "../generated/prisma/client.js";
 import { roster } from "./roster.js";
@@ -51,11 +51,13 @@ export async function equipment(tx: Tx, profileId: string, wornOnly = false) {
   });
   return copies.map(
     ({ id, itemCode, equippedSpecies, equipSlot, level, definition }) => {
-      const { item, itemCode: _code, ...bonus } = definition;
+      const { item, atkFlat, hpFlat, speedFlat, critRateBp, critDamageBp, dodgeRateBp } = definition;
+      const bonus = { atkFlat, hpFlat, speedFlat, critRateBp, critDamageBp, dodgeRateBp };
       return {
         id,
         itemCode,
         name: item.name,
+        stars: equipmentStars(itemCode) ?? null,
         equippedSpecies,
         equipSlot,
         level,
@@ -72,10 +74,14 @@ export async function equippedTeam(tx: Tx, profileId: string) {
   const items = await equipment(tx, profileId, true);
   const builds: TeamBuild = {};
   for (const species of team) {
-    const bonuses: EquipmentBonus[] = items
-      .filter((i) => i.equippedSpecies === species)
-      .map((i) => i.bonus);
-    builds[species] = combatStats(species, bonuses);
+    const worn = items.filter((i) => i.equippedSpecies === species);
+    const level = current.pets.find(p => p.species === species)!.level;
+    const equipmentSet = equipmentSetProgress(worn.map((i) => i.itemCode))
+      .find((set) => set.active)?.active;
+    builds[species] = {
+      ...combatStats(species, worn.map((i) => i.bonus), level),
+      ...(equipmentSet && { equipmentSet }),
+    };
   }
   return { team, builds, openingCleared: current.openingCleared };
 }

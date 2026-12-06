@@ -1,178 +1,134 @@
-import { petCatalog, type PetSpecies } from "@gemora/game-core/catalog";
-import { shrinePool } from "@gemora/game-core/economy";
-import { svg } from "../app/icons";
+import { shopOffers, type ShopOffer } from "@gemora/game-core/shop";
+import { errorMessage } from "../api/http";
 import type { OpenHomeDialog } from "./home-services";
-import { materials, type Material, type ShopPreview } from "./shop-preview";
 import "./home-shop.css";
 
-const gold = '<img src="/art/items/gold-coin.webp" alt="">';
-const shard = '<img src="/art/items/memory-shard.webp" alt="">';
-const offers = [
-  ...shrinePool[4].map((pet) => ({ pet, stars: 4, price: 50 })),
-  ...shrinePool[5].map((pet) => ({ pet, stars: 5, price: 150 })),
-];
+type Tab = "materials" | "exchange";
+interface ShopActions {
+  preview: boolean;
+  balance(tab: Tab): number;
+  buy(offer: ShopOffer, quantity: number): Promise<void>;
+  back?: { label: string; open(): void };
+}
+const art = (id: string) => `<img src="/art/items/${id}.webp" alt="">`;
 
-type ShopEntry =
-  | { tab: "materials"; material?: Material; amount?: number }
-  | { tab: "exchange" };
-
+// Both shop entrances use the same catalog. Only the owner of the active account may debit its inventory.
 export function showShop(
   open: OpenHomeDialog,
-  stock: ShopPreview,
-  entry: ShopEntry,
-  links: {
-    back?: { label: string; open: () => void };
-  },
+  initial: Tab,
+  actions: ShopActions,
 ) {
   open(
     `<div class="island-shop">
-      <header class="island-shop-header"><h2 id="g-dialog-title">Shop</h2><div class="island-shop-balance"></div></header>
-      <div class="island-shop-body">
-        <nav aria-label="Shop categories"><button data-shop="materials">${svg("bag")} Materials</button><button data-shop="exchange">${shard} Shard Exchange</button></nav>
-        <section class="island-shop-content"><div class="island-shop-grid"></div><p class="island-shop-message" role="status"></p></section>
-      </div>
-      <section class="island-shop-purchase" aria-label="Purchase details" hidden></section>
-      <footer><span>Shop preview</span>${links.back ? `<button data-shop="back">${links.back.label}</button>` : ""}</footer>
-    </div>`,
-    (overlay, close) => {
+    <header class="island-shop-header"><h2 id="g-dialog-title">Shop</h2><div class="island-shop-balance"></div></header>
+    <div class="island-shop-body"><nav aria-label="Shop categories"><button data-tab="exchange">${art("dragon-seal")} Seal Exchange</button><button data-tab="materials">${art("gold-coin")} Forge Supplies</button></nav>
+    <section class="island-shop-content"><div class="shop-catalog"></div></section></div>
+    <section class="island-shop-purchase" aria-label="Purchase details" hidden></section>
+    <footer><span role="status">${actions.preview ? "Shop preview" : ""}</span>${actions.back ? `<button data-action="back">${actions.back.label}</button>` : ""}</footer></div>`,
+    (overlay, close, signal) => {
       const host = overlay.querySelector<HTMLElement>(".island-shop")!;
-      const grid = host.querySelector<HTMLElement>(".island-shop-grid")!;
-      const balance = host.querySelector<HTMLElement>(".island-shop-balance")!;
-      const message = host.querySelector<HTMLElement>(".island-shop-message")!;
       const panel = host.querySelector<HTMLElement>(".island-shop-purchase")!;
-      let tab = entry.tab;
-      let material = entry.tab === "materials" ? entry.material : undefined;
-      let quantity = entry.tab === "materials" ? (entry.amount ?? 1) : 1;
-      let pet: PetSpecies | undefined;
-
+      const status = host.querySelector<HTMLElement>('[role="status"]')!;
+      let tab = initial,
+        selected: ShopOffer | undefined,
+        quantity = 1,
+        busy = false;
+      const currency = () => (tab === "exchange" ? "Dragon Seals" : "Gold");
+      const currencyArt = () =>
+        art(tab === "exchange" ? "dragon-seal" : "gold-coin");
       function drawCatalog() {
-        const isMaterials = tab === "materials";
-        grid.dataset.category = tab;
-        balance.innerHTML = isMaterials
-          ? `${gold}<b>${stock.gold}</b> Gold`
-          : `${shard}<b>${stock.shards}</b> Memory Shards`;
-        host.querySelectorAll("nav button").forEach((button) => {
-          button.setAttribute(
-            "aria-pressed",
-            String(button.getAttribute("data-shop") === tab),
+        host.querySelector(".island-shop-balance")!.innerHTML =
+          `${currencyArt()} <b>${actions.balance(tab)}</b> ${currency()}`;
+        host
+          .querySelectorAll<HTMLElement>("[data-tab]")
+          .forEach((b) =>
+            b.setAttribute("aria-pressed", String(tab === b.dataset.tab)),
           );
-        });
-        grid.innerHTML = isMaterials
-          ? (
-              Object.entries(materials) as [
-                Material,
-                (typeof materials)[Material],
-              ][]
-            )
-              .map(
-                ([
-                  id,
-                  item,
-                ]) => `<button class="island-shop-card" data-material="${id}">
-                <span class="island-shop-art"><img src="${item.art}" alt=""></span><strong>${item.name}</strong>
-                <small>${item.use}</small><span class="island-shop-price">${gold} ${item.price} Gold</span>
-                <span class="island-shop-owned">Owned ${stock.materials[id]}</span></button>`,
-              )
-              .join("")
-          : offers
-              .map((offer) => {
-                const data = petCatalog[offer.pet];
-                const owned = stock.owned.has(offer.pet);
-                return `<button class="island-shop-card" data-shop-pet="${offer.pet}" ${owned ? "disabled" : ""}>
-                <span class="island-shop-art" data-element="${data.element}">${svg("spark")}</span>
-                <strong>${data.name}</strong><small>${data.element} · ${offer.stars}★</small>
-                <span class="island-shop-price">${owned ? "Owned" : `${shard} ${offer.price} Shards`}</span></button>`;
-              })
-              .join("");
+        const groups =
+          tab === "materials"
+            ? ["Forge"]
+            : ["Summon", "Pet growth", "Equipment"];
+        host.querySelector(".shop-catalog")!.innerHTML = groups
+          .map(
+            (group) =>
+              `<h3>${group}</h3><div class="island-shop-grid">${shopOffers
+                .filter((o) => o.group === group)
+                .map(
+                  (
+                    o,
+                  ) => `<button class="island-shop-card" data-offer="${o.code}">
+        <span class="island-shop-art">${art(o.art)}</span><strong>${o.name}</strong><small>${o.use}</small>
+        <span class="island-shop-price">${currencyArt()} ${o.price} ${currency()}</span></button>`,
+                )
+                .join("")}</div>`,
+          )
+          .join("");
       }
-
-      function drawPurchase() {
-        const item = material && materials[material];
-        const offer = offers.find((entry) => entry.pet === pet);
-        if (!item && !offer) {
-          panel.hidden = true;
+      function drawPanel() {
+        panel.hidden = !selected;
+        if (!selected) {
           panel.innerHTML = "";
           return;
         }
-        const total = item ? item.price * quantity : offer!.price;
-        const left = (item ? stock.gold : stock.shards) - total;
-        const currency = item ? "Gold" : "Memory Shards";
-        panel.hidden = false;
-        panel.innerHTML = `<h3>${item ? item.name : petCatalog[offer!.pet].name}</h3>
-          ${item ? `<div class="island-shop-quantity" role="group" aria-label="Quantity"><button data-shop="less" aria-label="Decrease quantity" ${quantity <= 1 ? "disabled" : ""}>−</button><output>${quantity}</output><button data-shop="more" aria-label="Increase quantity" ${quantity >= 99 ? "disabled" : ""}>+</button></div>` : ""}
-          <p>${total} ${currency} · ${left < 0 ? `Need ${-left} more ${currency}` : `${left} ${currency} left`}</p>
-          <div class="island-shop-actions"><button data-shop="cancel">Cancel</button><button class="island-shop-primary" data-shop="buy" ${left < 0 ? "disabled" : ""}>${item ? "Buy" : "Exchange"}</button></div>`;
+        const total = selected.price * quantity,
+          left = actions.balance(tab) - total;
+        panel.innerHTML = `<h3>${selected.name} ×${selected.amount * quantity}</h3>
+        <div class="island-shop-quantity"><button data-action="less" aria-label="Decrease quantity" ${quantity === 1 ? "disabled" : ""}>−</button><output>${quantity}</output><button data-action="more" aria-label="Increase quantity" ${quantity === 99 ? "disabled" : ""}>+</button></div>
+        <p>${total} ${currency()} · ${left < 0 ? `Need ${-left} more ${currency()}` : `${left} ${currency()} left`}</p>
+        <div class="island-shop-actions"><button data-action="cancel">Cancel</button><button class="island-shop-primary" data-action="buy" ${left < 0 || busy ? "disabled" : ""}>${tab === "exchange" ? "Exchange" : "Buy"}</button></div>`;
       }
-
-      function focusAction(action: string) {
-        const button = panel.querySelector<HTMLButtonElement>(
-          `[data-shop="${action}"]`,
-        );
-        (button && !button.disabled
-          ? button
-          : panel.querySelector<HTMLButtonElement>("button:not(:disabled)")
-        )?.focus();
-      }
-
       drawCatalog();
-      drawPurchase();
-      // The dialog first focuses its close button. A Forge shortcut starts in the purchase panel.
-      if (material) queueMicrotask(() => focusAction("buy"));
-      host.addEventListener("click", (event) => {
-        const button = (event.target as Element).closest<HTMLButtonElement>(
+      host.addEventListener("click", async (event) => {
+        const b = (event.target as Element).closest<HTMLButtonElement>(
           "button",
         );
-        if (!button || button.disabled) return;
-        const action = button.dataset.shop;
+        if (!b || b.disabled || busy) return;
+        const { action, offer, tab: next } = b.dataset;
         if (action === "back") {
           close();
-          links.back?.open();
+          actions.back?.open();
           return;
         }
-        if (action === "materials" || action === "exchange") {
-          tab = action;
-          material = pet = undefined;
-          message.textContent = "";
+        if (next) {
+          tab = next as Tab;
+          selected = undefined;
+          status.textContent = "";
           drawCatalog();
-        } else if (button.dataset.material || button.dataset.shopPet) {
-          material = button.dataset.material as Material | undefined;
-          pet = button.dataset.shopPet as PetSpecies | undefined;
+        }
+        if (offer) {
+          selected = shopOffers.find((o) => o.code === offer);
           quantity = 1;
-          message.textContent = "";
-        } else if (action === "more" || action === "less") {
-          quantity += action === "more" ? 1 : -1;
-          drawPurchase();
-          focusAction(action);
-          return;
-        } else if (action === "buy" || action === "cancel") {
-          const target = material
-            ? `[data-material="${material}"]`
-            : `[data-shop-pet="${pet}"]`;
-          if (action === "buy") {
-            if (material) {
-              const item = materials[material];
-              stock.gold -= item.price * quantity;
-              stock.materials[material] += quantity;
-              message.textContent = `Purchased ${quantity} × ${item.name}.`;
-            } else if (pet) {
-              stock.shards -= offers.find((offer) => offer.pet === pet)!.price;
-              stock.owned.add(pet);
-              message.textContent = `${petCatalog[pet].name} added to your preview collection.`;
-            }
+          status.textContent = "";
+        }
+        if (action === "less") quantity--;
+        if (action === "more") quantity++;
+        const target = selected?.code;
+        if (action === "buy" && selected) {
+          busy = true;
+          drawPanel();
+          try {
+            await actions.buy(selected, quantity);
+            if (signal.aborted) return;
+            status.textContent = `Received ${selected.amount * quantity} × ${selected.name}.`;
+            selected = undefined;
             drawCatalog();
-            message.classList.remove("is-purchased");
-            requestAnimationFrame(() => message.classList.add("is-purchased"));
+          } catch (error) {
+            if (!signal.aborted) status.textContent = errorMessage(error);
+          } finally {
+            busy = false;
           }
-          material = pet = undefined;
-          drawPurchase();
+        }
+        if (signal.aborted) return;
+        if (action === "cancel") selected = undefined;
+        drawPanel();
+        if (!selected && target)
+          host.querySelector<HTMLElement>(`[data-offer="${target}"]`)?.focus();
+        if (selected)
           (
-            grid.querySelector<HTMLButtonElement>(`${target}:not(:disabled)`) ??
-            host.querySelector<HTMLButtonElement>('nav [aria-pressed="true"]')
+            panel.querySelector<HTMLElement>(
+              `[data-action="${action === "less" || action === "more" ? action : "buy"}"]:not(:disabled)`,
+            ) ?? panel.querySelector<HTMLElement>('[data-action="cancel"]')
           )?.focus();
-          return;
-        } else return;
-        drawPurchase();
-        if (!panel.hidden) focusAction("buy");
       });
     },
   );

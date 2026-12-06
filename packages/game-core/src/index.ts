@@ -6,3 +6,7 @@ export { adjacent, findMatches, legalMoves } from "./board/rules.ts";
 export * from "./pets/stats.ts";
 export * from "./pets/skills.ts";
 export * from "./practice/settings.ts";
+
+export * from "./pets/growth.ts";
+export * from "./equipment/catalog.ts";
+export { EQUIPMENT_BATTLE_RULES } from "./equipment/effects.ts";

@@ -67,22 +67,38 @@ test("landmarks, collection previews and bag to forge", async ({
   });
   await page.getByRole("button", { name: "Pets", exact: true }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("heading",{name:"Equipment"})).toBeVisible();
+  await expect(dialog.locator('[data-slot]')).toHaveCount(0);
+  await dialog.locator('[data-pick="gem"]').click();
   await dialog.locator('[data-slot="1"]').click();
-  await dialog.getByRole("button",{name:/Wind Feather/}).click();
-  await expect(dialog.locator(".pet-stats")).toContainText("100 → 112");
-  await dialog.locator('[data-pick="coralfin"]').click();
-  await expect(dialog.locator('[data-position="0"]')).toContainText("Gem");
-  await dialog.locator('[data-position="1"]').click();
-  await dialog.locator('[data-pick="coralfin"]').click();
-  await dialog.getByRole("button",{name:"Save changes"}).click();
-  await expect(dialog.getByRole("status")).toHaveText("Changes saved.");
-  await dialog.locator('[data-slot="1"]').click();
-  await dialog.getByRole("button",{name:/Wind Feather/}).click();
-  await page.keyboard.press("Escape");
-  await dialog.getByRole("button",{name:"Discard changes",exact:true}).click();
-  await page.getByRole("button",{name:"Pets",exact:true}).click();
+  await page.locator('.gear-results').getByRole('button',{name:/Wind Feather/}).click();
+  await expect(page.locator('.gear-compare')).toContainText(/100.*112/);
+  await page.locator('[data-apply]').click();
   await expect(page.locator('[data-slot="1"]')).toContainText('Wind Feather');
+  await dialog.locator('[data-slot="1"]').click();
+  await page.getByRole("button", { name: "Open Forge" }).click();
+  const forge = page.getByRole("dialog", { name: "Forge" });
+  await expect(forge.locator(".inventory-inspect h3")).toHaveText("Wind Feather");
+  await expect(forge.getByRole("button", { name: "Enhance", exact: true }))
+    .toHaveAttribute("aria-pressed", "true");
+  await forge.getByRole("button", { name: "Back to equipment" }).click();
+  await expect(page.locator(".equipment-picker")).toContainText("Gem · Slot 1");
+  await page.keyboard.press("Escape");
+  await expect(dialog.locator('[data-slot="1"]')).toBeFocused();
+  await page.locator('[data-level]').click();
+  await page.locator('[data-plus="0"]').click();
+  await page.locator('[data-use]').click();
+  await expect(page.locator('.pet-identity')).toContainText('Level 2');
+  await page.locator('[data-back]').click();
+  await page.locator('[data-team]').click();
+  await page.locator('[data-position="1"]').click();
+  await page.locator('[data-pick="coralfin"]').click();
+  await page.getByRole('button',{name:'Save team'}).click();
+  await expect(page.locator('[data-pick="coralfin"]')).toContainText('Reserve 1');
+  await page.keyboard.press("Escape");
+  await page.getByRole("button",{name:"Pets",exact:true}).click();
+  await page.locator('[data-pick="gem"]').click();
+  await expect(page.locator('[data-slot="1"]')).toContainText('Wind Feather');
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(
     page.getByRole("button", { name: "Pets", exact: true }),
@@ -160,6 +176,171 @@ test("landmarks, collection previews and bag to forge", async ({
   expect(mutations).toEqual([]);
 });
 
+test("mobile Bag retains the last selected copy and Forge shows its upgrade costs", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    const bonus = { atkFlat: 20, hpFlat: 0, speedFlat: 0, critRateBp: 500, critDamageBp: 0, dodgeRateBp: 0 };
+    sessionStorage.setItem("gemora.preview.inventory.v1", JSON.stringify({
+      stones: 1,
+      items: Array.from({ length: 30 }, (_, index) => ({
+        id: "charm-" + index, itemCode: "FANG_CHARM",
+        name: index === 29 ? "Last Fang Charm" : "Fang Charm",
+        bonus, baseBonus: bonus, level: 0, equippedSpecies: null, equipSlot: null,
+      })),
+    }));
+  });
+  await page.goto("/?preview=home");
+  await page.getByRole("button", { name: "Bag", exact: true }).click();
+  const bag = page.getByRole("dialog", { name: "Bag", exact: true });
+  const grid = bag.getByRole("group", { name: "Equipment slots" });
+  const last = grid.getByRole("button", { name: "Last Fang Charm", exact: true });
+  await last.click();
+  await expect(last).toHaveAttribute("aria-pressed", "true");
+  expect(await grid.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  await bag.getByRole("button", { name: "Go to Forge" }).click();
+  const forge = page.getByRole("dialog", { name: "Forge", exact: true });
+  await forge.getByRole("button", { name: "Enhance", exact: true }).click();
+  await expect(forge.getByRole("heading", { name: "Last Fang Charm" })).toBeVisible();
+  await expect(forge.locator(".inventory-enhancement b")).toHaveText([
+    /^\+20 ATK/,
+    /^\+22 ATK/,
+  ]);
+  await expect(forge.locator(".inventory-yield")).toContainText("1 / 1");
+  await forge.getByRole("button", { name: "Enhance to +1" }).click();
+  await expect(forge.getByRole("heading", { name: "Last Fang Charm +1" })).toBeVisible();
+  await expect(forge.getByRole("button", { name: "Enhance to +2" })).toBeDisabled();
+  expect(await forge.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+for (const [width, height] of [[360, 640], [390, 844], [676, 876], [1280, 900]]) {
+  test(`equipment rows and slot actions fit at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript(() => {
+      const items = Array.from({ length: 11 }, (_, index) => ({
+        id: "item-" + index,
+        itemCode: "FANG_CHARM",
+        name: index === 0 ? "Fang Charm of the Emerald Forest Guardian" : "Fang Charm",
+        level: index === 0 ? 9 : 0,
+        equippedSpecies: index === 1 ? "gem" : null,
+        equipSlot: index === 1 ? 3 : null,
+        bonus: { atkFlat: 30, hpFlat: 160, speedFlat: 12, critRateBp: 500, critDamageBp: 2500, dodgeRateBp: 200 },
+      }));
+      sessionStorage.setItem("gemora.preview.inventory.v1", JSON.stringify({ items, stones: 0 }));
+    });
+    await page.goto("/?preview=home");
+    await page.getByRole("button", { name: "Pets", exact: true }).click();
+    await page.locator('[data-pick="emberhorn"]').click();
+    const slot = page.locator('[data-slot="1"]');
+    await slot.click();
+
+    const picker = page.getByRole("dialog", { name: "Choose equipment" });
+    const rows = picker.locator(".gear-option");
+    const apply = picker.locator("[data-apply]");
+    const search = picker.getByRole("searchbox", { name: "Search" });
+    await expect(rows).toHaveCount(11);
+    await expect(rows.first()).toContainText("+9");
+    await expect(rows.first()).toContainText("Bag");
+    await expect(rows.nth(1)).toContainText("Gem · Slot 3");
+    await expect(apply).toHaveText("Equip");
+    await expect(apply).toBeDisabled();
+    await expect(picker.locator(".gear-selection")).toContainText("Select equipment for Emberhorn");
+    expect(await rows.evaluateAll(options => options.every(option => {
+      const card = option.getBoundingClientRect();
+      const stats = option.querySelector(".gear-option-stats").getBoundingClientRect();
+      return card.height >= 64 && stats.height > 0 && stats.top >= card.top &&
+        stats.bottom < card.bottom && option.scrollWidth <= option.clientWidth;
+    }))).toBe(true);
+    expect(await picker.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+    await search.fill("missing");
+    await expect(picker.getByText("No matching equipment.")).toBeVisible();
+    await search.fill("Emerald");
+    await expect(rows).toHaveCount(1);
+    await rows.first().click();
+    await expect(rows.first()).toHaveAttribute("aria-pressed", "true");
+    await expect(apply).toBeEnabled();
+    const details = picker.locator(".gear-details");
+    if (height < 760) {
+      await expect(details).not.toHaveAttribute("open", "");
+      await details.locator("summary").click();
+    }
+    await expect(details.getByText("Crit DMG", { exact: false })).toBeVisible();
+    await expect(apply).toBeInViewport();
+    await apply.click();
+    await expect(slot).toContainText("Fang Charm");
+
+    await slot.click();
+    await expect(picker.locator(".gear-current")).toHaveText("Current");
+    await expect(picker.locator(".gear-selection")).toContainText("Currently equipped");
+    await expect(apply).toBeDisabled();
+    await picker.getByRole("button", { name: "Leave slot empty" }).click();
+    await expect(apply).toHaveText("Unequip");
+    await expect(picker.locator(".gear-selection")).toContainText("moves to the bag");
+    await apply.click();
+    await expect(picker).toBeHidden();
+  });
+}
+
+test("mobile Pets allows swaps at capacity and restores focus on Back", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    const zero = { atkFlat: 0, hpFlat: 0, speedFlat: 0, critRateBp: 0, critDamageBp: 0, dodgeRateBp: 0 };
+    const piece = (id, name, pet, speedFlat) => ({
+      id, name, itemCode: "WIND_FEATHER", equippedSpecies: pet, equipSlot: pet ? 1 : null,
+      bonus: { ...zero, speedFlat },
+    });
+    sessionStorage.setItem("gemora.preview.inventory.v1", JSON.stringify({
+      items: [
+        piece("gem", "Gem Feather", "gem", 12),
+        piece("leafwing", "Leafwing Feather", "leafwing", 18),
+        ...Array.from({ length: 30 }, (_, i) => piece("bag-" + i, "Spare Feather", null, 4)),
+      ],
+      stones: 1,
+    }));
+  });
+  await page.goto("/?preview=home");
+  await page.getByRole("button", { name: "Pets", exact: true }).click();
+  const card = page.locator('[data-pick="gem"]');
+  await card.click();
+  const slot = page.locator('[data-slot="1"]');
+  await slot.click();
+  const picker = page.getByRole("dialog", { name: "Choose equipment" });
+  await picker.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(picker.locator(".gear-option")).toHaveCount(12);
+  expect(await picker.locator(".gear-results").evaluate(el => el.scrollTop)).toBe(0);
+  await picker.getByRole("button", { name: "Previous", exact: true }).click();
+  await picker.getByRole("button", { name: "Leave slot empty" }).click();
+  await expect(picker.getByRole("button", { name: "Unequip" })).toBeDisabled();
+  await expect(picker.locator(".gear-compare")).toContainText("30/30 used");
+  await picker.getByRole("combobox", { name: "Location" }).selectOption("worn");
+  await picker.getByRole("searchbox", { name: "Search" }).fill("Leafwing");
+  await expect(picker.locator(".gear-results button")).toHaveCount(1);
+  await picker.getByRole("button", { name: /Leafwing Feather/ }).click();
+  await expect(picker.locator(".gear-compare")).toContainText(/112.*118/);
+  expect(await picker.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await picker.getByRole("button", { name: "Swap", exact: true }).click();
+  await expect(slot).toContainText("Leafwing Feather");
+  await slot.click();
+  await picker.getByRole("button", { name: "Open Forge" }).click();
+  const forge = page.getByRole("dialog", { name: "Forge" });
+  await forge.getByRole("button", { name: "Enhance to +1" }).click();
+  await expect(forge.locator(".inventory-inspect h3")).toHaveText("Leafwing Feather +1");
+  await forge.getByRole("button", { name: "Back to equipment" }).click();
+  await expect(picker.locator(".gear-compare")).toContainText("Leafwing Feather +1");
+  await page.keyboard.press("Escape");
+  await expect(slot).toContainText("Leafwing Feather +1");
+  await page.keyboard.press("Escape");
+  await expect(card).toBeFocused();
+  await page.locator('[data-pick="leafwing"]').click();
+  await expect(slot).toContainText("Gem Feather");
+  expect(errors).toEqual([]);
+});
+
 test("home landmark hover, touch and upgrade dialog keyboard loop", async ({
   page,
   browser,
@@ -187,7 +368,7 @@ test("home landmark hover, touch and upgrade dialog keyboard loop", async ({
   await page.getByRole("button", { name: "Pets", exact: true }).click();
   await page.getByRole("button", { name: "Close", exact: true }).focus();
   await page.keyboard.press("Shift+Tab");
-  await expect(page.locator('[data-slot="3"]')).toBeFocused();
+  await expect(page.locator('.pet-card').last()).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(
     page.getByRole("button", { name: "Close", exact: true }),

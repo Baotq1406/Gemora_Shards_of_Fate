@@ -79,10 +79,10 @@ export type SimulationRules = {
     count: number,
     dodged: boolean,
   ) => Effect;
-  applyEffect: (
+  applyMatchRewards: (
     state: Battle,
-    kind: ActionKind,
-    count: number,
+    collected: GemCounts,
+    emit?: (effects: Effect[]) => void,
     critical?: boolean,
-  ) => Effect;
+  ) => void;
 };

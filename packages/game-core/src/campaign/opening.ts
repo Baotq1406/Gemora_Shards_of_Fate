@@ -87,17 +87,17 @@ export function applyOpeningMove(state: Battle, move: OpeningMove) {
       return useUltimate(state);
   }
 }
-export function winsOpening(
+export function replayOpeningVictory(
   stage: number,
   team: Species[],
   moves: unknown,
   builds?: TeamBuild,
   seed?: number,
-): boolean {
-  if (!Array.isArray(moves) || moves.length > 160) return false;
+): Battle | undefined {
+  if (!Array.isArray(moves) || moves.length > 160) return;
   let state = createOpeningBattle(stage, team, builds, seed);
   for (const move of moves) {
-    if (!Array.isArray(move)) return false;
+    if (!Array.isArray(move)) return;
     const [kind, ...values] = move;
     const length =
       kind === "swap"
@@ -111,10 +111,16 @@ export function winsOpening(
       values.length !== length ||
       !values.every((n) => Number.isInteger(n) && n >= 0 && n < 49)
     )
-      return false;
+      return;
     const result = applyOpeningMove(state, move as OpeningMove);
-    if (!result.ok) return false;
+    if (!result.ok) return;
     state = result.state;
   }
-  return state.status === "won";
+  if (state.status === "won") return state;
+}
+
+export function winsOpening(
+  ...args: Parameters<typeof replayOpeningVictory>
+): boolean {
+  return replayOpeningVictory(...args) !== undefined;
 }

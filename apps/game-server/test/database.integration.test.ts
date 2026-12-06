@@ -9,7 +9,11 @@ import { AppModule } from "../src/app.module.js";
 import { PrismaService } from "../src/database/prisma.service.js";
 import { HealthController } from "../src/health.controller.js";
 import { checkInStatus, gameDate } from "../src/players/check-in.js";
-import { claimCheckIn, dismantle, enhance, grantVictoryScale, summon } from "../src/players/economy.js";
+import { claimMail, growPet, inventoryStacks, claimCheckIn, dismantle, enhance, summon } from "../src/players/economy.js";
+import { claimWoodsRewards, recordWoodsVictory } from "../src/players/campaign-rewards.js";
+import { lockProfile } from "../src/players/roster.js";
+import { equipmentCatalog } from "@gemora/game-core";
+import { equipment, equippedTeam } from "../src/players/equipment.js";
 
 test("check-in rolls over at midnight in Vietnam", () => {
   assert.equal(gameDate(new Date("2026-11-26T16:59:59.999Z")).toISOString().slice(0,10), "2026-11-26");
@@ -32,6 +36,46 @@ function fixture() {
     profile: { create: { displayName: "Database Test" } },
   };
 }
+
+test("seeded equipment matches the shared catalog and team snapshots only activate complete sets", async () => {
+  const definitions = await prisma.equipmentDefinition.findMany({
+    where: { setCode: { not: null } },
+    include: { set: true, item: true },
+  });
+  const newGear = equipmentCatalog.filter((gear) => gear.set);
+  assert.equal(definitions.length, newGear.length);
+  for (const gear of newGear) {
+    const stored = definitions.find((definition) => definition.itemCode === gear.code)!;
+    assert.equal(stored.item.name, gear.name);
+    assert.equal(stored.pieceType, gear.piece);
+    assert.equal(stored.set?.code, gear.set?.code);
+    assert.equal(stored.set?.stars, gear.stars);
+    assert.equal(stored.set?.effectKey, gear.set?.effect ?? null);
+    for (const key of Object.keys(gear.bonus) as (keyof typeof gear.bonus)[]) {
+      assert.equal(stored[key], gear.bonus[key], gear.code + " " + key);
+    }
+  }
+  await assert.rejects(prisma.$transaction(async (tx) => {
+    const { profile } = await tx.user.create({ data: fixture(), include: { profile: true } });
+    const profileId = profile!.id;
+    await tx.ownedPet.create({ data: { profileId, species: "gem", slot: 1 } });
+    const items = newGear.filter((gear) => gear.set?.code === "SUNFORGE_SOVEREIGN");
+    await tx.ownedEquipment.createMany({ data: items.map((gear, i) => ({
+      profileId, itemCode: gear.code, equippedSpecies: "gem", equipSlot: i + 1, level: 3,
+    })) });
+    const original = await equippedTeam(tx, profileId);
+    assert.equal(original.builds.gem?.equipmentSet, "SUNFORGE_SOVEREIGN");
+    const gear = await equipment(tx, profileId);
+    assert.ok(gear.every(({ bonus }) => Object.values(bonus).every(Number.isInteger)));
+    await tx.ownedEquipment.updateMany({
+      where: { profileId, equipSlot: 3 },
+      data: { equippedSpecies: null, equipSlot: null },
+    });
+    assert.equal((await equippedTeam(tx, profileId)).builds.gem?.equipmentSet, undefined);
+    assert.equal(original.builds.gem?.equipmentSet, "SUNFORGE_SOVEREIGN");
+    throw rollback;
+  }), (error: unknown) => error === rollback);
+});
 
 test("seven consecutive claims credit 90 eggs and 900 gold, then a gap resets the next claim", async (t) => {
   const first = Date.parse("2026-12-01T16:59:59.500Z");
@@ -241,10 +285,12 @@ test("enhancement consumes 45 stones and three PvE scales across nine levels, in
         const before = await prisma.inventoryStack.findUniqueOrThrow({where:stack("UPGRADE_STONE")});
         await assert.rejects(upgrade(),/Not enough items/);
         assert.equal((await prisma.inventoryStack.findUniqueOrThrow({where:stack("UPGRADE_STONE")})).quantity,before.quantity);
-        const ticket = randomUUID();
-        const drop = () => prisma.$transaction(tx => grantVictoryScale(tx,profileId,ticket,1));
-        const [a,b] = await Promise.all([drop(),drop()]);
-        assert.equal(a.id,b.id);
+        const rolls = [99, 0, 60];
+        const drop = await prisma.$transaction(async tx => {
+          await lockProfile(tx, profileId);
+          return recordWoodsVictory(tx, profileId, randomUUID(), 9, 3, false, () => rolls.shift()!);
+        });
+        assert.deepEqual(drop.prizes.at(-1), { kind: "scale", quantity: 1, chest: "forest" });
       }
       const [a,b] = await Promise.all([upgrade(),upgrade()]);
       assert.equal(a.id,b.id);
@@ -255,4 +301,151 @@ test("enhancement consumes 45 stones and three PvE scales across nine levels, in
       assert.equal((await prisma.inventoryStack.findUniqueOrThrow({where:stack(code)})).quantity,0);
     await assert.rejects(prisma.$transaction(tx => enhance(tx,profileId,copy.id,9)),/reached \+9/);
   } finally { await prisma.user.delete({where:{id:created.id}}); }
+});
+
+test("full Items bag defers campaign eggs and claims their exact amounts once", async () => {
+  const user = await prisma.user.create({ data: fixture(), include: { profile: true } });
+  const profileId = user.profile!.id;
+  const codes = Array.from({ length: 30 }, (_, i) => `T${user.id.slice(0, 8)}${i}`.toUpperCase());
+  try {
+    await prisma.itemDefinition.createMany({ data: codes.map(code => ({ code, name: code })) });
+    await prisma.inventoryStack.createMany({ data: codes.map(itemCode => ({ profileId, itemCode, quantity: 1 })) });
+    const win = (stars: 1 | 2 | 3) => prisma.$transaction(async tx => {
+      await lockProfile(tx, profileId);
+      return recordWoodsVictory(tx, profileId, randomUUID(), 2, stars, false, () => 99);
+    });
+    const victories = await Promise.all([win(3), win(1)]);
+    assert.equal(victories.filter(result => result.firstReward).length, 1);
+    assert.equal(victories.flatMap(result => result.prizes).filter(prize => prize.kind === 'egg')
+      .reduce((eggs, prize) => eggs + prize.quantity, 0), 9);
+    assert.equal((await prisma.playerWallet.findFirstOrThrow({ where: { profileId } })).balance, 38);
+    const claim = () => prisma.$transaction(async tx => {
+      await lockProfile(tx, profileId);
+      return claimWoodsRewards(tx, profileId);
+    });
+    assert.equal(await claim(), 0);
+    await prisma.inventoryStack.deleteMany({ where: { profileId, itemCode: codes[0] } });
+    const claims = await Promise.all([claim(), claim()]);
+    assert.deepEqual(claims.sort(), [0, 9]);
+    assert.equal((await prisma.inventoryStack.findFirstOrThrow({
+      where: { profileId, itemCode: 'RAINBOW_GACHA_EGG' },
+    })).quantity, 9);
+    assert.equal(await prisma.campaignRewardReceipt.count({ where: { profileId, pending: { isEmpty: false } } }), 0);
+  } finally {
+    await prisma.user.delete({ where: { id: user.id } });
+    await prisma.itemDefinition.deleteMany({ where: { code: { in: codes } } });
+  }
+});
+
+test("ticket summons share pity, preserve eggs and replay the same batch", async () => {
+  await assert.rejects(prisma.$transaction(async tx => {
+    const { profile } = await tx.user.create({ data: fixture(), include: { profile: true } });
+    const profileId = profile!.id;
+    const ticket = 'PRISM_SUMMON_TICKET';
+    const egg = 'RAINBOW_GACHA_EGG';
+    await tx.inventoryStack.createMany({ data: [
+      { profileId, itemCode: ticket, quantity: 10 }, { profileId, itemCode: egg, quantity: 10 },
+    ] });
+    const key = randomUUID();
+    const batch = await summon(tx, profileId, key, 10, 'tickets');
+    assert.equal(batch.pulls.length, 10);
+    assert.equal((await summon(tx, profileId, key, 10, 'tickets')).id, batch.id);
+    await assert.rejects(summon(tx, profileId, key, 10, 'eggs'), /another selection/);
+    assert.equal((await tx.inventoryStack.findFirstOrThrow({ where: { profileId, itemCode: egg } })).quantity, 10);
+    const pity = await tx.playerBannerState.findFirstOrThrow({ where: { profileId } });
+    const paid = await summon(tx, profileId, randomUUID(), 1);
+    const nextPity = await tx.playerBannerState.findFirstOrThrow({ where: { profileId } });
+    assert.equal(nextPity.pullsSince4Plus, paid.pulls[0]!.stars >= 4 ? 0 : pity.pullsSince4Plus + 1);
+    assert.equal((await tx.inventoryStack.findFirstOrThrow({ where: { profileId, itemCode: ticket } })).quantity, 0);
+    throw rollback;
+  }), (error: unknown) => error === rollback);
+});
+
+test("pet feeding retries once, competing requests cannot spend the last berry twice, ascension consumes the matching crystal", async () => {
+  const user=await prisma.user.create({data:fixture(),include:{profile:true}});
+  const profileId=user.profile!.id;
+  try {
+    await prisma.ownedPet.create({data:{profileId,species:"gem"}});
+    await prisma.inventoryStack.create({data:{profileId,itemCode:"PET_EXP_BERRY_SMALL",quantity:1}});
+    const key=randomUUID();
+    const feed=()=>prisma.$transaction(tx=>growPet(tx,profileId,"gem",key,[1,0,0]));
+    const receipts=await Promise.all([feed(),feed()]);
+    assert.equal(receipts[0].id,receipts[1].id);
+    let pet=await prisma.ownedPet.findUniqueOrThrow({where:{profileId_species:{profileId,species:"gem"}}});
+    assert.equal(pet.level,2);
+    await assert.rejects(prisma.$transaction(tx=>growPet(tx,profileId,"gem",randomUUID(),[1,0,0])),/Not enough items/);
+    await prisma.inventoryStack.update({where:{profileId_itemCode:{profileId,itemCode:"PET_EXP_BERRY_SMALL"}},data:{quantity:1}});
+    const results=await Promise.allSettled([1,2].map(()=>prisma.$transaction(tx=>growPet(tx,profileId,"gem",randomUUID(),[1,0,0]))));
+    assert.equal(results.filter(r=>r.status==="fulfilled").length,1);
+    await prisma.ownedPet.update({where:{profileId_species:{profileId,species:"gem"}},data:{level:30,exp:100}});
+    await assert.rejects(prisma.$transaction(tx=>growPet(tx,profileId,"gem",randomUUID(),30)),/Not enough items/);
+    await prisma.inventoryStack.create({data:{profileId,itemCode:"PET_CAP_CRYSTAL_30",quantity:1}});
+    const ascendKey=randomUUID();
+    for(let i=0;i<2;i++) await prisma.$transaction(tx=>growPet(tx,profileId,"gem",ascendKey,30));
+    pet=await prisma.ownedPet.findUniqueOrThrow({where:{profileId_species:{profileId,species:"gem"}}});
+    assert.equal(pet.levelCap,40);
+    assert.equal(pet.exp,100);
+  } finally {await prisma.user.delete({where:{id:user.id}});}
+});
+
+test("two mailed equipment grants compete for the last slot and a full item bag rolls back new rewards", async () => {
+ const user=await prisma.user.create({data:fixture(),include:{profile:true}});
+ const profileId=user.profile!.id;
+ const codes=Array.from({length:30},(_,i)=>"TEST_INV_"+randomUUID().slice(0,8)+"_"+i);
+ try {
+  await prisma.ownedEquipment.createMany({data:Array.from({length:29},()=>({profileId,itemCode:"FANG_CHARM"}))});
+  const mails=await Promise.all([1,2].map(i=>prisma.playerMail.create({data:{profileId,subject:"test",sourceKey:randomUUID(),attachments:{create:{position:1,itemCode:"FANG_CHARM",quantity:1}}}})));
+  const outcomes=await Promise.allSettled(mails.map(m=>prisma.$transaction(tx=>claimMail(tx,profileId,m.id))));
+  assert.equal(outcomes.filter(r=>r.status==="fulfilled").length,1);
+  assert.equal(await prisma.ownedEquipment.count({where:{profileId}}),30);
+  await prisma.itemDefinition.createMany({data:codes.map(code=>({code,name:code}))});
+  await prisma.inventoryStack.createMany({data:codes.map(itemCode=>({profileId,itemCode,quantity:1}))});
+  const gift=await prisma.playerMail.create({data:{profileId,subject:"rollback",sourceKey:randomUUID(),attachments:{create:[{position:1,currencyCode:"GOLD",quantity:5},{position:2,itemCode:"UPGRADE_STONE",quantity:1}]}}});
+  await assert.rejects(prisma.$transaction(tx=>claimMail(tx,profileId,gift.id)),/Items bag is full/);
+  assert.equal(await prisma.playerWallet.count({where:{profileId}}),0);
+  const copy=await prisma.ownedEquipment.findFirstOrThrow({where:{profileId}});
+  await assert.rejects(prisma.$transaction(tx=>dismantle(tx,profileId,copy.id)),/Items bag is full/);
+  assert.equal(await prisma.ownedEquipment.count({where:{profileId}}),30);
+  const same=await prisma.playerMail.create({data:{profileId,subject:"existing",sourceKey:randomUUID(),attachments:{create:{position:1,itemCode:codes[0],quantity:2}}}});
+  await prisma.$transaction(tx=>claimMail(tx,profileId,same.id));
+  assert.equal((await prisma.$transaction(tx=>inventoryStacks(tx,profileId))).length,30);
+ } finally {
+  await prisma.user.delete({where:{id:user.id}});
+  await prisma.itemDefinition.deleteMany({where:{code:{in:codes}}});
+ }
+});
+
+test("x10 at 21/30 gear and a duplicate needing a new Seal stack roll back the whole draw", async () => {
+  const user = await prisma.user.create({ data: fixture(), include: { profile: true } });
+  const profileId = user.profile!.id;
+  const codes = Array.from({ length: 29 }, () => "T_" + randomUUID().slice(0, 12));
+  const eggCode = "RAINBOW_GACHA_EGG";
+  const where = { profileId_bannerPool: { profileId, bannerPool: "prism-shrine" } };
+  const key = randomUUID();
+  const draw = () => prisma.$transaction(tx => summon(tx, profileId, key, 10));
+  try {
+    await prisma.itemDefinition.createMany({ data: codes.map(code => ({ code, name: code })) });
+    await prisma.inventoryStack.createMany({ data: [
+      ...codes.map(itemCode => ({ profileId, itemCode, quantity: 1 })),
+      { profileId, itemCode: eggCode, quantity: 110 },
+    ] });
+    await prisma.ownedEquipment.createMany({ data: Array.from({ length: 21 }, () => ({profileId, itemCode: "VITAL_SEED"})) });
+    await prisma.ownedPet.createMany({ data: ["auralis", "noctyra"].map(species => ({ profileId, species })) });
+    const pity = await prisma.playerBannerState.create({ data: { ...where.profileId_bannerPool, pullsSince4Plus: 8, pullsSince5: 78 } });
+    await assert.rejects(draw(), /10 free slots/);
+    const copy = await prisma.ownedEquipment.findFirstOrThrow({ where: { profileId } });
+    await prisma.ownedEquipment.delete({where: { id: copy.id }});
+    // The second pull is a guaranteed duplicate at the latest. Egg debit leaves
+    // a non-empty stack, so granting the first Seal needs a 31st item slot.
+    await assert.rejects(draw(), /Items bag is full/);
+    assert.equal(await prisma.economyTransaction.count({ where: { profileId, kind: "SUMMON" } }), 0);
+    assert.deepEqual(await prisma.playerBannerState.findUnique({ where }), pity);
+    assert.equal(await prisma.ownedEquipment.count({where: { profileId }}), 20);
+    assert.equal(await prisma.ownedPet.count({where: { profileId }}), 2);
+    const eggs = await prisma.inventoryStack.findFirstOrThrow({ where: { profileId, itemCode: eggCode } });
+    assert.equal(eggs.quantity, 110);
+  } finally {
+    await prisma.user.delete({ where: { id: user.id } });
+    await prisma.itemDefinition.deleteMany({ where: { code: { in: codes } } });
+  }
 });

@@ -11,6 +11,8 @@ import {
   challengeStatus,
 } from "./realms";
 import type { Roster } from "../api/players";
+import { errorMessage } from "../api/http";
+import { rewardPreview } from "./campaign-rewards";
 import { OPENING } from "@gemora/game-core/opening";
 import {
   woodsDemoUrl,
@@ -18,6 +20,7 @@ import {
   woodsDemoActive,
   woodsEncounters,
   previewTeam,
+  previewWoodsRewards,
 } from "./woods-demo";
 import { petArt } from "../battle/effects/pet-art";
 import { isBattleSpecies } from "@gemora/game-core/catalog";
@@ -190,7 +193,7 @@ function regionMarkup(index: number, roster?: Roster): string {
     })
     .join(
       "",
-    )}</ol></div></div></div><div class="d-map-controls"><button class="d-wood" data-action="current" aria-label="Current challenge" title="Current challenge">${icon("target")}</button></div></section>`;
+    )}</ol></div></div></div>${woods && roster?.pendingCampaignRewards ? `<div class="d-pending-rewards"><button class="d-wood" data-action="claim-rewards">Collect saved rewards</button><p role="status"></p></div>` : ""}<div class="d-map-controls"><button class="d-wood" data-action="current" aria-label="Current challenge" title="Current challenge">${icon("target")}</button></div></section>`;
 }
 function detailMarkup(index: number, stage: number, roster?: Roster): string {
   const r = realms[index],
@@ -198,7 +201,10 @@ function detailMarkup(index: number, stage: number, roster?: Roster): string {
     status = statusFor(index, stage, roster);
   if (!roster && index === 0 && woodsDemoActive()) {
     const foe = woodsEncounters[stage];
-    return `<div class="d-dialog-top" style="--realm-color:${r.color};background-image:url('${art}nature.webp')"><span class="d-ribbon">${kind} ${stage + 1}/10</span>${encounter(index, stage).art}<span class="d-encounter-badge">${foe.enemy}</span></div><div class="d-dialog-body"><h2 id="d-detail-title">${foe.title}</h2><p>${foe.hp} HP · ${foe.atk} ATK</p><p>${foe.hint}</p><p class="d-scale-drop"><img src="/art/items/wild-drake-scale.webp" alt="" width="24" height="24"> Victory reward · 1 Wild Drake Scale</p><div class="d-team-slots" aria-label="Your party">${previewTeam()
+    return `<div class="d-dialog-top" style="--realm-color:${r.color};background-image:url('${art}nature.webp')"><span class="d-ribbon">${kind} ${stage + 1}/10</span>${encounter(index, stage).art}<span class="d-encounter-badge">${foe.enemy}</span></div><div class="d-dialog-body"><h2 id="d-detail-title">${foe.title}</h2><p>${foe.hp} HP · ${foe.atk} ATK</p><p>${foe.hint}</p>${rewardPreview(
+      stage + 1,
+      previewWoodsRewards().progress.find((row) => row.stage === stage + 1),
+    )}<div class="d-team-slots" aria-label="Your party">${previewTeam()
       .map(
         (id) => `<img src="${petArt(id)}" width="46" height="46" alt="${id}">`,
       )
@@ -216,7 +222,12 @@ function detailMarkup(index: number, stage: number, roster?: Roster): string {
           : "",
       )
       .join("");
-    return `<div class="d-dialog-top" style="--realm-color:${r.color};background-image:url('${art}${r.id}.webp')"><span class="d-ribbon">${kind} ${stage + 1}/10</span>${encounter(index, stage).art}<span class="d-encounter-badge">${icon(opening.element)} ${opening.enemy}</span></div><div class="d-dialog-body"><h2 id="d-detail-title">${opening.title}</h2><p>${opening.hp} HP · ${opening.atk} ATK</p><p>${opening.hint}</p><p class="d-scale-drop"><img src="/art/items/wild-drake-scale.webp" alt="" width="24" height="24"> Victory reward · 1 Wild Drake Scale</p><div class="d-team-slots" aria-label="Your party">${party}<button data-edit-team class="d-wood">Edit team</button></div>${status === "locked" ? `<p>Clear ${r.challenges[stage - 1]} to unlock.</p>` : `<a class="d-gold d-battle" href="/campaign?realm=${r.id}&battle=${stage + 1}">${icon("swords")} ${status === "cleared" ? "Replay" : "Play"}</a>`}</div>`;
+    return `<div class="d-dialog-top" style="--realm-color:${r.color};background-image:url('${art}${r.id}.webp')"><span class="d-ribbon">${kind} ${stage + 1}/10</span>${encounter(index, stage).art}<span class="d-encounter-badge">${icon(opening.element)} ${opening.enemy}</span></div><div class="d-dialog-body"><h2 id="d-detail-title">${opening.title}</h2><p>${opening.hp} HP · ${opening.atk} ATK</p><p>${opening.hint}</p>${rewardPreview(
+      stage + 1,
+      roster.campaignProgress?.find(
+        (row) => row.realm === r.id && row.stage === stage + 1,
+      ),
+    )}<div class="d-team-slots" aria-label="Your party">${party}<button data-edit-team class="d-wood">Edit team</button></div>${status === "locked" ? `<p>Clear ${r.challenges[stage - 1]} to unlock.</p>` : `<a class="d-gold d-battle" href="/campaign?realm=${r.id}&battle=${stage + 1}">${icon("swords")} ${status === "cleared" ? "Replay" : "Play"}</a>`}</div>`;
   }
   const enemy = encounter(index, stage);
   const unlock = !regionOpen(index)
@@ -240,6 +251,7 @@ export function bindCampaign(
   state: CampaignState,
   home: () => void,
   editTeam?: (resume: () => void, enemySpeed: number) => void,
+  claimRewards?: () => Promise<{ claimed: number; pending: number }>,
 ): () => void {
   const host = root.querySelector<HTMLElement>(".d-campaign")!,
     controller = new AbortController(),
@@ -502,7 +514,7 @@ export function bindCampaign(
   );
   host.addEventListener(
     "click",
-    (e) => {
+    async (e) => {
       const link = (e.target as Element).closest<HTMLAnchorElement>(
         "a.d-battle",
       );
@@ -517,6 +529,32 @@ export function bindCampaign(
       }
       const button = (e.target as Element).closest<HTMLButtonElement>("button");
       if (!button) return;
+      if (
+        button.dataset.action === "claim-rewards" &&
+        state.roster &&
+        claimRewards
+      ) {
+        const status = button.parentElement!.querySelector("[role=status]")!;
+        button.disabled = true;
+        try {
+          const { claimed, pending } = await claimRewards();
+          if (signal.aborted) return;
+          state.roster.pendingCampaignRewards = pending;
+          button.hidden = pending === 0;
+          status.textContent = pending
+            ? claimed
+              ? `Collected ${claimed}. There are more rewards to collect.`
+              : "Make room in your Items bag to collect these rewards."
+            : claimed
+              ? `Collected ${claimed} saved items.`
+              : "All saved rewards collected.";
+        } catch (error) {
+          if (!signal.aborted) status.textContent = errorMessage(error);
+        } finally {
+          if (!signal.aborted) button.disabled = false;
+        }
+        return;
+      }
       if (button.classList.contains("d-dialog-close")) {
         sheet?.close();
         return;

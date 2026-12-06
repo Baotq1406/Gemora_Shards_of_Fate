@@ -1,15 +1,47 @@
-import { SPECIES, createHero } from "../pets/stats.ts";
+import { SPECIES, combatStats, createHero } from "../pets/stats.ts";
 import { SPECIES_SKILLS } from "../pets/skills.ts";
-import { SIZE, ACTIONS, type ActionKind, type Board, type Tile, type Match, type MatchBonus } from "../board/types.ts";
-import { adjacent, findMatches, legalMoves, playableSwaps } from "../board/rules.ts";
+import {
+  SIZE,
+  ACTIONS,
+  type ActionKind,
+  type Board,
+  type Tile,
+  type Match,
+  type MatchBonus,
+} from "../board/types.ts";
+import {
+  adjacent,
+  findMatches,
+  legalMoves,
+  playableSwaps,
+} from "../board/rules.ts";
 import type { Battle, Hero, Enemy, Frame, Effect, Outcome } from "./types.ts";
-import { DUMMY_TIERS, DEFAULT_PRACTICE, SWITCH_COOLDOWN_TURNS, type PracticeOptions } from "../practice/settings.ts";
+import {
+  DUMMY_TIERS,
+  DEFAULT_PRACTICE,
+  SWITCH_COOLDOWN_TURNS,
+  type PracticeOptions,
+} from "../practice/settings.ts";
 
 /** Battle reducers own refill RNG, cascade settlement and turn transitions.
  * Renderers consume snapshots only. AI receives the same simulation rules. */
 import { searchEnemyMoves } from "../ai/index.ts";
+import { equipmentCatalog, equipmentSets } from "../equipment/catalog.ts";
+import {
+  afterMatchReward,
+  afterSkill,
+  eclipseBonus,
+  swordSetBonus,
+  verdantReduction,
+} from "../equipment/effects.ts";
 import { simulateMatch } from "../ai/simulation.ts";
-import type { MatchAI, MatchMove, SearchOptions, SimulationRules } from "../ai/types.ts";
+import type {
+  GemCounts,
+  MatchAI,
+  MatchMove,
+  SearchOptions,
+  SimulationRules,
+} from "../ai/types.ts";
 export { ENEMY_MATCH_SAMPLES, MOSSBACK_REPLY_WEIGHT } from "../ai/profiles.ts";
 import { dealDamage, ELEMENTS } from "../combat/elements.ts";
 export {
@@ -167,6 +199,12 @@ export function createPractice(
     ![1, 2, 3].includes(options.count) ||
     ![50, 75, 100].includes(options.hpPercent) ||
     ![0, 50, 100].includes(options.mana) ||
+    (options.sparring !== undefined && typeof options.sparring !== "boolean") ||
+    Object.entries(options.equipmentSets ?? {}).some(
+      ([species, code]) =>
+        !Object.prototype.hasOwnProperty.call(SPECIES, species) ||
+        !equipmentSets.some((set) => set.code === code),
+    ) ||
     typeof options.switchCooldown !== "boolean"
   )
     throw new Error("Invalid practice options");
@@ -174,6 +212,17 @@ export function createPractice(
   const available = [...state.heroes, createHero("gem")];
   state.heroes = options.pets.map((pet) => {
     const hero = available.find((h) => h.element === pet)!;
+    const set = equipmentSets.find(
+      (entry) => entry.code === options.equipmentSets?.[hero.species],
+    );
+    if (set) {
+      const bonuses = equipmentCatalog
+        .filter((gear) => gear.set === set)
+        .map((gear) => gear.bonus);
+      Object.assign(hero, combatStats(hero.species, bonuses), {
+        equipmentSet: set.effect,
+      });
+    }
     return {
       ...hero,
       hp: Math.floor((hero.maxHp * options.hpPercent) / 100),
@@ -185,11 +234,11 @@ export function createPractice(
     name: `Training Dummy ${i + 1}`,
     element: options.targetElement ?? "normal",
     // Finite sentinel survives JSON snapshots. Immortality is explicit, not Infinity.
-    hp: 1,
-    maxHp: 1,
-    immortal: true,
+    hp: options.sparring ? 1000 : 1,
+    maxHp: options.sparring ? 1000 : 1,
+    immortal: !options.sparring,
     def: tier.def,
-    atk: 0,
+    atk: options.sparring ? 120 : 0,
   }));
   state.practice = {
     options: clone(options),
@@ -231,6 +280,21 @@ function snapshot(
       if (e.kind === "guard") m.shield += e.amount;
       if (e.kind === "mana") m.mana += e.amount;
       m.blocked += e.blocked ?? 0;
+      if (e.equipmentSet) {
+        const equipment = (m.equipment ??= {
+          damage: 0,
+          prevented: 0,
+          healing: 0,
+          shield: 0,
+          mana: 0,
+        });
+        if (e.kind === "attack" || e.kind === "skill")
+          equipment.damage += e.equipmentAmount ?? 0;
+        if (e.kind === "enemy") equipment.prevented += e.equipmentAmount ?? 0;
+        if (e.kind === "heal") equipment.healing += e.amount;
+        if (e.kind === "guard") equipment.shield += e.amount;
+        if (e.kind === "mana") equipment.mana += e.amount;
+      }
     }
   }
   frames.push({
@@ -252,16 +316,40 @@ function heroDamage(
   power: number,
   target: Enemy,
   critical = state.story && random(state) * 10000 < hero.critRateBp,
+  swordPower = power,
 ) {
+  const eclipse = eclipseBonus(hero, target, state.turn);
+  const damage = (value: number) =>
+    critical ? (value * hero.critDamageBp) / 10000 : value;
+  const equipmentSet =
+    eclipse || swordPower !== power ? hero.equipmentSet : undefined;
+  const unboosted = equipmentSet
+    ? dealDamage(damage(power), hero.element, { ...target }).amount
+    : 0;
   const hit = dealDamage(
-    critical ? (power * hero.critDamageBp) / 10000 : power,
+    damage(swordPower * (1 + eclipse / 100)),
     hero.element,
     target,
   );
   if (critical) hit.matchup += " · Critical!";
-  return hit;
+  if (equipmentSet)
+    hit.matchup +=
+      " · " + equipmentSets.find((set) => set.effect === equipmentSet)!.name;
+  return {
+    ...hit,
+    ...(equipmentSet && {
+      equipmentSet,
+      equipmentAmount: hit.amount - unboosted,
+    }),
+  };
 }
-function applyEffect(state: Battle, kind: ActionKind, count: number, critical?: boolean): Effect {
+function applyEffect(
+  state: Battle,
+  kind: ActionKind,
+  count: number,
+  critical?: boolean,
+  collectedMana = false,
+): Effect {
   const hero = state.heroes[state.actor];
   let amount = 0,
     target = state.actor,
@@ -273,10 +361,26 @@ function applyEffect(state: Battle, kind: ActionKind, count: number, critical?: 
     // A pending charge is consumed only here, never by switching or support casts.
     const multiplier = hero.nextAttackMultiplier ?? 1;
     delete hero.nextAttackMultiplier;
-    const hit = heroDamage(state, hero, (hero.atk * count * multiplier) / 3, enemy, critical);
+    const bonus = swordSetBonus(hero, state.turn, collectedMana);
+    const hit = heroDamage(
+      state,
+      hero,
+      (hero.atk * count * multiplier) / 3,
+      enemy,
+      critical,
+      (hero.atk * count * (multiplier + bonus / 100)) / 3,
+    );
     amount = hit.amount;
     text = `${hero.name}: ${amount} damage → ${enemy.name}${hit.matchup}`;
     text += finishDamage(state);
+    const { equipmentSet, equipmentAmount } = hit;
+    return {
+      kind,
+      target,
+      amount,
+      text,
+      ...(equipmentSet && { equipmentSet, equipmentAmount }),
+    };
   } else if (kind === "heal") {
     amount = Math.min(
       hero.maxHp - hero.hp,
@@ -308,6 +412,25 @@ function applyEffect(state: Battle, kind: ActionKind, count: number, critical?: 
         : `Team: +${amount} Rage`;
   }
   return { kind, amount, target, text };
+}
+
+function applyMatchRewards(
+  state: Battle,
+  collected: GemCounts,
+  emit?: (effects: Effect[]) => void,
+  critical?: boolean,
+) {
+  for (const [kind, count] of collected) {
+    const reward = applyEffect(
+      state,
+      kind,
+      count,
+      critical,
+      collected.has("mana"),
+    );
+    const extra = afterMatchReward(state, kind, count, reward);
+    emit?.([reward, ...extra]);
+  }
 }
 function refill(state: Battle, visibleOnly: boolean): void {
   const firstNewId = state.nextId;
@@ -527,8 +650,17 @@ function enemyMatch(
   prepareEnemyGuard(enemy, special);
   const hero = state.heroes[state.actor];
   for (const [kind, count] of collected) {
-    const dodged = kind === "attack" && random(state) * 10000 < hero.dodgeRateBp;
-    const effect = applyEnemyEffect(enemy, hero, state.actor, special, kind, count, dodged);
+    const dodged =
+      kind === "attack" && random(state) * 10000 < hero.dodgeRateBp;
+    const effect = applyEnemyEffect(
+      enemy,
+      hero,
+      state.actor,
+      special,
+      kind,
+      count,
+      dodged,
+    );
     snapshot(frames, state, "enemy", [], [effect]);
   }
   delete state.enemyMoving;
@@ -548,47 +680,80 @@ function applyEnemyEffect(
   count: number,
   dodged: boolean,
 ): Effect {
-    let amount = 0;
-    let text: string;
-    if (kind === "attack") {
-      let power = (enemy.atk * count) / 3;
-      if (special && enemy.pattern === "heavy") power *= 1.6;
-      if ((enemy.rage ?? 0) >= 100) {
-        power *= 2;
-        enemy.rage = 0;
-      } else if ((enemy.mana ?? 0) >= 40) {
-        power *= 1.4;
-        enemy.mana! -= 40;
-      }
-      if (dodged)
-        text = hero.name + " dodged!";
-      else {
-        const hit = dealDamage(power, enemy.element, hero);
-        amount = hit.amount;
-        text =
-          enemy.name + ": " + hero.name + " -" + amount + " HP" + hit.matchup;
-      }
-    } else if (kind === "heal") {
-      amount = Math.min(
-        enemy.maxHp - enemy.hp,
-        Math.floor(enemy.maxHp * count * 0.02),
-      );
-      enemy.hp += amount;
-      text = enemy.name + ": +" + amount + " HP";
-    } else if (kind === "guard") {
-      amount = Math.min(
-        Math.floor(enemy.maxHp * 0.3) - (enemy.guard ?? 0),
-        Math.floor(enemy.maxHp * count * 0.03),
-      );
-      enemy.guard = (enemy.guard ?? 0) + amount;
-      text = enemy.name + ": +" + amount + " shield";
-    } else {
-      const old = enemy[kind] ?? 0;
-      enemy[kind] = Math.min(100, old + count * (kind === "mana" ? 6 : 8));
-      amount = enemy[kind]! - old;
-      text = enemy.name + ": +" + amount + " " + kind;
+  let amount = 0;
+  let blocked = 0;
+  let equipmentAmount: number | undefined;
+  let text: string;
+  if (kind === "attack") {
+    let power = (enemy.atk * count) / 3;
+    if (special && enemy.pattern === "heavy") power *= 1.6;
+    if ((enemy.rage ?? 0) >= 100) {
+      power *= 2;
+      enemy.rage = 0;
+    } else if ((enemy.mana ?? 0) >= 40) {
+      power *= 1.4;
+      enemy.mana! -= 40;
     }
-  return { kind: kind === "attack" ? "enemy" : kind, target: kind === "attack" ? actor : 0, amount, text };
+    if (dodged) text = hero.name + " dodged!";
+    else {
+      const hit = enemyDamage(enemy, hero, power);
+      amount = hit.amount;
+      blocked = hit.blocked;
+      equipmentAmount = hit.equipmentAmount;
+      text =
+        enemy.name + ": " + hero.name + " -" + amount + " HP" + hit.matchup;
+    }
+  } else if (kind === "heal") {
+    amount = Math.min(
+      enemy.maxHp - enemy.hp,
+      Math.floor(enemy.maxHp * count * 0.02),
+    );
+    enemy.hp += amount;
+    text = enemy.name + ": +" + amount + " HP";
+  } else if (kind === "guard") {
+    amount = Math.min(
+      Math.floor(enemy.maxHp * 0.3) - (enemy.guard ?? 0),
+      Math.floor(enemy.maxHp * count * 0.03),
+    );
+    enemy.guard = (enemy.guard ?? 0) + amount;
+    text = enemy.name + ": +" + amount + " shield";
+  } else {
+    const old = enemy[kind] ?? 0;
+    enemy[kind] = Math.min(100, old + count * (kind === "mana" ? 6 : 8));
+    amount = enemy[kind]! - old;
+    text = enemy.name + ": +" + amount + " " + kind;
+  }
+  return {
+    kind: kind === "attack" ? "enemy" : kind,
+    target: kind === "attack" ? actor : 0,
+    amount,
+    text,
+    ...(blocked && { blocked }),
+    ...(equipmentAmount !== undefined && {
+      equipmentSet: "VERDANT_SENTINEL",
+      equipmentAmount,
+    }),
+  };
+}
+
+function enemyDamage(
+  enemy: Enemy,
+  hero: Hero,
+  power: number,
+): ReturnType<typeof dealDamage> & { equipmentAmount?: number } {
+  const reduction = verdantReduction(hero);
+  if (!reduction) return dealDamage(power, enemy.element, hero);
+  const original = dealDamage(power, enemy.element, { ...hero }).amount;
+  const hit = dealDamage(
+    (power * (100 - reduction)) / 100,
+    enemy.element,
+    hero,
+  );
+  return {
+    ...hit,
+    matchup: hit.matchup + " · Verdant Sentinel",
+    equipmentAmount: original - hit.amount,
+  };
 }
 
 export function openingInitiative(state: Battle): Outcome | undefined {
@@ -612,9 +777,18 @@ function enemyTurn(
   opener = false,
 ): void {
   const effects: Effect[] = [];
+  // A forced replacement resumes the same enemy phase.
+  if (start === 0) {
+    for (const pet of state.heroes) delete pet.verdantUsed;
+  }
   for (let index = start; index < state.enemies.length; index++) {
     const enemy = state.enemies[index];
-    if (state.practice || enemy.hp <= 0 || enemy.atk <= 0) continue;
+    if (
+      (state.practice && !state.practice.options.sparring) ||
+      enemy.hp <= 0 ||
+      enemy.atk <= 0
+    )
+      continue;
     if (state.story) enemyMatch(state, frames, enemy, incoming);
     else {
       const hero = state.heroes[state.actor];
@@ -629,19 +803,24 @@ function enemyTurn(
         amount,
         blocked: absorbed,
         matchup,
-      } = dealDamage(power, enemy.element, hero);
+        equipmentAmount,
+      } = enemyDamage(enemy, hero, power);
       effects.push({
         kind: "enemy",
         target: state.actor,
         amount,
         blocked: absorbed,
+        ...(equipmentAmount !== undefined && {
+          equipmentSet: "VERDANT_SENTINEL",
+          equipmentAmount,
+        }),
         text: `${enemy.name}: ${absorbed ? `shield blocked ${absorbed}, ` : ""}−${amount} HP ${hero.name}${matchup}`,
       });
     }
     const hero = state.heroes[state.actor];
     if (hero.hp === 0) {
       const living = state.heroes.filter((h) => h.hp > 0);
-      if (!living.length || state.turn >= 20) break;
+      if (!living.length || (!state.practice && state.turn >= 20)) break;
       snapshot(frames, state, "enemy", [], effects.splice(0));
       if (living.length > 1) {
         state.pendingEnemyIndex = index + 1;
@@ -680,6 +859,10 @@ function enemyTurn(
     state.status = "lost";
   if (state.status === "active") {
     if (!opener) state.turn++;
+    for (const pet of state.heroes) {
+      if (pet.sunforgeUntil !== undefined && state.turn > pet.sunforgeUntil)
+        delete pet.sunforgeUntil;
+    }
     if (countMatchingTurn)
       state.switchCooldown = Math.max(0, state.switchCooldown - 1);
     focus(state);
@@ -730,7 +913,7 @@ const simulationRules: SimulationRules = {
   legalMoves,
   prepareEnemyGuard,
   applyEnemyEffect,
-  applyEffect,
+  applyMatchRewards,
 };
 
 /** Teaching preview. Pass an explicit seed to fill the board, or null to leave
@@ -772,9 +955,9 @@ export function swapTiles(input: Battle, a: number, b: number): Outcome {
     frames: Frame[] = [];
   const collected = collectMove(state, frames, a, b);
   if (!collected) return reject("No match · your turn is preserved.");
-  for (const [kind, count] of collected) {
-    snapshot(frames, state, "action", [], [applyEffect(state, kind, count)]);
-  }
+  applyMatchRewards(state, collected, (effects) =>
+    snapshot(frames, state, "action", [], effects),
+  );
   if (state.status === "active") enemyTurn(state, frames);
   else snapshot(frames, state, "ready");
   return { ok: true, state, frames };
@@ -884,17 +1067,14 @@ function castSkill(input: Battle, actor: number, ultimate: boolean): Outcome {
   } else if (SPECIES[h.species].skillType === "damage") {
     const target = focus(state),
       e = state.enemies[target];
-    const { amount, blocked, matchup } = heroDamage(
-      state,
-      h,
-      h.atk * skill.power,
-      e,
-    );
+    const { amount, blocked, matchup, equipmentSet, equipmentAmount } =
+      heroDamage(state, h, h.atk * skill.power, e);
     effects.push({
       kind: "skill",
       target,
       amount,
       blocked,
+      ...(equipmentSet && { equipmentSet, equipmentAmount }),
       text: `${skill.name}: ${amount} damage → ${e.name}${matchup}${finishDamage(state)}`,
     });
   } else
@@ -916,6 +1096,7 @@ function castSkill(input: Battle, actor: number, ultimate: boolean): Outcome {
         text: `${skill.name} → ${ally.name}: +${amount} ${heal ? "HP" : "shield"}`,
       });
     });
+  effects.push(...afterSkill(state, ultimate, effects));
   snapshot(frames, state, "skill", [], effects);
   if (ultimate) frames[0].ultimate = true;
   return { ok: true, state, frames };

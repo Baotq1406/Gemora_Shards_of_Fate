@@ -1,12 +1,14 @@
-import { Body, Controller, Get, HttpCode, HttpException, Inject, Module, Post, Query, Req, UseGuards } from '@nestjs/common';
-import { OPENING, winsOpening } from '@gemora/game-core/opening';
+import { Body, Controller, Get, HttpCode, HttpException, Inject, Module, Post, Param, Query, Req, UseGuards } from '@nestjs/common';
+import { OPENING, replayOpeningVictory, victoryStars } from '@gemora/game-core/opening';
+import { EQUIPMENT_BATTLE_RULES } from '@gemora/game-core';
 import { randomInt } from 'node:crypto';
 import { grantPet, lockProfile, roster } from './roster.js';
-import { isBattleSpecies } from '@gemora/game-core/catalog';
-import { economySnapshot, grantVictoryScale } from './economy.js';
+import { isBattleSpecies, isPetSpecies } from '@gemora/game-core/catalog';
+import { economySnapshot, inventoryStacks, growPet } from './economy.js';
+import { claimWoodsRewards, recordWoodsVictory, woodsReceipt } from './campaign-rewards.js';
 import { equipment, grantStarterGear, requireEquipmentRoom, equippedTeam, type BattleSnapshot } from './equipment.js';
 import { EconomyController } from './economy.controller.js';
-import { openingBody, openingResponse, rosterSchema, gearList, gearBody, startResponse } from '../api/api-contracts.js';
+import { campaignClaimSchema, inventorySchema, openingBody, openingResponse, rosterSchema, gearList, gearBody, startResponse } from '../api/api-contracts.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { AuthService, publicUser } from '../auth/auth.service.js';
 import { AuthSecurity, readToken } from '../auth/auth.security.js';
@@ -35,6 +37,44 @@ function nameInput(value: unknown): string {
 @UseGuards(AuthSecurity, SessionGuard)
 class PlayersController {
   constructor(@Inject(PrismaService) private readonly db: PrismaService, @Inject(AuthService) private readonly auth: AuthService) {}
+
+  @Get('inventory')
+  @ApiContract('Read both inventory tabs from one snapshot', {session:true,response:inventorySchema})
+  inventory(@Req() req: AuthenticatedRequest) {
+    const profile = publicUser(req.auth.user).player;
+    if (!profile) fail(403,'PROFILE_REQUIRED','Create your player first.');
+    return this.db.$transaction(async tx => {
+      const gear = await equipment(tx,profile.id);
+      const stacks = await inventoryStacks(tx,profile.id);
+      return {equipment:{capacity:30,used:gear.filter(g=>!g.equippedSpecies).length,entries:gear},
+        items:{capacity:30,used:stacks.length,entries:stacks}};
+    },{isolationLevel:'RepeatableRead'});
+  }
+
+  @Post('pets/:species/feed') @HttpCode(200)
+  @ApiContract('Feed EXP berries to an owned pet', {session:true,body:object({requestKey:{type:'string',format:'uuid'},quantities:{type:'array',minItems:3,maxItems:3,items:{type:'integer',minimum:0,maximum:999}}}),response:rosterSchema,errors:[400,401,403,404,409]})
+  feed(@Req() req: AuthenticatedRequest, @Param('species') species: string, @Body() body: unknown) {
+    const {requestKey,quantities} = objectInput(body,['requestKey','quantities']);
+    if (!validId(requestKey) || !isPetSpecies(species) || !Array.isArray(quantities) || quantities.length!==3 || !quantities.every(n=>Number.isInteger(n)&&n>=0&&n<=999)) fail(400,'INVALID_FEED','Choose valid berry quantities.');
+    return this.petGrowth(req,species,requestKey.toLowerCase(),quantities);
+  }
+
+  @Post('pets/:species/ascend') @HttpCode(200)
+  @ApiContract('Open the next pet level cap', {session:true,body:object({requestKey:{type:'string',format:'uuid'},cap:{type:'integer',enum:[30,40,50]}}),response:rosterSchema,errors:[400,401,403,404,409]})
+  ascend(@Req() req: AuthenticatedRequest, @Param('species') species: string, @Body() body: unknown) {
+    const {requestKey,cap} = objectInput(body,['requestKey','cap']);
+    if (!validId(requestKey) || !isPetSpecies(species) || typeof cap!=='number' || ![30,40,50].includes(cap)) fail(400,'INVALID_ASCENSION','Choose a valid level cap.');
+    return this.petGrowth(req,species,requestKey.toLowerCase(),cap);
+  }
+
+  private petGrowth(req: AuthenticatedRequest, species: import('@gemora/game-core/catalog').PetSpecies, key: string, amounts: number[] | number) {
+    const profile = publicUser(req.auth.user).player;
+    if (!profile) fail(403,'PROFILE_REQUIRED','Create your player first.');
+    return this.db.$transaction(async tx => {
+      await growPet(tx,profile.id,species,key,amounts);
+      return roster(tx,profile.id);
+    });
+  }
 
   @Get('home')
   @ApiContract('Xem dữ liệu Home', { session: true, response: homeResponse, errors: [401, 403, 429] })
@@ -118,7 +158,11 @@ class PlayersController {
   async equip(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
     const profile = publicUser(req.auth.user).player;
     if (!profile) fail(403, 'PROFILE_REQUIRED', 'Create your player first.');
-    const { species, slot, itemId } = objectInput(body, ['species', 'slot', 'itemId']);
+    const { species, slot, itemId, expected } = objectInput(body, ['species', 'slot', 'itemId','expected']);
+    const quote = expected === undefined ? undefined : objectInput(expected, ['targetId','fromPet','fromSlot']);
+    if (quote && (!(quote.targetId === null || validId(quote.targetId)) ||
+        !(quote.fromPet === null && quote.fromSlot === null || typeof quote.fromPet === 'string' && isBattleSpecies(quote.fromPet) && typeof quote.fromSlot === 'number' && [1,2,3].includes(quote.fromSlot))))
+      fail(400, 'INVALID_EQUIPMENT', 'Invalid equipment preview.');
     if (typeof species !== 'string' || !isBattleSpecies(species) || typeof slot !== 'number' ||
         !Number.isInteger(slot) || slot < 1 || slot > 3 || (itemId !== null && !validId(itemId)))
       fail(400, 'INVALID_EQUIPMENT', 'Choose a battle pet, slot and owned item.');
@@ -130,6 +174,9 @@ class PlayersController {
       const item = itemId ? await tx.ownedEquipment.findFirst({where: {profileId, id: itemId}}) : null;
       if (itemId && !item) fail(400, 'INVALID_EQUIPMENT', 'Choose an item you own.');
       const previous = await tx.ownedEquipment.findUnique({where: {profileId_equippedSpecies_equipSlot: {profileId, equippedSpecies: species, equipSlot: slot}}});
+      // A second tab must never move an item out of a slot the player did not preview.
+      if (quote && (quote.targetId !== (previous?.id ?? null) || quote.fromPet !== (item?.equippedSpecies ?? null) || quote.fromSlot !== (item?.equipSlot ?? null)))
+        fail(409, 'EQUIPMENT_CHANGED', 'Equipment changed. Review the updated slots and confirm again.');
       if (previous && !item) await requireEquipmentRoom(tx, profileId, 1);
       if (previous?.id !== item?.id) {
         if (previous) await tx.ownedEquipment.update({where: {id: previous.id}, data: {equippedSpecies: null, equipSlot: null}});
@@ -155,7 +202,7 @@ class PlayersController {
       // Keep the seed with the immutable team snapshot so completion replays
       // exactly the issued battle, including an enemy opening turn.
       const seed = randomInt(0x100000000);
-      const start = await tx.battleStart.create({data:{profileId:profile.id, stage, rules:1, team:{team, builds, seed}}});
+      const start = await tx.battleStart.create({data:{profileId:profile.id, stage, rules:EQUIPMENT_BATTLE_RULES, team:{team, builds, seed}}});
       return {battleId:start.id, seed, team, builds};
     });
   }
@@ -165,8 +212,10 @@ class PlayersController {
   async completeOpening(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
     const profile = publicUser(req.auth.user).player;
     if (!profile) fail(403, 'PROFILE_REQUIRED', 'Create your player first.');
-    const { stage, moves, battleId } = objectInput(body, ['stage', 'moves','battleId']);
-    if (battleId !== undefined && !validId(battleId)) fail(400,'INVALID_START','Invalid battle ID.');
+    const { stage, moves, battleId: submittedId } = objectInput(body, ['stage', 'moves', 'battleId']);
+    if (submittedId !== undefined && !validId(submittedId)) fail(400, 'INVALID_START', 'Invalid battle ID.');
+    // PostgreSQL treats UUID case as equivalent, so the ledger key must do the same.
+    const battleId = submittedId?.toLowerCase();
     if (typeof stage !== 'number' || !Number.isInteger(stage) || stage < 1 || stage > OPENING.length)
       fail(400, 'INVALID_ENCOUNTER', 'Unknown campaign encounter.');
     return this.db.$transaction(async tx => {
@@ -174,27 +223,48 @@ class PlayersController {
       const current = await roster(tx, profile.id);
       if (!battleId && stage <= current.openingCleared) return current;
       if (battleId) {
-        const prior = await tx.economyTransaction.findUnique({where:{profileId_kind_requestKey:{
-          profileId:profile.id, kind:'PVE_REWARD', requestKey:battleId
-        }}});
-        if (prior && prior.argument === String(stage)) return { ...current, scalesGranted: 1 };
+        const prior = await tx.economyTransaction.findUnique({
+          where: { profileId_kind_requestKey: { profileId: profile.id, kind: 'PVE_REWARD', requestKey: battleId } },
+          include: { campaignReceipt: true },
+        });
+        if (prior) {
+          if (prior.argument !== String(stage)) fail(409, 'INVALID_START', 'Start the encounter again.');
+          const saved = prior.campaignReceipt;
+          if (!saved) return { ...current, scalesGranted: 1 }; // A receipt from the original scale-only rules.
+          const victory = woodsReceipt(saved.reward, saved.pending);
+          return { ...current, victory, ...(victory.leafwing ? { reward: 'leafwing' as const } : {}) };
+        }
       }
       if (stage > current.openingCleared + 1) fail(409, 'ENCOUNTER_LOCKED', 'Clear the previous encounter first.');
       if (!battleId) fail(400,'START_REQUIRED','Start the encounter before submitting moves.');
-      const start = await tx.battleStart.findFirst({where:{id:battleId, profileId:profile.id, stage, rules:1}});
+      const start = await tx.battleStart.findFirst({where:{id:battleId, profileId:profile.id, stage, rules:{in:[1, EQUIPMENT_BATTLE_RULES]}}});
       if (!start) fail(409,'INVALID_START','Start the encounter again.');
+      // Version 1 snapshots only contain stats. The presence of equipmentSet
+      // in a version 2 build opts that pet into the new rules.
       const {team, builds, seed} = start.team as unknown as BattleSnapshot;
-      if (!team.length || !winsOpening(stage, team, moves, builds, seed)) fail(400, 'INVALID_VICTORY', 'The submitted moves did not win this encounter.');
-      await grantVictoryScale(tx, profile.id, battleId, stage);
-      if (stage <= current.openingCleared) return { ...current, scalesGranted: 1 };
+      const battle = team.length ? replayOpeningVictory(stage, team, moves, builds, seed) : undefined;
+      if (!battle) fail(400, 'INVALID_VICTORY', 'The submitted moves did not win this encounter.');
       const earnsLeafwing = stage === 1 && !current.pets.some(pet => pet.species === 'leafwing');
       if (stage === 1) await grantPet(tx, profile.id, 'leafwing');
-      await tx.playerProfile.update({ where: { id: profile.id }, data: { openingCleared: stage } });
+      if (stage > current.openingCleared)
+        await tx.playerProfile.update({ where: { id: profile.id }, data: { openingCleared: stage } });
+      const victory = await recordWoodsVictory(tx, profile.id, battleId, stage, victoryStars(battle), earnsLeafwing);
       const updated = await roster(tx, profile.id);
-      return earnsLeafwing && updated.pets.some(pet => pet.species === 'leafwing')
-        ? { ...updated, reward: 'leafwing', scalesGranted: 1 }
-        : { ...updated, scalesGranted: 1 };
+      return { ...updated, victory, ...(victory.leafwing ? { reward: 'leafwing' as const } : {}) };
     });
+  }
+
+  @Post('opening/claim-pending') @HttpCode(200)
+  @ApiContract('Collect saved campaign items after making bag space', { session: true, body: object({}), response: campaignClaimSchema })
+  claimOpeningRewards(@Req() req: AuthenticatedRequest) {
+    const profile = publicUser(req.auth.user).player;
+    if (!profile) fail(403, 'PROFILE_REQUIRED', 'Create your player first.');
+    return this.db.$transaction(async tx => {
+      await lockProfile(tx, profile.id);
+      const claimed = await claimWoodsRewards(tx, profile.id);
+      const pending = await tx.campaignRewardReceipt.count({ where: { profileId: profile.id, pending: { isEmpty: false } } });
+      return { claimed, pending };
+    }, { timeout: 15000 });
   }
 
   @Post('onboarding') @HttpCode(200)

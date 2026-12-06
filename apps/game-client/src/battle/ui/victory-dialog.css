@@ -16,6 +16,16 @@
   background: rgb(0 0 0 / 66%);
 }
 
+.b-victory-rewards:not(:empty) {
+  margin: 8px 0;
+  padding: 5px;
+  border: 1px solid #c7a165;
+  border-radius: 10px;
+  background: #f7e7bf;
+  color: #4c331a;
+  font-size: .86rem;
+}
+
 .b-victory-banner {
   position: relative;
   display: grid;
@@ -188,7 +198,7 @@
   display: none;
 }
 
-.b-victory-message:not(:empty) + .b-victory-actions:not(:empty) {
+.b-victory-message:not(:empty) ~ .b-victory-actions:not(:empty) {
   margin-top: 10px;
 }
 
@@ -253,6 +263,10 @@
 }
 
 @media (max-width: 420px) {
+  .b-victory-actions:has(a:nth-child(4)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .b-victory-actions :is(a, button) { font-size: 13px; }
   .b-victory-actions a:first-child:not(.b-victory-primary) { flex-grow: 1.15; }
   .b-victory-actions a:first-child svg { display: none; }

@@ -144,10 +144,14 @@ function renderLanding(): void {
       : "create-player";
     const gameUrl = new URL(location.href);
     const requestedRealm = gameUrl.searchParams.get("realm");
+    const openShrine = gameUrl.searchParams.get("summon") === "1";
     gameUrl.pathname = "/" + destination;
     gameUrl.search = "";
     if (destination === "campaign" && requestedRealm) {
       gameUrl.searchParams.set("realm", requestedRealm);
+    }
+    if (destination === "home" && openShrine) {
+      gameUrl.searchParams.set("summon", "1");
     }
     history.replaceState(null, "", gameUrl);
     game.mount(identity, () =>
@@ -165,6 +169,7 @@ function renderLanding(): void {
           if (economy) homeData.economy = economy;
         },
         account: openAccount,
+        refreshSession,
         signOut,
         create: async (name, avatar) => {
           if (mutationPending) return;

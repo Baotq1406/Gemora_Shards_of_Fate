@@ -1,12 +1,12 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, Inject, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiQuery, ApiTags } from '@nestjs/swagger';
-import { isPetSpecies } from '@gemora/game-core/catalog';
+import { shopOffers } from '@gemora/game-core/shop';
 import { ApiContract, economySchema, object } from '../api/api-contracts.js';
 import { AuthSecurity } from '../auth/auth.security.js';
 import { SessionGuard, type AuthenticatedRequest } from '../auth/session.guard.js';
 import { objectInput } from '../auth/auth.validation.js';
 import { PrismaService } from '../database/prisma.service.js';
-import { claimCheckIn, claimMail, dismantle, enhance, exchange, exchangeOffers, hasMailUpdates, history, inbox, summon } from './economy.js';
+import { claimCheckIn, claimMail, dismantle, enhance, exchange, hasMailUpdates, history, inbox, summon, summonHistory } from './economy.js';
 
 const uuid = { type: 'string', format: 'uuid' } as const;
 const str = { type: 'string' } as const;
@@ -16,7 +16,8 @@ const asset = { currencyCode: nullableCode, itemCode: nullableCode, species: nul
 const entry = object({ ...asset, delta: int });
 const pull = object({ position: int, bannerVersion: str, species: { ...str, nullable: true }, itemCode: { ...str, nullable: true }, stars: int, duplicate: { type: 'boolean' }, shardsGranted: int });
 const date = { ...str, format: 'date-time' };
-const receipt = object({ id: uuid, kind: str, createdAt: date, entries: { type: 'array', items: entry }, pulls: { type: 'array', items: pull } });
+const batch = { id: uuid, createdAt: date, pulls: { type: 'array', items: pull } } as const;
+const receipt = object({ ...batch, kind: str, entries: { type: 'array', items: entry } });
 const mail = object({ id: uuid, subject: str, createdAt: date, expiresAt: { ...date, nullable: true }, readAt: { ...date, nullable: true }, claimedAt: { ...date, nullable: true }, attachments: {
   type: 'array', items: object({ ...asset, quantity: int }),
 } });
@@ -47,13 +48,25 @@ export class EconomyController {
   }
 
   @Post('summon') @HttpCode(200)
-  @ApiContract('Summon from the Prism Shrine', { ...session, body: object({ requestKey: uuid, count: { ...int, enum: [1, 10] } }), response: receipt })
+  @ApiContract('Summon from the Prism Shrine', { ...session, body: object({
+    requestKey: uuid, count: { ...int, enum: [1, 10] }, payment: { ...str, enum: ['eggs', 'tickets'], default: 'eggs' },
+  }, ['requestKey', 'count']), response: receipt })
   draw(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
     const id = profile(req);
-    const { requestKey, count } = objectInput(body, ['requestKey', 'count']);
+    const { requestKey, count, payment = 'eggs' } = objectInput(body, ['requestKey', 'count', 'payment']);
     if (count !== 1 && count !== 10) throw new BadRequestException('Choose 1 or 10 pulls.');
+    if (payment !== 'eggs' && payment !== 'tickets') throw new BadRequestException('Choose a summon payment.');
     const key = uuidInput(requestKey);
-    return this.db.$transaction(tx => summon(tx, id, key, count), { timeout: 15000 });
+    return this.db.$transaction(tx => summon(tx, id, key, count, payment), { timeout: 15000 });
+  }
+
+  @Get('summon/history')
+  @ApiQuery({ name: 'after', required: false, description: 'Use the nextCursor returned by the previous page.' })
+  @ApiContract('List the player’s saved summon batches', { ...session, response: object({
+    batches: { type: 'array', items: object(batch) }, nextCursor: { ...uuid, nullable: true },
+  }) })
+  draws(@Req() req: AuthenticatedRequest, @Query('after') after?: string) {
+    return summonHistory(this.db, profile(req), after === undefined ? undefined : uuidInput(after));
   }
 
   @Post('forge/enhance') @HttpCode(200)
@@ -74,20 +87,20 @@ export class EconomyController {
   }
 
   @Get('exchange')
-  @ApiContract('List Shard Exchange offers', { ...session, response: { type: 'array', items: object({ species: str, price: int }) } })
+  @ApiContract('List shop offers', { ...session, response: { type: 'array', items: object({ code: str, price: int, amount: int, group: str }) } })
   offers(@Req() req: AuthenticatedRequest) {
     profile(req);
-    return exchangeOffers;
+    return shopOffers.map(({ code, price, amount, group }) => ({ code, price, amount, group }));
   }
 
   @Post('exchange') @HttpCode(200)
-  @ApiContract('Exchange Memory Shards for a pet', { ...session, body: object({ requestKey: uuid, species: str }), response: receipt })
+  @ApiContract('Buy a shop bundle with gold or Dragon Seals', { ...session, body: object({ requestKey: uuid, itemCode: str, quantity: int }), response: receipt })
   trade(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
     const id = profile(req);
-    const { requestKey, species } = objectInput(body, ['requestKey', 'species']);
-    if (typeof species !== 'string' || !isPetSpecies(species)) throw new BadRequestException('Unknown species.');
+    const { requestKey, itemCode, quantity } = objectInput(body, ['requestKey', 'itemCode', 'quantity']);
+    if (typeof itemCode !== 'string' || typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1 || quantity > 99) throw new BadRequestException('Invalid shop selection.');
     const key = uuidInput(requestKey);
-    return this.db.$transaction(tx => exchange(tx, id, key, species));
+    return this.db.$transaction(tx => exchange(tx, id, key, itemCode, quantity));
   }
 
   @Post('mail/:mailId/claim') @HttpCode(200)

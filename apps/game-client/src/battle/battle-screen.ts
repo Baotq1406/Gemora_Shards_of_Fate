@@ -38,7 +38,10 @@ import {
   createStoryBattle,
   type StoryEncounter,
   type OpeningMove,
+  victoryStars,
+  type WoodsReceipt,
 } from "@gemora/game-core/opening";
+import { winWoodsPreview } from "../campaign/woods-demo";
 import { players } from "../api/players";
 import { errorMessage } from "../api/http";
 import { renderPracticeHud, settingsMarkup } from "./ui/practice-ui";
@@ -463,6 +466,12 @@ export function startBattleScreen(opening?: {
         hpPercent: Number(data.get("hp")) as PracticeOptions["hpPercent"],
         mana: Number(data.get("mana")) as PracticeOptions["mana"],
         switchCooldown: options.switchCooldown,
+        equipmentSets: Object.fromEntries(
+          [...data].flatMap(([key, value]) =>
+            key.startsWith("set-") && value ? [[key.slice(4), value]] : [],
+          ),
+        ),
+        sparring: data.get("sparring") === "on",
       };
       dialog.close();
       const setup = data.get("drill");
@@ -750,12 +759,16 @@ export function startBattleScreen(opening?: {
     // Announce the same earned rewards even if the player skips their animations.
     const summary = outcome.frames.flatMap((frame) =>
       frame.stage === "action"
-        ? [frame.effects[0].text]
-        : state.practice && frame.stage === "ready"
+        ? frame.effects.map((effect) => effect.text)
+        : frame.stage === "enemy" || frame.stage === "skill"
           ? frame.effects
-              .filter((effect) => effect.kind === "expire")
+              .filter((effect) => effect.equipmentSet)
               .map((effect) => effect.text)
-          : [],
+          : state.practice && frame.stage === "ready"
+            ? frame.effects
+                .filter((effect) => effect.kind === "expire")
+                .map((effect) => effect.text)
+            : [],
     );
     const present = createBattlePresenter(
       {
@@ -826,7 +839,7 @@ export function startBattleScreen(opening?: {
             : "Your turn · match tiles, use skills or switch pets.",
       );
     else if (opening && state.status === "won") {
-      victory?.show(3, motion);
+      victory?.show(victoryStars(state), motion);
       await saveVictory();
     } else
       say(
@@ -835,7 +848,7 @@ export function startBattleScreen(opening?: {
           : "Battle ended. Reset to try again.",
       );
   }
-  let demoScaleGranted = false;
+  let demoVictory: WoodsReceipt | undefined;
   async function saveVictory() {
     if (!opening || !encounter || !victory || turns.busy) return;
     const next = OPENING[opening.stage];
@@ -846,12 +859,26 @@ export function startBattleScreen(opening?: {
     // Re-enter through the start route so a replay gets a fresh battle ticket.
     const retryUrl = `${location.pathname}${location.search}${location.hash}`;
     if (opening.demo) {
-      if (!demoScaleGranted) {
-        demoScaleGranted = true;
-        const { demoEquipment } = await import("../team/pet-equipment");
-        demoEquipment().grantScale();
+      if (!demoVictory) {
+        demoVictory = winWoodsPreview(opening.stage, victoryStars(state));
+        const [{ demoEquipment }, { grantPreviewBerries }] = await Promise.all([
+          import("../team/pet-equipment"),
+          import("../team/pet-growth-preview"),
+        ]);
+        const gear = demoEquipment();
+        for (const prize of demoVictory.prizes) {
+          if (prize.kind === "stone") gear.addStones(prize.quantity);
+          if (prize.kind === "scale") gear.grantScale();
+          if (prize.kind === "berry") grantPreviewBerries(prize.quantity);
+        }
       }
-      victory.ready(returnUrl, retryUrl, nextUrl, "+1 Wild Drake Scale");
+      victory.ready(
+        returnUrl,
+        retryUrl,
+        nextUrl,
+        demoVictory,
+        "/?preview=home&summon=1",
+      );
       return;
     }
     const ticket = turns.begin("saving");
@@ -868,14 +895,18 @@ export function startBattleScreen(opening?: {
         returnUrl,
         retryUrl,
         roster.openingCleared >= opening.stage ? nextUrl : undefined,
-        [
-          roster.reward === "leafwing"
-            ? "Leafwing joined your collection!"
-            : "",
-          roster.scalesGranted ? "+1 Wild Drake Scale" : "",
-        ]
-          .filter(Boolean)
-          .join(" · "),
+        roster.victory,
+        "/home?summon=1",
+        roster.victory
+          ? ""
+          : [
+              roster.reward === "leafwing"
+                ? "Leafwing joined your collection!"
+                : "",
+              roster.scalesGranted ? "+1 Wild Drake Scale" : "",
+            ]
+              .filter(Boolean)
+              .join(" · "),
       );
     } catch (error) {
       if (!ticket.aborted)

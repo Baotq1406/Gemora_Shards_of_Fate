@@ -55,6 +55,7 @@ model PlayerProfile {
   openingCleared        Int       @default(0)
   equipment             OwnedEquipment[]
   battleStarts          BattleStart[]
+  campaignProgress      CampaignStageProgress[]
   pets                  OwnedPet[]
   grants                PlayerGrant[]
   wallets               PlayerWallet[]
@@ -77,6 +78,8 @@ model OwnedPet {
   equipment OwnedEquipment[]
   profileId String @db.Uuid
   species String @db.VarChar(32)
+  exp Int @default(0)
+  levelCap Int @default(30)
   level Int @default(1)
   slot Int?
   profile PlayerProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
@@ -124,6 +127,8 @@ enum EconomyKind {
   DISMANTLE
   ENHANCE
   PVE_REWARD
+  PET_FEED
+  PET_ASCEND
 }
 
 model PlayerWallet {
@@ -164,6 +169,7 @@ model EconomyTransaction {
   pulls      SummonPull[]
   dailyClaim DailyClaim?
   mail       PlayerMail?
+  campaignReceipt CampaignRewardReceipt?
   @@unique([profileId, kind, requestKey])
   @@unique([profileId, id])
   @@index([profileId, createdAt, id])
@@ -248,6 +254,14 @@ model MailAttachment {
   @@id([mailId, position])
 }
 
+model EquipmentSet {
+  code String @id @db.VarChar(32)
+  name String @db.VarChar(80)
+  stars Int @db.SmallInt
+  effectKey String? @db.VarChar(32)
+  pieces EquipmentDefinition[]
+}
+
 model EquipmentDefinition {
   itemCode String @id @db.VarChar(32)
   atkFlat Int @default(0)
@@ -256,9 +270,13 @@ model EquipmentDefinition {
   critRateBp Int @default(0)
   critDamageBp Int @default(0)
   dodgeRateBp Int @default(0)
+  setCode String? @db.VarChar(32)
+  pieceType String? @db.VarChar(8)
+  set EquipmentSet? @relation(fields: [setCode], references: [code], onDelete: Restrict)
   item ItemDefinition @relation(fields: [itemCode], references: [code], onDelete: Restrict)
   copies OwnedEquipment[]
   pulls SummonPull[]
+  @@unique([setCode, pieceType])
 }
 
 model OwnedEquipment {
@@ -283,4 +301,26 @@ model BattleStart {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   profile PlayerProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
   @@index([profileId, createdAt])
+}
+
+model CampaignStageProgress {
+  profileId    String        @db.Uuid
+  realm        String        @db.VarChar(24)
+  stage        Int           @db.SmallInt
+  bestStars    Int           @db.SmallInt
+  rewardedStars Int          @db.SmallInt
+  profile      PlayerProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@id([profileId, realm, stage])
+}
+
+model CampaignRewardReceipt {
+  transactionId String             @id @db.Uuid
+  profileId     String             @db.Uuid
+  rewardVersion Int                @db.SmallInt
+  reward        Json
+  pending       Int[]              @default([])
+  transaction   EconomyTransaction @relation(fields: [profileId, transactionId], references: [profileId, id], onDelete: Cascade)
+
+  @@unique([profileId, transactionId])
 }

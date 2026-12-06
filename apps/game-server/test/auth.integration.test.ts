@@ -92,7 +92,7 @@ test('daily gift, summons, mailbox and exchange are atomic across sessions', asy
   }
   const draw = { requestKey: randomUUID(), count: 10 };
   assert.equal((await post(a, 'summon', draw)).status, 409);
-  const exchangeBody = { requestKey: randomUUID(), species: 'duskfox' };
+  const exchangeBody = { requestKey: randomUUID(), itemCode: 'PET_EXP_BERRY_MEDIUM', quantity: 2 };
   assert.equal((await post(a, 'exchange', exchangeBody)).status, 409);
   assert.equal(await db.ownedPet.count({ where: { profileId, species: 'duskfox' } }), 0);
   const mail = await db.playerMail.create({ data: { profileId, subject: 'Economy test', sourceKey: 'fixture',
@@ -109,7 +109,7 @@ test('daily gift, summons, mailbox and exchange are atomic across sessions', asy
   const firstTrade = await post(a, 'exchange', exchangeBody);
   assert.equal(firstTrade.status, 200);
   assert.deepEqual(await firstTrade.json(), await (await post(b, 'exchange', exchangeBody)).json());
-  assert.equal((await post(a, 'exchange', {...exchangeBody, species:'frostshell'})).status, 409);
+  assert.equal((await post(a, 'exchange', {...exchangeBody, quantity:1})).status, 409);
   // Make both guarantees due and both possible five-star results duplicates.
   await db.ownedPet.createMany({ data: ['auralis','noctyra'].map(species => ({ profileId, species, level: 4 })) });
   await db.playerBannerState.create({ data: { profileId, bannerPool: 'prism-shrine', pullsSince5:49, pullsSince4Plus:9, legacyFiveGuarantee:true } });
@@ -121,6 +121,15 @@ test('daily gift, summons, mailbox and exchange are atomic across sessions', asy
   assert.equal((await post(a, 'summon', { ...draw, count: 1 })).status, 409);
   const single = await Promise.all([a,b].map(browser => post(browser, 'summon', { requestKey: randomUUID(), count: 1 })));
   assert.deepEqual(single.map(r=>r.status).sort(), [200,409]);
+  const historyPath = base + 'economy/summon/history';
+  const singleId = (await single.find(response => response.ok)!.json()).id;
+  const saved = await (await b.request(historyPath)).json();
+  assert.deepEqual(saved.batches.map((batch: {id: string}) => batch.id), [singleId, result[0].id]);
+  assert.deepEqual(saved.batches[1].pulls, pulls);
+  assert.equal(saved.nextCursor, null);
+  assert.deepEqual(await (await outsider.request(historyPath)).json(), {batches: [], nextCursor: null});
+  assert.deepEqual((await (await a.request(historyPath + '?after=' + singleId)).json()).batches, saved.batches.slice(1));
+  assert.equal((await a.request(historyPath + '?after=invalid')).status, 400);
   const home = await (await a.request(base + 'home')).json();
   assert.deepEqual(home.economy.balances, { GOLD: 100 }); assert.equal(home.economy.checkIn.canClaim, false);
   assert.equal(home.roster.pets.find((pet:{species:string})=>pet.species===pulls[0].species).level, 4);
@@ -183,7 +192,7 @@ test('starter grant survives simultaneous requests and legacy backfill preserves
   const id = (await results[0]!.json()).user.player.id;
   const read = async (client: Browser) => (await (await client.request('/../players/me/home')).json()).roster;
   const owned = await read(a);
-  assert.deepEqual(owned.pets, [{ species:'gem', name:'Gem', element:'normal', level:1, slot:1 }]);
+  assert.deepEqual(owned.pets, [{ species:'gem', name:'Gem', element:'normal', level:1, exp:0, levelCap:30, slot:1 }]);
   assert.equal((await a.request('/../players/me/opening/complete','POST',{stage:2,moves:[]})).status, 409);
   assert.equal((await a.request('/../players/me/opening/complete','POST',{stage:1,moves:[]})).status, 400);
   await db.$transaction([

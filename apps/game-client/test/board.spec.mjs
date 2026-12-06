@@ -533,7 +533,7 @@ test("pet switch recalls/deploys, updates skill and retains each pet's HP/mana",
   await expect(page.locator('[data-mana="1"]')).toContainText("50/100");
   await page.locator('[data-skill="1"]').click();
   await settle(page);
-  await expect(page.locator('[data-hp="1"]')).toContainText("696 / 800");
+  await expect(page.locator('[data-hp="1"]')).toContainText("922 / 1,060");
   await page.locator('[data-actor="2"]').click();
   await settle(page);
   await expect(page.locator("#b-skills")).toContainText("Leaf Ward");
@@ -722,9 +722,9 @@ test("formation validation and reset preserve single-pet setup; practice remains
   await expect(page.locator("[data-actor]")).toHaveCount(1);
   await page.locator('[data-skill="0"]').click();
   await settle(page);
-  await expect(page.locator('[data-hp="0"]')).toContainText("496 / 800");
+  await expect(page.locator('[data-hp="0"]')).toContainText("657 / 1,060");
   await page.locator("[data-reset]").click();
-  await expect(page.locator('[data-hp="0"]')).toContainText("400 / 800");
+  await expect(page.locator('[data-hp="0"]')).toContainText("530 / 1,060");
   await expect(page.locator('[data-mana="0"]')).toContainText("100/100");
 });
 

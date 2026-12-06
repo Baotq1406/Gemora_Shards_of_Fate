@@ -1,0 +1,62 @@
+.campaign-rewards {
+  margin: 12px 0;
+  padding: 9px 11px;
+  border: 1px solid #bd9859;
+  border-radius: 12px;
+  background: #fff5d8;
+  color: #48321c;
+  font-size: .86rem;
+}
+
+.campaign-reward-row,
+.campaign-star-rewards {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.campaign-reward-row > span,
+.campaign-star-rewards li,
+.campaign-rewards summary,
+.campaign-earned-chest summary {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.campaign-prize-icon { object-fit: contain; flex: none; }
+.campaign-star-rewards { margin: 5px 0; padding: 0; list-style: none; }
+.campaign-star-rewards li { padding: 2px 5px; border-radius: 8px; background: #efd7a3; }
+.campaign-star-rewards li[data-claimed="true"] { background: #dbe5bc; color: #26451e; }
+.campaign-best { text-align: center; font-weight: 800; color: #654318; }
+.campaign-rewards details { margin-top: 5px; border-top: 1px solid #d8b983; }
+.campaign-rewards details p { margin: 0 0 6px; }
+.campaign-rewards summary,
+.campaign-earned-chest summary { cursor: pointer; min-height: 38px; }
+.campaign-earned-chest summary { justify-content: center; }
+.campaign-chest { position: relative; display: inline-flex; flex: none; width: 42px; height: 42px; }
+.campaign-chest img:first-child { width: 100%; height: 100%; object-fit: contain; }
+.campaign-chest[data-chest="forest"] img:first-child { filter: hue-rotate(35deg); }
+.campaign-chest img:last-child { position: absolute; width: 16px; height: 16px; object-fit: contain; bottom: 5px; right: 0; }
+.campaign-earned-chest[open] summary { font-weight: 800; }
+.campaign-earned-chest[open] .campaign-reward-row { padding-bottom: 4px; }
+.d-pending-rewards {
+  position: absolute;
+  z-index: 3;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: max(14px, env(safe-area-inset-left));
+  color: #43311d;
+}
+.d-pending-rewards > p:not(:empty) {
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  width: min(230px, 70vw);
+  margin: 0 0 6px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: #fff3d6;
+  font-size: .85rem;
+}
+.d-pending-rewards button[hidden] { display: none; }

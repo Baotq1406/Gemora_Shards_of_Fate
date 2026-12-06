@@ -4,6 +4,8 @@ import {
   SPECIES_SKILLS,
   type Battle,
   SPECIES,
+  equipmentEffects,
+  equipmentSets,
   ELEMENTS,
   matchupText,
   type Element as PetElement,
@@ -22,6 +24,50 @@ const elementBadge = (element: PetElement) =>
   `<span class="b-pet-element" data-element="${element}">${elementName(element)}</span>`;
 const meter = (value: number, max: number, cls: string) =>
   `<span class="b-meter ${cls}"><i style="width:${Math.max(0, Math.min(100, (value / max) * 100))}%"></i></span>`;
+
+function equipmentDetails(state: Battle) {
+  const pet = state.heroes[state.actor];
+  const worn = pet.equipmentSet;
+  if (!worn) return "";
+  const set = equipmentSets.find((entry) => entry.effect === worn)!;
+  const timer =
+    pet.sunforgeUntil !== undefined
+      ? " · Next Sword attack primed"
+      : (pet.wardenReadyTurn ?? 0) > state.turn
+        ? ` · Ready in ${pet.wardenReadyTurn! - state.turn} turns`
+        : "";
+  const metrics = state.practice?.metrics.equipment;
+  const totals = metrics
+    ? Object.entries({
+        "Extra damage": metrics.damage,
+        "Damage prevented": metrics.prevented,
+        "HP restored": metrics.healing,
+        "Shield granted": metrics.shield,
+        "Mana granted": metrics.mana,
+      })
+        .filter(([, value]) => value > 0)
+        .map(([label, value]) => `<span>${label} ${value}</span>`)
+        .join("")
+    : "";
+  return `<b data-battle-set title="${equipmentEffects[worn].description}">${set.name}${timer}</b>${totals}`;
+}
+
+function practiceEquipmentMarkup(options: PracticeOptions) {
+  return `<details class="b-practice-equipment"><summary>Try an equipment set</summary>
+    <div class="b-settings-grid">${(Object.keys(PETS) as Species[])
+      .map(
+        (species) =>
+          `<label>${SPECIES[species].name}<select name="set-${species}"><option value="">No set</option>${equipmentSets
+            .map(
+              (set) =>
+                `<option value="${set.code}" ${options.equipmentSets?.[species] === set.code ? "selected" : ""}>${set.name} · ${set.stars}★</option>`,
+            )
+            .join("")}</select></label>`,
+      )
+      .join("")}</div>
+    <label class="b-settings-rule"><input name="sparring" type="checkbox" ${options.sparring ? "checked" : ""}>Sparring targets can attack and be defeated</label>
+  </details>`;
+}
 
 /** Core emits complete snapshots for each fall. Keep mounted HUD controls and images
  * through those frames when their displayed values are identical. Weak keys follow
@@ -109,7 +155,7 @@ export function renderPracticeHud(
         `data-mana="${state.actor}"`,
       ),
     ],
-    `<span>${pet.role}</span><span>HP ${num(hero.hp)} / ${num(hero.maxHp)}</span><span>MP ${hero.mana}/100</span><span>ATK ${hero.atk}</span>${hero.persistentGuard ? `<span>Persistent shield: ${hero.persistentGuard}</span>` : ""}${hero.nextAttackMultiplier ? `<span data-next-attack>Next attack +${Math.round((hero.nextAttackMultiplier - 1) * 100)}%</span>` : ""}${state.story ? `<span>SPD ${hero.speed} · Crit ${hero.critRateBp / 100}% · Crit DMG ${hero.critDamageBp / 100}% · Dodge ${hero.dodgeRateBp / 100}%</span>` : ""}`,
+    `<span>${pet.role}</span><span>HP ${num(hero.hp)} / ${num(hero.maxHp)}</span><span>MP ${hero.mana}/100</span><span>ATK ${hero.atk}</span>${equipmentDetails(state)}${hero.persistentGuard ? `<span>Persistent shield: ${hero.persistentGuard}</span>` : ""}${hero.nextAttackMultiplier ? `<span data-next-attack>Next attack +${Math.round((hero.nextAttackMultiplier - 1) * 100)}%</span>` : ""}${state.story ? `<span>SPD ${hero.speed} · Crit ${hero.critRateBp / 100}% · Crit DMG ${hero.critDamageBp / 100}% · Dodge ${hero.dodgeRateBp / 100}%</span>` : ""}`,
     shieldValue(hero.guard, `data-guard="${state.actor}"`),
   );
   renderStatCard(
@@ -124,7 +170,7 @@ export function renderPracticeHud(
           : hp(enemy.hp, enemy.maxHp),
       ),
     ],
-    `<span>${enemy.element}</span><span>${hpLabel}</span><span>DEF ${enemy.def}</span>${state.story ? `<span>SPD ${enemy.speed} · MP ${enemy.mana ?? 0} · Rage ${enemy.rage ?? 0}</span>` : ""}<span>${isPractice ? "Never attacks" : `ATK ${enemy.atk}`}</span>${enemy.pattern ? `<span>${enemyIntent(enemy, state.turn)}${enemy.guard ? ` · ${enemy.guard} shield` : ""}</span>` : ""}<b data-matchup>${matchup}${incoming}</b>`,
+    `<span>${enemy.element}</span><span>${hpLabel}</span><span>DEF ${enemy.def}</span>${state.story ? `<span>SPD ${enemy.speed} · MP ${enemy.mana ?? 0} · Rage ${enemy.rage ?? 0}</span>` : ""}<span>${enemy.immortal ? "Never attacks" : `ATK ${enemy.atk}`}</span>${enemy.pattern ? `<span>${enemyIntent(enemy, state.turn)}${enemy.guard ? ` · ${enemy.guard} shield` : ""}</span>` : ""}<b data-matchup>${matchup}${incoming}</b>`,
     enemy.guard ? shieldValue(enemy.guard, "data-target-guard") : "",
   );
   const stage = root.querySelector<HTMLElement>("#b-pet-stage")!;
@@ -141,7 +187,7 @@ export function renderPracticeHud(
   const dummyKey = `${enemySprite ?? options.tier}-${state.enemies.length}`;
   if (dummyStage.dataset.setup !== dummyKey) {
     dummyStage.dataset.setup = dummyKey;
-    dummyStage.innerHTML = `<div class="b-fighter-tag b-target-tag">${isPractice ? "TRAINING TARGET" : "OPPONENT"}</div><div class="b-dummy-group" data-count="${state.enemies.length}">${state.enemies.map((e, i) => `<button class="b-dummy" data-target="${i}" aria-label="Target ${e.name}"><span class="b-target-arrow">▼</span><span class="b-ground-shadow"></span><img src="${enemySprite ?? "/art/training/dummy-v1.webp"}" width="640" height="640" alt="${e.name}">${atlas ? `<span aria-hidden="true" class="b-enemy-clip" data-enemy-atlas="${atlas}"></span>` : ""}<span class="b-dummy-index">${i + 1}</span></button>`).join("")}</div><div class="b-fighter-name">${isPractice ? tier.name : enemy.name}<small>${isPractice ? "Infinite HP" : enemy.element.toUpperCase()}</small></div>`;
+    dummyStage.innerHTML = `<div class="b-fighter-tag b-target-tag">${isPractice ? "TRAINING TARGET" : "OPPONENT"}</div><div class="b-dummy-group" data-count="${state.enemies.length}">${state.enemies.map((e, i) => `<button class="b-dummy" data-target="${i}" aria-label="Target ${e.name}"><span class="b-target-arrow">▼</span><span class="b-ground-shadow"></span><img src="${enemySprite ?? "/art/training/dummy-v1.webp"}" width="640" height="640" alt="${e.name}">${atlas ? `<span aria-hidden="true" class="b-enemy-clip" data-enemy-atlas="${atlas}"></span>` : ""}<span class="b-dummy-index">${i + 1}</span></button>`).join("")}</div><div class="b-fighter-name">${isPractice ? tier.name : enemy.name}<small>${enemy.immortal ? "Infinite HP" : enemy.element.toUpperCase()}</small></div>`;
   }
   dummyStage
     .querySelectorAll<HTMLButtonElement>("[data-target]")
@@ -255,5 +301,5 @@ export function settingsMarkup(options: PracticeOptions): string {
     )
     .join(
       "",
-    )}</select></label><label>Target element<select name="targetElement">${ELEMENTS.map((el) => `<option value="${el}" ${el === (options.targetElement ?? "normal") ? "selected" : ""}>${el[0].toUpperCase() + el.slice(1)}</option>`).join("")}</select></label><label>Target count<select name="count">${[1, 2, 3].map((n) => `<option value="${n}" ${n === options.count ? "selected" : ""}>${n} target${n > 1 ? "s" : ""}</option>`).join("")}</select></label><label>Starting HP<select name="hp">${[50, 75, 100].map((n) => `<option value="${n}" ${n === options.hpPercent ? "selected" : ""}>${n}% HP</option>`).join("")}</select></label><label>Starting mana<select name="mana">${[0, 50, 100].map((n) => `<option value="${n}" ${n === options.mana ? "selected" : ""}>${n} / 100</option>`).join("")}</select></label></div><label class="b-settings-rule"><input type="checkbox" data-settings-cooldown ${options.switchCooldown ? "checked" : ""}>Switch cooldown (3 turns)</label><p class="b-config-notice">Dummies are immortal and never attack. Apply starts a new session. Changes to the switch cooldown take effect immediately.</p><p id="b-form-error" role="alert"></p><div class="b-dialog-actions"><button type="button" class="b-button" data-close>Cancel</button><button type="submit" class="b-button b-primary">Apply & train</button></div></form>`;
+    )}</select></label><label>Target element<select name="targetElement">${ELEMENTS.map((el) => `<option value="${el}" ${el === (options.targetElement ?? "normal") ? "selected" : ""}>${el[0].toUpperCase() + el.slice(1)}</option>`).join("")}</select></label><label>Target count<select name="count">${[1, 2, 3].map((n) => `<option value="${n}" ${n === options.count ? "selected" : ""}>${n} target${n > 1 ? "s" : ""}</option>`).join("")}</select></label><label>Starting HP<select name="hp">${[50, 75, 100].map((n) => `<option value="${n}" ${n === options.hpPercent ? "selected" : ""}>${n}% HP</option>`).join("")}</select></label><label>Starting mana<select name="mana">${[0, 50, 100].map((n) => `<option value="${n}" ${n === options.mana ? "selected" : ""}>${n} / 100</option>`).join("")}</select></label></div>${practiceEquipmentMarkup(options)}<label class="b-settings-rule"><input type="checkbox" data-settings-cooldown ${options.switchCooldown ? "checked" : ""}>Switch cooldown (3 turns)</label><p class="b-config-notice">Standard dummies are immortal. Apply starts a new session. Changes to the switch cooldown take effect immediately.</p><p id="b-form-error" role="alert"></p><div class="b-dialog-actions"><button type="button" class="b-button" data-close>Cancel</button><button type="submit" class="b-button b-primary">Apply & train</button></div></form>`;
 }

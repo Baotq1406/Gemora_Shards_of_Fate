@@ -1,21 +1,37 @@
 import {
   SPECIES,
   enhancedBonus,
+  equipmentCatalog,
+  equipmentDefinition,
+  equipmentEffects,
+  equipmentSetProgress,
   type CombatStats,
   type Species,
-  type EquipmentBonus,
 } from "@gemora/game-core";
 import type { GearItem } from "../api/players";
 
-import { upgradeRecipe, shrineEquipment } from "@gemora/game-core/economy";
+import { bagCapacity, upgradeRecipe } from "@gemora/game-core/economy";
 
-// Demo saves use display names, while the server uses uppercase item codes.
-const shrineCodes = new Set<string>(Object.values(shrineEquipment).flat());
 export function equipmentIcon(itemCode?: string) {
-  const code = itemCode?.toUpperCase().replace(/ /g, "_");
-  if (!code || !shrineCodes.has(code)) return "";
-  const asset = code.toLowerCase().replace(/_/g, "-");
+  const definition = itemCode && equipmentDefinition(itemCode);
+  if (!definition) return "";
+  const asset = definition.code.toLowerCase().replace(/_/g, "-");
   return `<img class="gear-icon" src="/art/items/${asset}.webp" alt="">`;
+}
+
+export function equipmentOnPet(items: GearItem[], species: Species) {
+  return equipmentSetProgress(
+    items
+      .filter((item) => item.equippedSpecies === species)
+      .map((item) => item.itemCode),
+  );
+}
+
+export function setInfo(itemCode: string) {
+  const set = equipmentDefinition(itemCode)?.set;
+  return set
+    ? `${set.name} · ${set.effect ? equipmentEffects[set.effect].description : "Stats only"}`
+    : "";
 }
 
 export function bonusText(x: GearItem) {
@@ -40,6 +56,7 @@ export interface EquipmentStore {
   addRewards(codes: string[]): void;
   stones(): number;
   scales(): number;
+  addStones(amount: number): void;
   grantScale(): void;
   enhance(id: string, level: number): void;
   dismantle(id: string, amount: number): void;
@@ -79,28 +96,23 @@ export function previewEquip(
 }
 
 export function demoEquipment(): EquipmentStore {
-  const bonus: EquipmentBonus = {
-    atkFlat: 0,
-    hpFlat: 0,
-    speedFlat: 0,
-    critRateBp: 0,
-    critDamageBp: 0,
-    dodgeRateBp: 0,
+  const makeCopy = (code: string, id: string): GearItem | undefined => {
+    const definition = equipmentDefinition(code);
+    if (!definition) return;
+    return {
+      id,
+      itemCode: code,
+      name: definition.name,
+      equipSlot: null,
+      equippedSpecies: null,
+      level: 0,
+      baseBonus: { ...definition.bonus },
+      bonus: { ...definition.bonus },
+    };
   };
-  const samples: [string, Partial<EquipmentBonus>][] = [
-    ["Fang Charm", { atkFlat: 20, critRateBp: 500 }],
-    ["Wind Feather", { speedFlat: 12, dodgeRateBp: 300 }],
-    ["Ruby Lens", { critDamageBp: 2500 }],
-    ["Vital Seed", { hpFlat: 160 }],
-  ];
-  let items: GearItem[] = samples.map(([name, mod], i) => ({
-    id: String(i),
-    name,
-    itemCode: name,
-    equipSlot: null,
-    equippedSpecies: null,
-    bonus: { ...bonus, ...mod },
-  }));
+  let items = ["FANG_CHARM", "WIND_FEATHER", "RUBY_LENS", "VITAL_SEED"].map(
+    (code, i) => makeCopy(code, String(i))!,
+  );
   for (const position of (
     sessionStorage.getItem("gemora.preview.gear") ?? ""
   ).split(",")) {
@@ -115,6 +127,7 @@ export function demoEquipment(): EquipmentStore {
   const key = "gemora.preview.inventory.v1";
   let stones = 0;
   let scales = 0;
+  let trialSets: string[] = [];
   // Upgrade old sessions after restoring their equipment assignments.
   const saved = sessionStorage.getItem(key);
   if (saved) {
@@ -124,18 +137,45 @@ export function demoEquipment(): EquipmentStore {
         items = state.items;
         stones = state.stones;
         scales = state.scales ?? 0;
+        if (Array.isArray(state.trialSets)) trialSets = state.trialSets;
       }
     } catch {
       /* An invalid preview save falls back to the starter set. */
     }
   }
   const persist = () =>
-    sessionStorage.setItem(key, JSON.stringify({ items, stones, scales }));
+    sessionStorage.setItem(
+      key,
+      JSON.stringify({ items, stones, scales, trialSets }),
+    );
+  // Explicit developer preview for exercising Bag, Forge and Campaign with
+  // a set before it is in the live reward pool.
+  if (import.meta.env.DEV) {
+    const trial = new URLSearchParams(location.search).get("gearSet");
+    const pieces = equipmentCatalog.filter((gear) => gear.set?.code === trial);
+    const used = items.filter((item) => !item.equippedSpecies).length;
+    if (
+      trial &&
+      pieces.length &&
+      !trialSets.includes(trial) &&
+      used + pieces.length <= bagCapacity
+    ) {
+      items.push(
+        ...pieces.map((gear) => makeCopy(gear.code, crypto.randomUUID())!),
+      );
+      trialSets.push(trial);
+      persist();
+    }
+  }
   return {
     list: async () => items,
     bagCount: () => items.filter((i) => !i.equippedSpecies).length,
     stones: () => stones,
     scales: () => scales,
+    addStones(amount) {
+      stones += amount;
+      persist();
+    },
     grantScale() {
       scales++;
       persist();
@@ -160,17 +200,8 @@ export function demoEquipment(): EquipmentStore {
     },
     addRewards(codes) {
       for (const code of codes) {
-        const sample = samples.find(
-          ([name]) => name.toUpperCase().replace(/ /g, "_") === code,
-        );
-        items.push({
-          id: crypto.randomUUID(),
-          itemCode: code,
-          name: sample?.[0] ?? "Prism Relic",
-          bonus: { ...bonus, ...(sample?.[1] ?? { atkFlat: 20, hpFlat: 160 }) },
-          equipSlot: null,
-          equippedSpecies: null,
-        });
+        const item = makeCopy(code, crypto.randomUUID());
+        if (item) items.push(item);
       }
       persist();
     },
