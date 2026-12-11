@@ -14,14 +14,55 @@ Ghép ngọc trên bàn 7×7 để tấn công, hồi máu, tạo giáp và tíc
 
 ![Rồng Gem đấu Sprout Drake với bàn Match-3 7×7 ở giữa](docs/previews/campaign/match-3-battle-desktop.webp)
 
-| Khám phá thế giới | Xây dựng đội rồng |
-| --- | --- |
-| **Sảnh chính**<br>Vào khu phiêu lưu PvE, phòng luyện tập và lò rèn. | **Hồ sơ rồng**<br>Xem chỉ số, kỹ năng và ba ô trang bị của từng rồng. |
-| [![Sảnh đảo nổi với cổng PvE, phòng tập và lò rèn](docs/previews/home/lobby-desktop.webp)](docs/previews/home/lobby-desktop.webp) | [![Hồ sơ rồng Gem với chỉ số, kỹ năng và trang bị](docs/previews/home/pet-profile-desktop.webp)](docs/previews/home/pet-profile-desktop.webp) |
-| **Whispering Woods**<br>Chọn thử thách trên bản đồ PvE đầu tiên. | **Prism Shrine**<br>Triệu hồi rồng và nhận trang bị cho đội hình. |
-| [![Bản đồ Whispering Woods với 10 thử thách](docs/previews/campaign/whispering-woods-desktop.webp)](docs/previews/campaign/whispering-woods-desktop.webp) | [![Màn hình triệu hồi Prism Shrine với rồng Leafwing](docs/previews/home/prism-shrine-desktop.webp)](docs/previews/home/prism-shrine-desktop.webp) |
+### Khám phá thế giới và thử thách PvE
 
-*Ảnh chụp từ giao diện game ở chế độ demo.*
+| Sảnh chính | Bản đồ thế giới |
+| --- | --- |
+| Vào khu phiêu lưu, Phòng tập và Lò rèn. | Xem các vùng theo hệ và chọn điểm đến. |
+| [![Sảnh chính trên đảo nổi](docs/previews/home/lobby-desktop.webp)](docs/previews/home/lobby-desktop.webp) | [![Bản đồ các đảo PvE](docs/previews/campaign/pve-world-map-desktop.webp)](docs/previews/campaign/pve-world-map-desktop.webp) |
+| **Whispering Woods**<br>Chọn một trong 10 thử thách ở vùng PvE đầu tiên. | **Boss Elderbloom**<br>Xem kẻ địch, thông tin trận đấu và phần thưởng trước khi vào trận. |
+| [![Bản đồ 10 thử thách ở Whispering Woods](docs/previews/campaign/whispering-woods-desktop.webp)](docs/previews/campaign/whispering-woods-desktop.webp) | [![Thông tin thử thách Elderbloom trên bản đồ](docs/previews/campaign/woods-boss-details-desktop.webp)](docs/previews/campaign/woods-boss-details-desktop.webp) |
+
+### Đội hình rồng và trang bị
+
+| Bộ sưu tập rồng | Hồ sơ rồng |
+| --- | --- |
+| Xem hệ, cấp độ và độ hiếm của các rồng đã sở hữu. | Xem chỉ số, kỹ năng và ba ô trang bị của từng rồng. |
+| [![Danh sách rồng đã sở hữu](docs/previews/home/pets-roster-desktop.webp)](docs/previews/home/pets-roster-desktop.webp) | [![Hồ sơ rồng Gem với chỉ số, kỹ năng và trang bị](docs/previews/home/pet-profile-desktop.webp)](docs/previews/home/pet-profile-desktop.webp) |
+| **Xếp đội hình**<br>Chọn rồng dẫn đầu và tối đa hai rồng dự bị. | **Chọn trang bị**<br>So sánh chỉ số trước khi gắn món đồ vào rồng. |
+| [![Thiết lập đội hình ba rồng](docs/previews/home/team-setup-desktop.webp)](docs/previews/home/team-setup-desktop.webp) | [![Chọn trang bị và xem thay đổi chỉ số của Gem](docs/previews/home/equipment-picker-desktop.webp)](docs/previews/home/equipment-picker-desktop.webp) |
+| **Cường hóa**<br>Xem chỉ số sau nâng cấp và nguyên liệu cần dùng tại Lò rèn. | **Rã trang bị hàng loạt**<br>Xem các món đã chọn và số Đá Cường Hóa sẽ nhận. |
+| [![Lò rèn hiển thị chi phí và chỉ số cường hóa](docs/previews/home/forge-enhance-desktop.webp)](docs/previews/home/forge-enhance-desktop.webp) | [![Xác nhận rã nhiều trang bị và xem nguyên liệu thu về](docs/previews/home/forge-dismantle-desktop.webp)](docs/previews/home/forge-dismantle-desktop.webp) |
+
+### Triệu hồi và phần thưởng
+
+| Prism Shrine | Mở trứng và rương |
+| --- | --- |
+| Triệu hồi rồng và nhận trang bị cho đội hình. | Mở từng trứng hoặc rương, hoặc bỏ qua để xem toàn bộ kết quả. |
+| [![Màn hình triệu hồi Prism Shrine với rồng Leafwing](docs/previews/home/prism-shrine-desktop.webp)](docs/previews/home/prism-shrine-desktop.webp) | [![Trứng rồng và rương trang bị chờ mở sau một lượt triệu hồi x10](docs/previews/home/summon-eggs-chests-desktop.webp)](docs/previews/home/summon-eggs-chests-desktop.webp) |
+
+**Kết quả triệu hồi ×10** hiển thị rồng, trang bị và độ hiếm của từng phần thưởng.
+
+[![Kết quả 10 lượt triệu hồi với rồng và trang bị nhiều độ hiếm](docs/previews/home/summon-results-desktop.webp)](docs/previews/home/summon-results-desktop.webp)
+
+| Cửa hàng | Điểm danh 7 ngày |
+| --- | --- |
+| Dùng Long Ấn để đổi trứng, vật phẩm tăng kinh nghiệm hoặc trang bị. | Xem phần thưởng và nhận quà theo lịch 7 ngày. |
+| [![Cửa hàng Long Ấn với trứng, vật phẩm tăng kinh nghiệm và trang bị](docs/previews/home/shop-desktop.webp)](docs/previews/home/shop-desktop.webp) | [![Lịch điểm danh 7 ngày và phần thưởng mỗi ngày](docs/previews/home/daily-check-in-desktop.webp)](docs/previews/home/daily-check-in-desktop.webp) |
+
+### Phòng tập
+
+Thử ghép ngọc và dùng kỹ năng với hình nộm. Trong Practice Setup, bạn có thể đổi đội hình, chọn hệ và cấp của hình nộm hoặc chọn bài tập trên bàn ngọc.
+
+[![Phòng tập với bàn Match-3, rồng Emberhorn và hình nộm](docs/previews/training/practice-battle-desktop.webp)](docs/previews/training/practice-battle-desktop.webp)
+
+### Giao diện trên điện thoại
+
+| Trận boss PvE | Thiết lập Phòng tập | Túi đồ |
+| --- | --- | --- |
+| <a href="docs/previews/campaign/woods-boss-battle-mobile.webp"><img src="docs/previews/campaign/woods-boss-battle-mobile.webp" alt="Trận đấu với Elderbloom trên điện thoại" width="220"></a> | <a href="docs/previews/training/practice-setup-mobile.webp"><img src="docs/previews/training/practice-setup-mobile.webp" alt="Thiết lập đội hình, hình nộm và bàn ngọc trên điện thoại" width="220"></a> | <a href="docs/previews/home/bag-equipment-mobile.webp"><img src="docs/previews/home/bag-equipment-mobile.webp" alt="Xem chỉ số trang bị trong Túi đồ trên điện thoại" width="220"></a> |
+
+*Ảnh chụp từ chế độ demo trên máy tính và điện thoại. Bấm vào các ảnh trong bộ sưu tập để xem kích thước đầy đủ.*
 
 ## Tài liệu kỹ thuật
 
