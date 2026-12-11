@@ -1,7 +1,13 @@
-import { combatStats, equipmentEffects, type Species } from "@gemora/game-core";
-import { isBattleSpecies, type PetSpecies } from "@gemora/game-core/catalog";
+import {
+  combatStats,
+  equipmentEffects,
+  PET_SKILL_DESIGN,
+  type Species,
+} from "@gemora/game-core";
+import { type PetSpecies } from "@gemora/game-core/catalog";
 import { equipmentStars, shrinePool } from "@gemora/game-core/economy";
 import { petArt } from "../battle/effects/pet-art";
+import { skillIcon } from "../battle/effects/skill-art";
 import { escapeHtml } from "../home/home-services";
 import type { GearItem, Roster } from "../api/players";
 import { equipmentIcon, equipmentOnPet, format, stats } from "./pet-equipment";
@@ -15,8 +21,7 @@ export const rarity = (species: PetSpecies) =>
 
 /** Both the Shrine and the roster use the approved final portrait of each dragon. */
 export function portrait(species: PetSpecies) {
-  if (isBattleSpecies(species)) return petArt(species);
-  return `/art/companions/shrine/${species === "auralis" ? "auralis-paw-retouch" : species}.webp`;
+  return petArt(species);
 }
 
 export function card(pet: OwnedPet, team: readonly Species[]) {
@@ -60,7 +65,20 @@ export function battleDetails(
         `<div class="pet-set" data-active="${Boolean(active)}"><b>${set.name} · ${pieces.size}/3${active ? " · Active" : ""}</b><small>${set.effect ? equipmentEffects[set.effect].description : "Stats only"}</small></div>`,
     )
     .join("");
+  const { normal, ultimate } = PET_SKILL_DESIGN[species];
+  const skills = (
+    [
+      [normal, "40 Mana"],
+      [ultimate, "100 Rage"],
+    ] as const
+  )
+    .map(
+      ([skill, cost], index) =>
+        `<div class="pet-skill">${skillIcon(species, index === 1)}<b>${skill.name} · ${cost}</b><small>${skill.description}</small></div>`,
+    )
+    .join("");
   return `${statDetails(species, gear, level)}
+    <section class="pet-section"><h3>Skills</h3>${skills}</section>
     <section class="pet-section"><h3>Equipment</h3><div class="pet-slots">${[
       1, 2, 3,
     ]

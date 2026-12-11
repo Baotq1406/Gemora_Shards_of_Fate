@@ -5,10 +5,11 @@ import {
   createLesson,
   createPractice,
   DEFAULT_PRACTICE,
+  fillPracticeRage,
+  WOODS_BALANCE_RULES,
   type PracticeOptions,
   type Species,
   type TeamBuild,
-  type Element as BattleElement,
   legalMoves,
   prismTargets,
   setPracticeSwitchCooldown,
@@ -24,11 +25,16 @@ import {
   reducedMotionQuery,
   setBattleMotion,
   setShowFps,
+  settingsHeaderMarkup,
+  settingsSectionsMarkup,
   showFpsEnabled,
   showFpsMarkup,
   syncBattleMotionSetting,
 } from "../app/display-settings";
 import { measureBrowserFps } from "../app/frame-rate";
+import { playSfx, preloadSfx, stopSfx } from "../app/sfx";
+import { audioSettingsMarkup, bindAudioSettings } from "../app/audio-settings";
+import { setMusicScene } from "../app/music";
 import { svg } from "../app/icons";
 import { realms } from "../campaign/realms";
 import { woodsDemoUrl, woodsDemoExitUrl } from "../campaign/woods-demo";
@@ -36,6 +42,7 @@ import {
   OPENING,
   applyOpeningMove,
   createStoryBattle,
+  openingEncounter,
   type StoryEncounter,
   type OpeningMove,
   victoryStars,
@@ -44,7 +51,8 @@ import {
 import { winWoodsPreview } from "../campaign/woods-demo";
 import { players } from "../api/players";
 import { errorMessage } from "../api/http";
-import { renderPracticeHud, settingsMarkup } from "./ui/practice-ui";
+import { renderPracticeHud } from "./ui/practice-ui";
+import { bindPracticeSetup, type PracticeDrill } from "./ui/practice-setup";
 import { createTurnClock } from "./ui/turn-clock";
 import { bindPetWheel } from "./ui/pet-wheel";
 import { createBattleMotion } from "./effects/battle-motion";
@@ -67,15 +75,21 @@ import {
 } from "./ui/gem-labels";
 import { createBattlePresenter } from "./battle-presenter";
 
-export function startBattleScreen(opening?: {
-  stage: number;
-  team: Species[];
-  builds?: TeamBuild;
-  battleId?: string;
-  seed?: number;
-  demo?: StoryEncounter;
-}): void {
-  const encounter = opening?.demo ?? (opening && OPENING[opening.stage - 1]);
+export function startBattleScreen(
+  opening?: {
+    stage: number;
+    team: Species[];
+    builds?: TeamBuild;
+    battleId?: string;
+    seed?: number;
+    rules?: number;
+    demo?: StoryEncounter;
+  },
+  practiceBuilds?: TeamBuild,
+): void {
+  const encounter =
+    opening?.demo ??
+    (opening && openingEncounter(opening.stage, opening.rules));
   const realm = realms.find((r) => r.id === encounter?.realm);
   const mapUrl = opening?.demo
     ? woodsDemoUrl()
@@ -98,7 +112,7 @@ export function startBattleScreen(opening?: {
   }
   const returnUrl = encounter ? mapUrl + "#" + mapPosition : mapUrl;
   let moves: OpeningMove[] = [];
-  let drill: "row" | "column" | "burst" | "prism" | null = null;
+  let drill: PracticeDrill = null;
   let hint: number[] = [];
   let firstTurn: Outcome | undefined;
   const makeBattle = (seed: number) => {
@@ -112,9 +126,10 @@ export function startBattleScreen(opening?: {
           firstTurn = turn;
         },
         seed,
+        opening.rules ?? (opening.demo ? WOODS_BALANCE_RULES : undefined),
       );
     }
-    const battle = createPractice(seed, options);
+    const battle = createPractice(seed, options, practiceBuilds);
     hint = [];
     if (drill) {
       const { state: lesson, move } = createLesson(drill);
@@ -150,11 +165,18 @@ export function startBattleScreen(opening?: {
   let drag: { index: number; pointerId: number; x: number; y: number } | null =
       null,
     suppressClick = false;
+  let cancelInvalidSwap: (() => void) | undefined;
   const reduced = matchMedia(reducedMotionQuery);
   let motion = battleMotionEnabled() && !reduced.matches;
   const frameRate = new BoardFrameRate();
   const controller = new AbortController();
   const signal = controller.signal;
+  preloadSfx("board", "battle", "skills", "rewards", "ui/blocked");
+  bindAudioSettings(root, signal);
+  setMusicScene(opening ? "battle" : undefined);
+  signal.addEventListener("abort", () => setMusicScene(undefined), {
+    once: true,
+  });
   let leaveUrl: string | undefined;
   const meadowBattle = realm?.id === "nature";
   const sharedLayout = meadowBattle || !opening;
@@ -165,6 +187,7 @@ export function startBattleScreen(opening?: {
       ? {
           allowed: () => state.status === "active",
           show: () => {
+            stopSfx();
             frameRate.endSegment();
             syncLiveFps();
             pauseMenu?.show(leaveUrl, showMatchGuide);
@@ -192,17 +215,17 @@ export function startBattleScreen(opening?: {
   const pauseButton =
     '<button class="b-button b-pause-trigger" data-pause aria-label="Pause battle" title="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg></button>';
   const teamButton =
-    '<button class="b-button" data-settings aria-label="Team &amp; targets"><span>Team &amp; targets</span></button>';
+    '<button class="b-button" data-settings aria-haspopup="dialog" aria-label="Practice Setup"><span>Practice Setup</span></button>';
   const settingsButton = `<button type="button" class="b-button b-display-settings-trigger" data-display-settings aria-label="Settings" title="Settings">${svg("settings")}</button>`;
   const resetButton =
     '<button class="b-button b-reset" data-reset aria-label="Reset session"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 6m-2-6V5m0 6h6"/></svg><span>Reset</span></button>';
   root.innerHTML = `<main class="b-shell">
     <header class="b-header"><div class="b-title-plaque">${backLink}${heading}</div><div class="b-header-actions">${opening?.demo ? `<a class="b-button b-demo-exit" href="${woodsDemoExitUrl()}">Exit demo</a>` : ""}${opening ? pauseButton : teamButton + settingsButton}${meadowBattle ? "" : resetButton}</div></header>
     <section class="b-battle-hud" aria-label="Battle stats"><details id="b-player-hud" class="b-stat-card"><summary></summary><div class="b-stat-details"></div></details><div class="b-turn-medal"><span>TURN</span><strong id="b-turn">1</strong><div class="b-turn-clock" role="timer" aria-label="${opening ? "Turn time remaining" : "Unlimited practice time"}"><img src="/art/board/icons/turn-clock.svg" width="26" height="26" alt=""><b></b></div><small>${opening?.demo ? "DEMO" : opening ? "STORY" : "PRACTICE"}</small></div><details id="b-target-hud" class="b-stat-card"><summary></summary><div class="b-stat-details"></div></details></section>
-    <section class="b-stage" aria-label="${realm ? `${realm.name} encounter` : "Training arena"}"><div class="b-pet-side"><div id="b-pet-stage" class="b-fighter-side b-pet-stage"></div><nav id="b-pet-switch" aria-label="Switch active pet"></nav></div><section class="b-arena" aria-label="${opening ? "Encounter board" : "Training board"}"><div class="b-board-head"><span id="b-phase">Your turn</span></div><div class="b-frame"><div id="b-board" class="b-board" role="group" aria-label="Board with 7 rows and 7 columns"></div></div><div id="b-rage" class="b-rage-panel"></div></section><div id="b-dummy-stage" class="b-fighter-side b-dummy-stage"></div></section>
+    <section class="b-stage" aria-label="${realm ? `${realm.name} encounter` : "Training arena"}"><div class="b-pet-side"><div id="b-pet-stage" class="b-fighter-side b-pet-stage"></div><nav id="b-pet-switch" aria-label="Switch active pet"></nav></div><section class="b-arena" aria-label="${opening ? "Encounter board" : "Training board"}"><div class="b-board-head"><span id="b-phase">Your turn</span></div><div class="b-frame"><div id="b-board" class="b-board" role="group" data-sfx-click="off" aria-label="Board with 7 rows and 7 columns"></div></div><div id="b-rage" class="b-rage-panel"></div></section><div id="b-dummy-stage" class="b-fighter-side b-dummy-stage"></div></section>
     <div class="b-command-line"><button class="b-button b-hint" data-hint>✦ Hint</button><p id="b-message" role="status" aria-live="polite">${encounter?.hint ?? "Match 3 sigils, use skills, or switch your active pet."}</p></div>
     <details class="b-match-guide"><summary>Match rules</summary><div class="b-match-rules"><ul><li>4 in a line collects three sigils and leaves an ×2 sigil of the same kind. It counts as two when collected.</li><li>T or L creates an instant burst. It collects the matched sigils and the 3×3 area around the junction.</li><li>5+ in a line instantly collects all sigils of the matched kind on the board.</li></ul><p>Falling matches collect their sigils. Your pet acts after the board settles.</p></div></details>
-    <div class="b-action-dock"><section id="b-skills" aria-label="Active pet skills"></section></div><dialog id="b-settings" aria-labelledby="b-settings-title"></dialog>
+    <div class="b-action-dock"><div class="b-combat-status" data-combat-status hidden></div><section id="b-skills" aria-label="Active pet skills"></section></div><dialog id="b-settings" aria-labelledby="b-settings-title"></dialog>
   </main>`;
   const liveFps = document.createElement("span");
   liveFps.className = "b-live-fps";
@@ -259,6 +282,8 @@ export function startBattleScreen(opening?: {
     TURN_LIMIT_SECONDS[opening ? "pve" : "practice"],
     () => {
       drag = null;
+      closePetWheel();
+      cancelInvalidSwap?.();
       execute(["timeout"]);
     },
     signal,
@@ -294,7 +319,7 @@ export function startBattleScreen(opening?: {
     ? undefined
     : document.createElement("dialog");
   if (practiceSettings) {
-    practiceSettings.className = "b-pause-dialog";
+    practiceSettings.className = "settings-panel";
     practiceSettings.setAttribute(
       "aria-labelledby",
       "b-display-settings-title",
@@ -336,11 +361,11 @@ export function startBattleScreen(opening?: {
       : "Last board animation";
   }
   function displaySettingsMarkup() {
-    return (
+    const display =
       battleMotionMarkup(motion, reduced.matches) +
       showFpsMarkup() +
-      fpsMarkup(boardFpsLabel(), boardFpsText())
-    );
+      fpsMarkup(boardFpsLabel(), boardFpsText());
+    return `<div class="settings-panel-body">${settingsSectionsMarkup(display, audioSettingsMarkup())}</div>`;
   }
   function syncLiveFps() {
     const enabled = showFpsEnabled();
@@ -440,64 +465,13 @@ export function startBattleScreen(opening?: {
     },
     { signal },
   );
-  root.addEventListener(
-    "submit",
-    (event) => {
-      if (
-        !(event.target instanceof HTMLFormElement) ||
-        event.target.id !== "b-config"
-      )
-        return;
-      event.preventDefault();
-      if (turns.busy) return;
-      const data = new FormData(event.target),
-        pets = data.getAll("pet") as PracticeOptions["pets"];
-      if (!pets.length || pets.length > 3) {
-        root.querySelector("#b-form-error")!.textContent = pets.length
-          ? "Choose up to three pets."
-          : "Choose at least one pet.";
-        return;
-      }
-      options = {
-        pets,
-        targetElement: data.get("targetElement") as BattleElement,
-        tier: data.get("tier") as PracticeOptions["tier"],
-        count: Number(data.get("count")) as PracticeOptions["count"],
-        hpPercent: Number(data.get("hp")) as PracticeOptions["hpPercent"],
-        mana: Number(data.get("mana")) as PracticeOptions["mana"],
-        switchCooldown: options.switchCooldown,
-        equipmentSets: Object.fromEntries(
-          [...data].flatMap(([key, value]) =>
-            key.startsWith("set-") && value ? [[key.slice(4), value]] : [],
-          ),
-        ),
-        sparring: data.get("sparring") === "on",
-      };
-      dialog.close();
-      const setup = data.get("drill");
-      drill =
-        setup === "row" ||
-        setup === "column" ||
-        setup === "burst" ||
-        setup === "prism"
-          ? setup
-          : null;
-      clock.reset();
-      frameRate.reset();
-      state = makeBattle(newSeed());
-      selected = null;
-      draw();
-      say(
-        drill
-          ? "Try the two highlighted sigils."
-          : "Select a pet and match tiles to test your team.",
-      );
-      root
-        .querySelector<HTMLButtonElement>("[data-settings]")
-        ?.focus({ preventScroll: true });
-    },
-    { signal },
-  );
+  const openSetup = bindPracticeSetup(dialog, signal, (draft, boardDrill) => {
+    if (turns.busy) return;
+    options = draft;
+    drill = boardDrill;
+    dialog.close();
+    resetSession("Select a pet and match tiles to test your team.");
+  });
   root.addEventListener(
     "change",
     (event) => {
@@ -513,8 +487,7 @@ export function startBattleScreen(opening?: {
         setMotion();
         return;
       }
-      if (!input.matches("[data-switch-rule], [data-settings-cooldown]"))
-        return;
+      if (!input.matches("[data-switch-rule]")) return;
       if (turns.busy) {
         renderHud();
         return;
@@ -522,10 +495,9 @@ export function startBattleScreen(opening?: {
       state = setPracticeSwitchCooldown(state, input.checked);
       options = structuredClone(state.practice!.options);
       renderHud();
-      if (!dialog.open)
-        root
-          .querySelector<HTMLInputElement>("[data-switch-rule]")
-          ?.focus({ preventScroll: true });
+      root
+        .querySelector<HTMLInputElement>("[data-switch-rule]")
+        ?.focus({ preventScroll: true });
       say(
         options.switchCooldown
           ? "Switch cooldown enabled: wait 3 matching turns after each switch."
@@ -702,12 +674,28 @@ export function startBattleScreen(opening?: {
         : undefined,
     );
     battleMotion.sync();
+    // A rejected swap is only visual feedback and still uses decision time.
+    const clockRunning =
+      !turns.busy ||
+      (cancelInvalidSwap !== undefined && !turns.pausing && !turns.paused);
     clock.sync(
       state.turn,
-      !turns.busy &&
+      clockRunning &&
         state.status === "active" &&
         state.pendingEnemyIndex === undefined,
     );
+  }
+  function resetSession(message: string) {
+    stopSfx();
+    clock.reset();
+    frameRate.reset();
+    state = makeBattle(newSeed());
+    moves = [];
+    selected = null;
+    prismTarget = null;
+    draw();
+    if (playInitiative()) return;
+    say(drill ? "Try the two highlighted sigils." : message);
   }
   function draw(): void {
     renderHud();
@@ -717,6 +705,7 @@ export function startBattleScreen(opening?: {
     void play(applyOpeningMove(state, command), command);
   }
   async function play(outcome: Outcome, move?: OpeningMove): Promise<void> {
+    const wasActive = state.status === "active";
     const focusedCell =
       document.activeElement instanceof HTMLElement
         ? document.activeElement.dataset.cell
@@ -737,28 +726,51 @@ export function startBattleScreen(opening?: {
         const swapped = [...state.board];
         [swapped[a], swapped[b]] = [swapped[b], swapped[a]];
         const ticket = turns.begin("playback");
+        const cancel = () => {
+          cancelInvalidSwap = undefined;
+          turns.skipPlayback();
+          renderer.stop();
+          state = original;
+          turns.finish(ticket);
+        };
+        cancelInvalidSwap = cancel;
         state = { ...state, board: swapped };
         draw();
+        if (cancelInvalidSwap !== cancel) return;
         await animateTravel(original.board, false, b);
+        // A timeout restores the board and takes the lock before enemy playback.
+        if (cancelInvalidSwap !== cancel || signal.aborted) return;
         state = original;
-        if (signal.aborted) return;
         renderBoard();
-        if (!ticket.aborted) await animateTravel(swapped, false, a, true);
-        if (signal.aborted) return;
+        if (!ticket.aborted) {
+          playSfx("board/invalid", {
+            signal: AbortSignal.any([signal, ticket]),
+          });
+          await animateTravel(swapped, false, a, true);
+        }
+        if (cancelInvalidSwap !== cancel || signal.aborted) return;
+        cancelInvalidSwap = undefined;
         turns.finish(ticket);
+        if (clock.expireIfDue()) return;
         await turns.checkpoint();
         if (signal.aborted) return;
         draw();
         if (focusedCell !== undefined)
           cells[Number(focusedCell)]?.focus({ preventScroll: true });
-      }
+      } else
+        playSfx(move?.[0] === "swap" ? "board/invalid" : "ui/blocked", {
+          signal,
+        });
       renderBoard();
       return;
     }
     if (opening && move) moves.push(move);
+    const timeoutNotice =
+      move?.[0] === "timeout" ? "Time's up! You lost your turn." : "";
+    if (timeoutNotice) say(timeoutNotice);
     // Announce the same earned rewards even if the player skips their animations.
     const summary = outcome.frames.flatMap((frame) =>
-      frame.stage === "action"
+      frame.stage === "action" || frame.enemySkill
         ? frame.effects.map((effect) => effect.text)
         : frame.stage === "enemy" || frame.stage === "skill"
           ? frame.effects
@@ -784,6 +796,7 @@ export function startBattleScreen(opening?: {
         get renderer() {
           return renderer;
         },
+        signal,
         root,
         cells,
         rewardTray,
@@ -821,6 +834,10 @@ export function startBattleScreen(opening?: {
     rewardTray.replaceChildren();
     tally.replaceChildren();
     draw();
+    if (wasActive && state.status !== "active")
+      playSfx(state.status === "won" ? "rewards/victory" : "rewards/defeat", {
+        signal,
+      });
     if (focusedCell !== undefined)
       board
         .querySelector<HTMLButtonElement>(`[data-cell="${focusedCell}"]`)
@@ -829,23 +846,29 @@ export function startBattleScreen(opening?: {
       root
         .querySelector<HTMLButtonElement>('[data-reserve="0"]')
         ?.focus({ preventScroll: true });
-      say("Your pet fainted. Choose a pet to continue.");
+      say(
+        [timeoutNotice, "Your pet fainted. Choose a pet to continue."]
+          .filter(Boolean)
+          .join(" "),
+      );
     } else if (state.status === "active")
       say(
-        summary.length
-          ? summary.join(" · ")
-          : move?.[0] === "timeout"
-            ? "Time expired. The enemy acted."
-            : "Your turn · match tiles, use skills or switch pets.",
+        [timeoutNotice, summary.join(" · ")].filter(Boolean).join(" ") ||
+          "Your turn · match tiles, use skills or switch pets.",
       );
     else if (opening && state.status === "won") {
       victory?.show(victoryStars(state), motion);
       await saveVictory();
     } else
       say(
-        state.status === "won"
-          ? "Victory! Training does not grant account rewards."
-          : "Battle ended. Reset to try again.",
+        [
+          timeoutNotice,
+          state.status === "won"
+            ? "Victory! Training does not grant account rewards."
+            : "Battle ended. Reset to try again.",
+        ]
+          .filter(Boolean)
+          .join(" "),
       );
   }
   let demoVictory: WoodsReceipt | undefined;
@@ -973,22 +996,20 @@ export function startBattleScreen(opening?: {
         }
         return;
       }
-      if (button.dataset.close !== undefined) {
-        dialog.close();
-        return;
-      }
       if (button.dataset.displaySettings !== undefined && practiceSettings) {
         closePetWheel();
-        practiceSettings.innerHTML = `<h2 id="b-display-settings-title">Settings</h2>${displaySettingsMarkup()}<form method="dialog"><button class="b-pause-primary">Close</button></form>`;
+        practiceSettings.innerHTML =
+          settingsHeaderMarkup(
+            "b-display-settings-title",
+            `<form method="dialog"><button class="settings-panel-action" aria-label="Close">${svg("close")}</button></form>`,
+          ) + displaySettingsMarkup();
         practiceSettings.showModal();
         return;
       }
       if (turns.busy || clock.expireIfDue()) return;
       if (button.dataset.settings !== undefined) {
-        dialog.innerHTML = settingsMarkup(options);
-        dialog.querySelector<HTMLSelectElement>('[name="drill"]')!.value =
-          drill ?? "";
-        dialog.showModal();
+        closePetWheel();
+        openSetup(options, drill, button);
         return;
       }
       if (button.dataset.cell !== undefined) {
@@ -1001,6 +1022,7 @@ export function startBattleScreen(opening?: {
         const command: OpeningMove = ["switch", next];
         const switched = applyOpeningMove(state, command);
         if (!switched.ok) {
+          playSfx("ui/blocked", { signal });
           say(switched.reason!);
           return;
         }
@@ -1016,6 +1038,7 @@ export function startBattleScreen(opening?: {
         say("Deploying " + state.heroes[next].name + "…");
         void battleMotion
           .switchPet(() => {
+            playSfx("battle/switch", { signal });
             state = switched.frames[0]?.state ?? switched.state;
             renderHud();
           })
@@ -1044,6 +1067,14 @@ export function startBattleScreen(opening?: {
       }
       if (button.dataset.skill !== undefined) execute(["skill"]);
       if (button.dataset.ultimate !== undefined) execute(["ultimate"]);
+      if (button.dataset.fillRage !== undefined) {
+        const charged = fillPracticeRage(state);
+        if (charged === state) return;
+        state = charged;
+        renderHud();
+        say("Rage full. Ultimate ready.");
+        return;
+      }
       if (button.dataset.hint !== undefined) {
         selected = null;
         hint = legalMoves(state.board)[0] ?? [];
@@ -1056,18 +1087,7 @@ export function startBattleScreen(opening?: {
           location.reload();
           return;
         }
-        clock.reset();
-        frameRate.reset();
-        state = makeBattle(newSeed());
-        moves = [];
-        selected = null;
-        draw();
-        if (playInitiative()) return;
-        say(
-          drill
-            ? "Try the two highlighted sigils."
-            : "Select a pet, then match 3 or more sigils.",
-        );
+        resetSession("Select a pet, then match 3 or more sigils.");
       }
     },
     { signal },

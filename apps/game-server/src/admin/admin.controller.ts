@@ -6,12 +6,23 @@ import { SessionGuard, type AuthenticatedRequest } from "../auth/session.guard.j
 import { AdminGuard } from "./admin.guard.js";
 import { AdminPlayersService } from "./admin-players.service.js";
 import { adminPlayersResponse, adminPlayerProfileResponse } from "./admin-players.schemas.js";
+import { AccountLimit } from "../api/traffic-control.js";
+import { PrismaService } from "../database/prisma.service.js";
+import { checkReadiness, readinessSchema } from "../health.controller.js";
 
 @Controller('admin')
 @ApiTags('Admin')
 @UseGuards(AuthSecurity, SessionGuard, AdminGuard)
 export class AdminController {
-  constructor(@Inject(AdminPlayersService) private readonly players: AdminPlayersService) {}
+  constructor(
+    @Inject(AdminPlayersService) private readonly players: AdminPlayersService,
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+  ) {}
+
+  @Get('health/ready')
+  @AccountLimit('adminReadiness')
+  @ApiContract('Kiểm tra database từ trang quản trị', { session: true, response: readinessSchema, errors: [401, 403, 429, 503] })
+  ready() { return checkReadiness(this.prisma); }
 
   @Get('players')
   @ApiQuery({ name: 'q', required: false, description: 'Exact account UUID or email, or literal character name substring. Maximum 254 characters.' })

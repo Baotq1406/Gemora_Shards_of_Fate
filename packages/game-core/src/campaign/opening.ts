@@ -7,6 +7,10 @@ import {
   useSkill,
   useUltimate,
   openingInitiative,
+  PET_SKILL_RULES,
+  ENEMY_SKILL_RULES,
+  WOODS_BALANCE_RULES,
+  usesPetSkills,
   type TeamBuild,
   type Outcome,
   type Battle,
@@ -18,20 +22,34 @@ export {
   type StoryEncounter,
 } from "./campaign.ts";
 import {
+  legacyEncounter,
+  originalSkillEncounters,
   campaignEncounters as OPENING,
   type StoryEncounter,
 } from "./campaign.ts";
+import { usesEnemySkills } from "../combat/status-effects.ts";
+
+/** Use the ticket's stat block for both the playable client and server replay.
+ * Custom story battles own their own stats and do not need a roster lookup. */
+export function openingEncounter(stage: number, rules?: number) {
+  const encounter = OPENING[stage - 1];
+  if (!encounter) throw new Error("Invalid opening encounter");
+  if (rules === WOODS_BALANCE_RULES) return encounter;
+  const original = originalSkillEncounters[stage - 1];
+  return rules === ENEMY_SKILL_RULES ? original : legacyEncounter(original);
+}
 
 export function createOpeningBattle(
   stage: number,
   team: Species[],
   builds?: TeamBuild,
   seed?: number,
+  rules?: number,
 ): Battle {
-  const encounter = OPENING[stage - 1];
-  if (!encounter || !team.length || team.length > 3)
+  const encounter = openingEncounter(stage, rules);
+  if (!team.length || team.length > 3)
     throw new Error("Invalid opening encounter");
-  return createStoryBattle(encounter, team, builds, undefined, seed);
+  return createStoryBattle(encounter, team, builds, undefined, seed, rules);
 }
 
 export function createStoryBattle(
@@ -40,11 +58,22 @@ export function createStoryBattle(
   builds?: TeamBuild,
   onOpening?: (turn: Outcome) => void,
   seed = encounter.seed,
+  rules?: number,
 ): Battle {
   // The caller owns the initial seed. The encounter default preserves old
   // battle tickets and authored fixtures. RNG remains deterministic for replay.
   const state = createBattle(seed);
   state.story = true;
+  if (
+    rules !== undefined &&
+    rules !== 1 &&
+    rules !== 2 &&
+    rules !== ENEMY_SKILL_RULES &&
+    rules !== WOODS_BALANCE_RULES &&
+    rules !== PET_SKILL_RULES
+  )
+    throw new Error("Unsupported battle rules. Start the encounter again.");
+  if (usesPetSkills({ rules })) state.rules = rules;
   state.heroes = team.map((species) => {
     const hero = createHero(species);
     const stats = builds?.[species];
@@ -60,6 +89,16 @@ export function createStoryBattle(
       def: 0,
       speed: encounter.speed ?? 88 + encounter.stage * 3,
       pattern: encounter.pattern,
+      ...(usesEnemySkills(state) && encounter.kit
+        ? {
+            kit: encounter.kit,
+            mana: encounter.startingMana ?? 18,
+            rage: encounter.startingRage ?? 0,
+          }
+        : {}),
+      ...(usesPetSkills(state) && encounter.executeImmune
+        ? { executeImmune: true }
+        : {}),
       matchAI: encounter.matchAI,
     },
   ];
@@ -93,9 +132,10 @@ export function replayOpeningVictory(
   moves: unknown,
   builds?: TeamBuild,
   seed?: number,
+  rules?: number,
 ): Battle | undefined {
   if (!Array.isArray(moves) || moves.length > 160) return;
-  let state = createOpeningBattle(stage, team, builds, seed);
+  let state = createOpeningBattle(stage, team, builds, seed, rules);
   for (const move of moves) {
     if (!Array.isArray(move)) return;
     const [kind, ...values] = move;

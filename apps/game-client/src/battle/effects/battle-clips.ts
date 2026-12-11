@@ -1,5 +1,6 @@
+import { registerBattleClip } from "./sprite-layout";
+
 export const battleClips = {
-  idle: { frames: 16, duration: 1600, release: 0 },
   attack: { frames: 12, duration: 480, release: 200 },
   skill: { frames: 12, duration: 600, release: 250 },
   ultimate: { frames: 20, duration: 840, release: 504 },
@@ -19,6 +20,7 @@ export function playClip(
 ) {
   const { frames, duration } = battleClips[name];
   const rows = frames / 4;
+  registerBattleClip(sprite);
   sprite.style.backgroundSize = `400% ${rows * 100}%`;
   sprite.style.backgroundImage = `url("${image.src}")`;
   sprite.dataset.clip = name;
@@ -32,7 +34,13 @@ export function playClip(
   positions.push({ ...positions[frames - 1], offset: 1 });
   return sprite.animate(positions, {
     duration,
-    iterations: name === "idle" ? Infinity : 1,
     fill: "forwards",
   });
+}
+
+export function clearClip(sprite: HTMLElement) {
+  sprite.parentElement?.classList.remove("has-atlas");
+  sprite.style.backgroundImage = "";
+  delete sprite.dataset.loaded;
+  delete sprite.dataset.clip;
 }

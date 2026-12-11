@@ -2,6 +2,7 @@ import type { Enemy, Element } from "../index.ts";
 export type StoryEncounter = {
   realm: "nature";
   stage: number;
+  kit?: Enemy["kit"];
   title: string;
   enemy: string;
   sprite: string;
@@ -10,11 +11,14 @@ export type StoryEncounter = {
   atk: number;
   seed: number;
   speed?: number;
+  startingMana?: number;
+  startingRage?: number;
   hint: string;
   pattern?: Enemy["pattern"];
+  executeImmune?: boolean;
   matchAI?: Enemy["matchAI"];
 };
-export const campaignEncounters: StoryEncounter[] = [
+export const originalSkillEncounters: StoryEncounter[] = [
   {
     realm: "nature",
     stage: 1,
@@ -22,10 +26,12 @@ export const campaignEncounters: StoryEncounter[] = [
     enemy: "Sprout Drake",
     matchAI: "B",
     element: "nature",
-    hint: "Match swords to attack. Normal attacks are neutral against every element.",
+    hint: "Match swords to attack. Use shields before Petal Gust.",
     sprite: "sprout-drake",
-    hp: 320,
-    atk: 35,
+    kit: "sprout",
+    hp: 340,
+    atk: 36,
+    speed: 88,
     seed: 17011,
   },
   {
@@ -35,10 +41,12 @@ export const campaignEncounters: StoryEncounter[] = [
     title: "Mossy clearing",
     enemy: "Brookbell Frog",
     element: "water",
-    hint: "Switch from Gem to Leafwing. Nature has an advantage against this Water foe.",
+    hint: "Leafwing resists Water. Strike before the frog heals.",
     sprite: "brookbell-frog",
-    hp: 480,
-    atk: 48,
+    kit: "brookbell",
+    hp: 425,
+    atk: 41,
+    speed: 96,
     seed: 19073,
   },
   {
@@ -48,10 +56,12 @@ export const campaignEncounters: StoryEncounter[] = [
     title: "Rootbridge crossing",
     enemy: "Rootbridge Beetle",
     element: "nature",
-    hint: "Match swords to attack. Normal attacks are neutral against every element.",
+    hint: "Its shell lasts one turn. Charge Mana while it holds.",
     sprite: "rootbridge-beetle",
-    hp: 460,
-    atk: 44,
+    kit: "beetle",
+    hp: 480,
+    atk: 45,
+    speed: 84,
     seed: 21135,
   },
   {
@@ -61,11 +71,12 @@ export const campaignEncounters: StoryEncounter[] = [
     title: "The grove guardian",
     enemy: "Groveheart Stag",
     element: "nature",
-    pattern: "shield",
-    hint: "Watch the shield timer. Save your strongest attack until the shield drops.",
+    hint: "Save your strongest move for a gap in the antler shield.",
     sprite: "groveheart-stag",
-    hp: 650,
-    atk: 54,
+    kit: "stag",
+    hp: 640,
+    atk: 53,
+    speed: 98,
     seed: 23197,
   },
   {
@@ -75,10 +86,12 @@ export const campaignEncounters: StoryEncounter[] = [
     enemy: "Mossback",
     matchAI: "C",
     element: "nature",
-    hint: "Match swords to attack. Normal attacks are neutral against every element.",
+    hint: "Block the bite with a shield to stop Mossback healing.",
     sprite: "mossback",
-    hp: 520,
-    atk: 48,
+    kit: "mossback",
+    hp: 540,
+    atk: 49,
+    speed: 86,
     seed: 25259,
   },
   {
@@ -88,10 +101,12 @@ export const campaignEncounters: StoryEncounter[] = [
     title: "A rustle in the leaves",
     enemy: "Lanternwing Moth",
     element: "nature",
-    hint: "Match swords to attack. Normal attacks are neutral against every element.",
+    hint: "Chill reduces Mana from gems. Collect Rage while chilled.",
     sprite: "lanternwing-moth",
-    hp: 570,
-    atk: 52,
+    kit: "moth",
+    hp: 560,
+    atk: 53,
+    speed: 108,
     seed: 27321,
   },
   {
@@ -101,10 +116,12 @@ export const campaignEncounters: StoryEncounter[] = [
     title: "Wildwood trail",
     enemy: "Acorncap",
     element: "nature",
-    hint: "Match swords to attack. Normal attacks are neutral against every element.",
+    hint: "Heal or switch before your pet falls below 40% HP.",
     sprite: "acorncap",
-    hp: 630,
+    kit: "acorncap",
+    hp: 625,
     atk: 55,
+    speed: 99,
     seed: 29383,
   },
   {
@@ -114,11 +131,12 @@ export const campaignEncounters: StoryEncounter[] = [
     title: "Keeper of the roots",
     enemy: "Briartusk Boar",
     element: "nature",
-    pattern: "heavy",
-    hint: "Match shield sigils before the heavy strike.",
+    hint: "Build a shield or switch to a healthy pet before Stampede.",
     sprite: "briartusk-boar",
-    hp: 820,
-    atk: 65,
+    kit: "boar",
+    hp: 790,
+    atk: 63,
+    speed: 103,
     seed: 31445,
   },
   {
@@ -128,11 +146,12 @@ export const campaignEncounters: StoryEncounter[] = [
     title: "The ancient hollow",
     enemy: "Hollow Owl",
     element: "nature",
-    pattern: "shield",
-    hint: "Watch the shield timer. Save your strongest attack until the shield drops.",
+    hint: "Charge Rage through Winter Cry and wait out Dusk Veil.",
     sprite: "hollow-owl",
-    hp: 740,
-    atk: 62,
+    kit: "owl",
+    hp: 735,
+    atk: 61,
+    speed: 112,
     seed: 33507,
   },
   {
@@ -141,12 +160,63 @@ export const campaignEncounters: StoryEncounter[] = [
     matchAI: "C",
     title: "Elderbloom’s nest",
     enemy: "Elderbloom",
+    executeImmune: true,
     element: "nature",
-    pattern: "shield",
-    hint: "Watch the shield timer. Save your strongest attack until the shield drops.",
+    hint: "Block Wild Bloom to deny healing. Elderbloom is immune to execution.",
     sprite: "elderbloom-bound",
-    hp: 1050,
-    atk: 76,
+    kit: "elderbloom",
+    hp: 970,
+    atk: 70,
+    speed: 106,
     seed: 35569,
   },
 ];
+
+/** Version 5 assumes a full party with early 3-star equipment in the back half.
+ * Initial charge is visible in the HUD and must stay below cast thresholds. */
+type WoodsTuning = Partial<
+  Pick<StoryEncounter, "hp" | "atk" | "startingMana" | "startingRage">
+>;
+const woodsBalance: readonly WoodsTuning[] = [
+  {},
+  {},
+  { hp: 530, atk: 51, startingMana: 24 },
+  { hp: 730, atk: 69, startingMana: 26, startingRage: 24 },
+  { hp: 690, atk: 66, startingMana: 24, startingRage: 16 },
+  { hp: 730, atk: 69, startingMana: 24, startingRage: 20 },
+  { hp: 800, atk: 77, startingMana: 26, startingRage: 24 },
+  { hp: 1060, atk: 110, startingMana: 28, startingRage: 48 },
+  { hp: 990, atk: 98, startingMana: 26, startingRage: 40 },
+  { hp: 1260, atk: 128, startingMana: 30, startingRage: 58 },
+];
+
+export const campaignEncounters = originalSkillEncounters.map(
+  (encounter, index) => ({
+    ...encounter,
+    ...woodsBalance[index],
+  }),
+);
+
+// Tickets issued before enemy kits used fixed stats and a three-turn pattern.
+// Keep the original initiative formula and the absence of initial MP/Rage.
+const legacyStats: Pick<StoryEncounter, "hp" | "atk" | "pattern">[] = [
+  { hp: 320, atk: 35 },
+  { hp: 480, atk: 48 },
+  { hp: 460, atk: 44 },
+  { hp: 650, atk: 54, pattern: "shield" },
+  { hp: 520, atk: 48 },
+  { hp: 570, atk: 52 },
+  { hp: 630, atk: 55 },
+  { hp: 820, atk: 65, pattern: "heavy" },
+  { hp: 740, atk: 62, pattern: "shield" },
+  { hp: 1050, atk: 76, pattern: "shield" },
+];
+export function legacyEncounter(encounter: StoryEncounter): StoryEncounter {
+  return {
+    ...encounter,
+    ...legacyStats[encounter.stage - 1],
+    hint: "Match swords to attack and shields to block damage.",
+    speed: undefined,
+    kit: undefined,
+  };
+}

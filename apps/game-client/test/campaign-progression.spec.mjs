@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { legalMoves } from "@gemora/game-core";
+import { legalMoves, WOODS_BALANCE_RULES } from "@gemora/game-core";
 import {
   OPENING,
   createOpeningBattle,
@@ -13,6 +13,7 @@ function winningMoves(stage, snapshot) {
     snapshot.team,
     snapshot.builds,
     snapshot.seed,
+    snapshot.rules,
   );
   const moves = [];
   while (state.status === "active") {
@@ -42,6 +43,47 @@ function winningMoves(stage, snapshot) {
   expect(state.status).toBe("won");
   return moves;
 }
+
+test("an owned Shrine pet can lead a versioned PvE ticket and claim its reward once", async ({ page }) => {
+  test.skip(!process.env.TEST_DATABASE_URL, "Requires isolated backend");
+  const id = randomUUID().slice(0, 8);
+  const auth = { email: `v21-${id}@example.test`, password: "Forest journey 2026!" };
+  const post = (path, data) => page.request.post("/api/v1/" + path, {
+    data, headers: { Origin: "http://localhost:8080" },
+  });
+  const { Client } = await import("pg");
+  const db = new Client({ connectionString: process.env.TEST_DATABASE_URL });
+  await db.connect();
+  let userId;
+  try {
+    expect((await post("auth/register", auth)).status()).toBe(201);
+    userId = (await (await post("auth/login", auth)).json()).user.id;
+    expect((await post("players/me/onboarding", {
+      playerName: "Skill" + id, avatarKey: "crystal-dragon",
+    })).status()).toBe(200);
+    const { player } = await (await page.request.get("/api/v1/players/me/home")).json();
+    await db.query(
+      'INSERT INTO "OwnedPet" ("profileId", species, level, "levelCap") VALUES ($1, $2, 60, 60)',
+      [player.id, "noctyra"],
+    );
+    expect((await post("players/me/team", { species: ["noctyra", "gem"] })).status()).toBe(200);
+    const ticket = await (await post("players/me/opening/start", { stage: 1 })).json();
+    expect(ticket.rules).toBe(WOODS_BALANCE_RULES);
+    expect(ticket.team).toEqual(["noctyra", "gem"]);
+    const moves = winningMoves(1, ticket);
+    const complete = () => post("players/me/opening/complete", { stage: 1, moves, battleId: ticket.battleId });
+    const won = await complete();
+    expect(won.status()).toBe(200);
+    const { victory } = await won.json();
+    expect(victory.firstReward).toBe(true);
+    expect((await (await complete()).json()).victory).toEqual(victory);
+    const { rows } = await db.query('SELECT COUNT(*) FROM "CampaignRewardReceipt" WHERE "profileId" = $1', [player.id]);
+    expect(Number(rows[0].count)).toBe(1);
+  } finally {
+    if (userId) await db.query('DELETE FROM "User" WHERE id = $1', [userId]);
+    await db.end();
+  }
+});
 
 test("Whispering Woods unlocks ten stages and preserves first-clear rewards", async ({
   page,

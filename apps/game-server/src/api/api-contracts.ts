@@ -62,7 +62,7 @@ export const inventorySchema = object({
   equipment:object({capacity:integer,used:integer,entries:gearList}),
   items:object({capacity:integer,used:integer,entries:{type:'array',items:object({itemCode:string(),quantity:integer,item:object({name:string()})})}})
 });
-export const startResponse = object({battleId:uuid,seed:{type:'integer',minimum:0,maximum:4294967295},team:{type:'array',items:string()},builds:{type:'object',additionalProperties:statsSchema}});
+export const startResponse = object({battleId:uuid,rules:integer,seed:{type:'integer',minimum:0,maximum:4294967295},team:{type:'array',items:string()},builds:{type:'object',additionalProperties:statsSchema}});
 export const openingBody = object({ battleId: uuid, stage: { ...integer, minimum: 1, maximum: 10 }, moves: { type: 'array', maxItems: 160, items: { type: 'array', items: { oneOf: [string(), integer] } } } }, ['battleId','stage','moves']);
 export const economySchema = object({ balances: object({ GOLD: integer }),
     checkIn: object({ gameDate: string({ format: 'date' }), serverTime: string({ format: 'date-time' }), nextResetAt: string({ format: 'date-time' }), claimedDays: integer,
@@ -92,7 +92,12 @@ export function ApiContract(summary: string, options: {
     ApiResponse({ status: options.status ?? 200, description: 'Thành công.', ...(options.response ? { schema: options.response } : {}), ...(options.headers ? { headers: options.headers } : {}) }),
     ...(options.body ? [ApiBody({ required: true, schema: options.body })] : []),
     ...(options.session ? [ApiCookieAuth('session')] : []),
-    ...[...new Set([...(options.errors ?? []), 500])].map(status => ApiResponse({ status, description: errors[status], schema: errorSchema })),
+    ...[...new Set([...(options.errors ?? []), 429, 500])].map(status => ApiResponse({
+      status,
+      description: errors[status],
+      schema: errorSchema,
+      ...(status === 429 ? { headers: { 'Retry-After': { description: 'Waiting time in seconds.', schema: { type: 'integer' } } } } : {}),
+    })),
   );
 }
 

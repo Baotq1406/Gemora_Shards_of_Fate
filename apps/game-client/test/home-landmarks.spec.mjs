@@ -70,14 +70,14 @@ test("landmarks, collection previews and bag to forge", async ({
   await expect(dialog.locator('[data-slot]')).toHaveCount(0);
   await dialog.locator('[data-pick="gem"]').click();
   await dialog.locator('[data-slot="1"]').click();
-  await page.locator('.gear-results').getByRole('button',{name:/Wind Feather/}).click();
-  await expect(page.locator('.gear-compare')).toContainText(/100.*112/);
+  await page.locator('.gear-results').getByRole('button',{name:/Cloudtuft Bracer/}).click();
+  await expect(page.locator('.gear-compare')).toContainText(/100.*103/);
   await page.locator('[data-apply]').click();
-  await expect(page.locator('[data-slot="1"]')).toContainText('Wind Feather');
+  await expect(page.locator('[data-slot="1"]')).toContainText('Cloudtuft Bracer');
   await dialog.locator('[data-slot="1"]').click();
   await page.getByRole("button", { name: "Open Forge" }).click();
   const forge = page.getByRole("dialog", { name: "Forge" });
-  await expect(forge.locator(".inventory-inspect h3")).toHaveText("Wind Feather");
+  await expect(forge.locator(".inventory-inspect h3")).toHaveText("Cloudtuft Bracer");
   await expect(forge.getByRole("button", { name: "Enhance", exact: true }))
     .toHaveAttribute("aria-pressed", "true");
   await forge.getByRole("button", { name: "Back to equipment" }).click();
@@ -97,7 +97,7 @@ test("landmarks, collection previews and bag to forge", async ({
   await page.keyboard.press("Escape");
   await page.getByRole("button",{name:"Pets",exact:true}).click();
   await page.locator('[data-pick="gem"]').click();
-  await expect(page.locator('[data-slot="1"]')).toContainText('Wind Feather');
+  await expect(page.locator('[data-slot="1"]')).toContainText('Cloudtuft Bracer');
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(
@@ -108,13 +108,14 @@ test("landmarks, collection previews and bag to forge", async ({
   await expect(page.locator(".inventory-slot")).toHaveCount(30);
   await expect(page.getByRole("button", { name: "Go to Forge" })).toHaveCount(0);
   await page.getByRole("button", { name: /^Equipment / }).click();
-  await page.getByRole("button", { name: "Ruby Lens" }).click();
+  await expect(page.locator(".inventory-slot")).toHaveCount(60);
+  await page.getByRole("button", { name: "Frostfin Bracer" }).click();
   await page.getByRole("button", { name: "Go to Forge" }).click();
   await expect(page.getByRole("heading", {name: "Forge", exact:true})).toBeVisible();
-  await expect(page.locator(".inventory-inspect h3")).toHaveText("Ruby Lens");
+  await expect(page.locator(".inventory-inspect h3")).toHaveText("Frostfin Bracer");
   await page.getByRole("button", {name: "Dismantle", exact:true}).click();
   await page.getByRole("button", {name: "Cancel", exact:true}).click();
-  await expect(page.getByRole("button", {name: "Ruby Lens", exact:true})).toHaveCount(1);
+  await expect(page.getByRole("button", {name: "Frostfin Bracer", exact:true})).toHaveCount(1);
   await page.screenshot({ path: info.outputPath("home-forge-desktop.png") });
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Arena PvP", exact: true }).click();
@@ -183,9 +184,9 @@ test("mobile Bag retains the last selected copy and Forge shows its upgrade cost
     const bonus = { atkFlat: 20, hpFlat: 0, speedFlat: 0, critRateBp: 500, critDamageBp: 0, dodgeRateBp: 0 };
     sessionStorage.setItem("gemora.preview.inventory.v1", JSON.stringify({
       stones: 1,
-      items: Array.from({ length: 30 }, (_, index) => ({
-        id: "charm-" + index, itemCode: "FANG_CHARM",
-        name: index === 29 ? "Last Fang Charm" : "Fang Charm",
+      items: Array.from({ length: 60 }, (_, index) => ({
+        id: "charm-" + index, itemCode: "FROSTFIN_CREST",
+        name: index === 59 ? "Last Frostfin Crest" : "Frostfin Crest",
         bonus, baseBonus: bonus, level: 0, equippedSpecies: null, equipSlot: null,
       })),
     }));
@@ -194,21 +195,23 @@ test("mobile Bag retains the last selected copy and Forge shows its upgrade cost
   await page.getByRole("button", { name: "Bag", exact: true }).click();
   const bag = page.getByRole("dialog", { name: "Bag", exact: true });
   const grid = bag.getByRole("group", { name: "Equipment slots" });
-  const last = grid.getByRole("button", { name: "Last Fang Charm", exact: true });
+  await expect(bag.getByRole("button", { name: "Equipment 60/60" })).toBeVisible();
+  const last = grid.getByRole("button", { name: "Last Frostfin Crest", exact: true });
   await last.click();
   await expect(last).toHaveAttribute("aria-pressed", "true");
   expect(await grid.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
   await bag.getByRole("button", { name: "Go to Forge" }).click();
   const forge = page.getByRole("dialog", { name: "Forge", exact: true });
+  await expect(forge.locator("footer")).toContainText("Equipment 60/60");
   await forge.getByRole("button", { name: "Enhance", exact: true }).click();
-  await expect(forge.getByRole("heading", { name: "Last Fang Charm" })).toBeVisible();
+  await expect(forge.getByRole("heading", { name: "Last Frostfin Crest" })).toBeVisible();
   await expect(forge.locator(".inventory-enhancement b")).toHaveText([
     /^\+20 ATK/,
     /^\+22 ATK/,
   ]);
   await expect(forge.locator(".inventory-yield")).toContainText("1 / 1");
   await forge.getByRole("button", { name: "Enhance to +1" }).click();
-  await expect(forge.getByRole("heading", { name: "Last Fang Charm +1" })).toBeVisible();
+  await expect(forge.getByRole("heading", { name: "Last Frostfin Crest +1" })).toBeVisible();
   await expect(forge.getByRole("button", { name: "Enhance to +2" })).toBeDisabled();
   expect(await forge.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
@@ -220,8 +223,8 @@ for (const [width, height] of [[360, 640], [390, 844], [676, 876], [1280, 900]])
     await page.addInitScript(() => {
       const items = Array.from({ length: 11 }, (_, index) => ({
         id: "item-" + index,
-        itemCode: "FANG_CHARM",
-        name: index === 0 ? "Fang Charm of the Emerald Forest Guardian" : "Fang Charm",
+        itemCode: "FROSTFIN_CREST",
+        name: index === 0 ? "Frostfin Crest of the Emerald Forest Guardian" : "Frostfin Crest",
         level: index === 0 ? 9 : 0,
         equippedSpecies: index === 1 ? "gem" : null,
         equipSlot: index === 1 ? 3 : null,
@@ -269,7 +272,7 @@ for (const [width, height] of [[360, 640], [390, 844], [676, 876], [1280, 900]])
     await expect(details.getByText("Crit DMG", { exact: false })).toBeVisible();
     await expect(apply).toBeInViewport();
     await apply.click();
-    await expect(slot).toContainText("Fang Charm");
+    await expect(slot).toContainText("Frostfin Crest");
 
     await slot.click();
     await expect(picker.locator(".gear-current")).toHaveText("Current");
@@ -291,14 +294,14 @@ test("mobile Pets allows swaps at capacity and restores focus on Back", async ({
   await page.addInitScript(() => {
     const zero = { atkFlat: 0, hpFlat: 0, speedFlat: 0, critRateBp: 0, critDamageBp: 0, dodgeRateBp: 0 };
     const piece = (id, name, pet, speedFlat) => ({
-      id, name, itemCode: "WIND_FEATHER", equippedSpecies: pet, equipSlot: pet ? 1 : null,
+      id, name, itemCode: "CLOUDTUFT_BRACER", equippedSpecies: pet, equipSlot: pet ? 1 : null,
       bonus: { ...zero, speedFlat },
     });
     sessionStorage.setItem("gemora.preview.inventory.v1", JSON.stringify({
       items: [
         piece("gem", "Gem Feather", "gem", 12),
         piece("leafwing", "Leafwing Feather", "leafwing", 18),
-        ...Array.from({ length: 30 }, (_, i) => piece("bag-" + i, "Spare Feather", null, 4)),
+        ...Array.from({ length: 60 }, (_, i) => piece("bag-" + i, "Spare Feather", null, 4)),
       ],
       stones: 1,
     }));
@@ -311,12 +314,12 @@ test("mobile Pets allows swaps at capacity and restores focus on Back", async ({
   await slot.click();
   const picker = page.getByRole("dialog", { name: "Choose equipment" });
   await picker.getByRole("button", { name: "Next", exact: true }).click();
-  await expect(picker.locator(".gear-option")).toHaveCount(12);
+  await expect(picker.locator(".gear-option")).toHaveCount(20);
   expect(await picker.locator(".gear-results").evaluate(el => el.scrollTop)).toBe(0);
   await picker.getByRole("button", { name: "Previous", exact: true }).click();
   await picker.getByRole("button", { name: "Leave slot empty" }).click();
   await expect(picker.getByRole("button", { name: "Unequip" })).toBeDisabled();
-  await expect(picker.locator(".gear-compare")).toContainText("30/30 used");
+  await expect(picker.locator(".gear-compare")).toContainText("60/60 used");
   await picker.getByRole("combobox", { name: "Location" }).selectOption("worn");
   await picker.getByRole("searchbox", { name: "Search" }).fill("Leafwing");
   await expect(picker.locator(".gear-results button")).toHaveCount(1);
@@ -391,7 +394,7 @@ test("home landmark hover, touch and upgrade dialog keyboard loop", async ({
   ).toBeVisible();
   await mobile.getByRole("button", { name: "Close", exact: true }).tap();
   await mobile.locator(".h-practice .h-sign").tap();
-  await expect(mobile).toHaveURL(/\/practice$/);
+  await expect(mobile).toHaveURL(/\/practice\?preview=board$/);
   await expect(mobile.locator("#b-board [data-cell]")).toHaveCount(49);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Practice", exact: true }).click();
@@ -456,7 +459,7 @@ test("a swipe on an island scrolls the map and Practice returns to the same plac
       ),
     );
     await practice.tap();
-    await page.waitForURL("**/practice");
+    await page.waitForURL(/\/practice\?preview=board$/);
     const before = await page.evaluate(() =>
       Number(sessionStorage.getItem("testPracticeDeparture")),
     );

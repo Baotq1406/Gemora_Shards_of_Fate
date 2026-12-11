@@ -3,7 +3,7 @@ import "./service-status.css";
 
 const services = [
   { name: "Game API", path: "/api/v1/health" },
-  { name: "PostgreSQL", path: "/api/v1/health/ready" },
+  { name: "PostgreSQL", path: "/api/v1/admin/health/ready" },
 ] as const;
 
 type Service = (typeof services)[number];

@@ -3,6 +3,98 @@ import { legalMoves } from "@gemora/game-core";
 import { createOpeningBattle, applyOpeningMove } from "@gemora/game-core/opening";
 import { randomUUID } from "node:crypto";
 
+test("Forge selects individual duplicate copies across 60 mobile slots and persists the batch in demo", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto("/?preview=home");
+  await page.evaluate(async () => {
+    const { demoEquipment } = await import("/src/team/pet-equipment.ts");
+    const store = demoEquipment();
+    const [fang, wind] = await store.list();
+    store.replace([
+      ...Array.from({ length: 59 }, (_, i) => ({ ...wind, id: "wind-" + i })),
+      { ...fang, id: "fang-59", level: 2 },
+    ]);
+    store.addStones(2);
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Forge", exact: true }).click();
+  let forge = page.getByRole("dialog", { name: "Forge", exact: true });
+  await expect(forge).toContainText("Equipment 60/60");
+  await forge.getByRole("button", { name: "Select multiple" }).click();
+  const review = forge.getByRole("button", { name: "Review", exact: true });
+  await expect(review).toBeDisabled();
+  await forge.getByRole("button", { name: "Select 3★ +0" }).click();
+  await expect(forge).toContainText("59 selected");
+  await expect(forge.getByRole("button", { name: "Frostfin Crest +2" })).toHaveAttribute("aria-pressed", "false");
+  await forge.getByRole("button", { name: "Clear", exact: true }).click();
+  await forge.locator('[data-id="wind-0"]').click();
+  await forge.locator('[data-id="wind-1"]').click();
+  await forge.locator('[data-id="wind-1"]').click();
+  await expect(forge.locator('[data-id="wind-0"]')).toHaveAttribute("aria-pressed", "true");
+  await forge.getByRole("button", { name: "Frostfin Crest +2" }).click();
+  await review.click();
+  await expect(forge.getByRole("list", { name: "Equipment to consume" })).toContainText("4★ +2");
+  await forge.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(forge).toContainText("Equipment 60/60 → 58/60");
+  await review.click();
+  await forge.getByRole("button", { name: "Confirm dismantle" }).click();
+  await expect(forge.getByRole("status")).toContainText("2 equipment copies dismantled. +4 Upgrade Stones.");
+  await page.reload();
+  await page.getByRole("button", { name: "Forge", exact: true }).click();
+  forge = page.getByRole("dialog", { name: "Forge", exact: true });
+  await expect(forge).toContainText("6 Upgrade Stones");
+  await expect(forge).toContainText("Equipment 58/60");
+});
+
+test("Forge retries the same batch after losing a committed account response", async ({ page }) => {
+  test.skip(!process.env.TEST_DATABASE_URL, "Requires the isolated backend");
+  const suffix = randomUUID().slice(0, 8);
+  const post = (path, data) => page.request.post("/api/v1/" + path, {
+    data,
+    headers: { Origin: "http://localhost:8080" },
+  });
+  const account = { email: `bulk-forge-${suffix}@example.test`, password: "Forest journey 2026!" };
+  expect((await post("auth/register", account)).status()).toBe(201);
+  expect((await post("auth/login", account)).status()).toBe(200);
+  expect((await post("players/me/onboarding", { playerName: "Bulk" + suffix })).status()).toBe(200);
+  const path = "players/me/economy/forge/dismantle-batch";
+  const snapshot = async () => (await page.request.get("/api/v1/players/me/inventory")).json();
+  // The first home snapshot grants starter equipment once.
+  expect((await page.request.get("/api/v1/players/me/home")).ok()).toBe(true);
+  const initial = await snapshot();
+  const { id: itemId } = initial.equipment.entries[0];
+  expect(initial.equipment.capacity).toBe(60);
+  expect((await post(path, { requestKey: randomUUID(), items: [] })).status()).toBe(400);
+  const duplicate = { itemId, expectedLevel: 0 };
+  expect((await post(path, { requestKey: randomUUID(), items: [duplicate, duplicate] })).status()).toBe(400);
+  expect((await post(path, { requestKey: randomUUID(), items: [{ itemId, expectedLevel: 1 }] })).status()).toBe(409);
+
+  const payloads = [];
+  await page.route("**/api/v1/" + path, async (route) => {
+    payloads.push(route.request().postDataJSON());
+    if (payloads.length === 1) {
+      const committed = await route.fetch();
+      expect(committed.status()).toBe(200);
+      await route.abort();
+    } else await route.continue();
+  });
+  await page.goto("/home");
+  await page.getByRole("button", { name: "Forge", exact: true }).click();
+  const forge = page.getByRole("dialog", { name: "Forge", exact: true });
+  await forge.getByRole("button", { name: "Select multiple" }).click();
+  await forge.getByRole("button", { name: "Select 3★ +0" }).click();
+  await forge.getByRole("button", { name: "Review", exact: true }).click();
+  await forge.getByRole("button", { name: "Confirm dismantle" }).click();
+  await expect(forge.getByRole("button", { name: "Retry dismantle" })).toBeEnabled();
+  await forge.getByRole("button", { name: "Retry dismantle" }).click();
+  await expect(forge.getByRole("status")).toContainText("2 equipment copies dismantled. +2 Upgrade Stones.");
+  expect(payloads).toHaveLength(2);
+  expect(payloads[1]).toEqual(payloads[0]);
+  const after = await snapshot();
+  expect(after.equipment.used).toBe(2);
+  expect(after.items.entries.find(item => item.itemCode === "UPGRADE_STONE").quantity).toBe(2);
+});
+
 test("claiming once updates the calendar and persists inventory eggs and wallet gold", async ({ page }) => {
   test.skip(!process.env.TEST_DATABASE_URL, "Requires the isolated backend");
   const suffix = randomUUID().slice(0, 8);
@@ -49,21 +141,21 @@ test("Forge spends a Woods scale at +3 and carries the enhanced bonus into battl
   await page.setViewportSize({width:390,height:844});
   await page.goto("/home");
   await page.getByRole("button",{name:"Forge",exact:true}).click();
-  for (const name of ["Fang Charm","Ruby Lens"]) {
+  for (const name of ["Frostfin Crest","Frostfin Bracer"]) {
     await page.getByRole("button",{name,exact:true}).click();
     await page.locator("[data-dismantle]").click();
     await page.locator("[data-confirm]").click();
     await expect(page.getByRole("button",{name,exact:true})).toHaveCount(0);
   }
   await page.getByRole("button",{name:"Enhance",exact:true}).click();
-  await page.getByRole("button",{name:"Wind Feather",exact:true}).click();
+  await page.getByRole("button",{name:"Cloudtuft Bracer",exact:true}).click();
   await page.getByRole("button",{name:"Enhance to +1",exact:true}).click();
   await page.getByRole("button",{name:"Enhance to +2",exact:true}).click();
   await expect(page.getByRole("button",{name:"Enhance to +3",exact:true})).toBeDisabled();
   const encounter = await (await post("players/me/opening/start",{stage:1})).json();
   const complete = moves => post("players/me/opening/complete",{stage:1,battleId:encounter.battleId,moves});
   expect((await complete([])).status()).toBe(400);
-  let state = createOpeningBattle(1,encounter.team,encounter.builds,encounter.seed);
+  let state = createOpeningBattle(1,encounter.team,encounter.builds,encounter.seed,encounter.rules);
   const moves = [];
   while (state.status === "active" && moves.length < 160) {
     const candidates = [["skill"],...legalMoves(state.board).map(([a,b])=>["swap",a,b])];
@@ -90,17 +182,17 @@ test("Forge spends a Woods scale at +3 and carries the enhanced bonus into battl
   await page.reload();
   await page.getByRole("button",{name:"Forge",exact:true}).click();
   await page.getByRole("button",{name:"Enhance",exact:true}).click();
-  await page.getByRole("button",{name:"Wind Feather +2",exact:true}).click();
+  await page.getByRole("button",{name:"Cloudtuft Bracer +2",exact:true}).click();
   await page.getByRole("button",{name:"Enhance to +3",exact:true}).click();
-  await expect(page.getByRole("button",{name:"Wind Feather +3",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Cloudtuft Bracer +3",exact:true})).toBeVisible();
   const home = await (await page.request.get("/api/v1/players/me/home")).json();
   expect(home.economy.inventory.some(i=>i.itemCode === "WILD_DRAKE_SCALE")).toBe(false);
   const gear = await (await page.request.get("/api/v1/players/me/equipment")).json();
-  const feather = gear.find(i=>i.itemCode === "WIND_FEATHER");
-  expect(feather.bonus.speedFlat).toBe(16);
+  const feather = gear.find(i=>i.itemCode === "CLOUDTUFT_BRACER");
+  expect(feather.bonus.speedFlat).toBe(4);
   expect((await post("players/me/equipment",{species:"gem",slot:1,itemId:feather.id})).status()).toBe(200);
   const upgraded = await (await post("players/me/opening/start",{stage:1})).json();
-  expect(upgraded.builds.gem.speed).toBe(encounter.builds.gem.speed+16);
+  expect(upgraded.builds.gem.speed).toBe(encounter.builds.gem.speed+4);
 });
 
 test("account inventory snapshot and pet feed persist through retry and reload", async ({page}) => {
@@ -188,7 +280,7 @@ test("pet ascension previews held EXP and level 60 keeps profile and PvE stats i
     );
     await db.query(
       'UPDATE "OwnedEquipment" SET level=9, "equippedSpecies"=$2, "equipSlot"=1 WHERE "profileId"=$1 AND "itemCode"=$3',
-      [player.id, "gem", "FANG_CHARM"],
+      [player.id, "gem", "FROSTFIN_CREST"],
     );
     await db.query(
       'INSERT INTO "InventoryStack" ("profileId", "itemCode", quantity) VALUES ($1, $2, 1), ($1, $3, 2)',
@@ -208,15 +300,15 @@ test("pet ascension previews held EXP and level 60 keeps profile and PvE stats i
     await button("Level Up").click();
     await button("Add one Small EXP Berry").click();
     await expect(page.locator('.gear-compare [data-stat="maxHp"] dd')).toHaveText("2189 → 2209");
-    await expect(page.locator('.gear-compare [data-stat="atk"] dd')).toHaveText("319 → 322");
+    await expect(page.locator('.gear-compare [data-stat="atk"] dd')).toHaveText("310 → 313");
     await expect(page.locator('.gear-compare [data-stat="dodgeRateBp"] dd')).toHaveText("2.9% → 2.95%");
     await button("Use berries").click();
     await expect(page.locator(".pet-identity")).toContainText("Level 60 · MAX");
     await expect(button("Level Up")).toHaveCount(0);
-    await expect(page.locator(".pet-stats")).toContainText("322");
+    await expect(page.locator(".pet-stats")).toContainText("313");
     const next = await (await post("players/me/opening/start", { stage: 1 })).json();
     expect(next.builds.gem).toMatchObject({
-      maxHp: 2209, atk: 322, speed: 105.9, critRateBp: 2040,
+      maxHp: 2209, atk: 313, speed: 105.9, critRateBp: 1660,
       critDamageBp: 16475, dodgeRateBp: 295,
     });
     expect((await post("players/me/pets/gem/feed", { requestKey: randomUUID(), quantities: [1, 0, 0] })).status()).toBe(409);

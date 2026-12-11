@@ -1,5 +1,28 @@
-import { SPECIES, combatStats, createHero } from "../pets/stats.ts";
+import { createHero, type TeamBuild } from "../pets/stats.ts";
 import { SPECIES_SKILLS } from "../pets/skills.ts";
+import {
+  isBattleSpecies,
+  isLegacySpecies,
+  legacySkillType,
+} from "../pets/catalog.ts";
+import { castEnemySkill, readyEnemySkill } from "./enemy-skill.ts";
+import type { EnemyCast } from "../campaign/enemy-skills.ts";
+import { enemySkillKit } from "../campaign/enemy-skills.ts";
+import { executePetSkill, type SkillDamage } from "./skill-executor.ts";
+import {
+  afterIncomingHit,
+  incomingPower,
+  playerHit,
+  resolveHit,
+} from "../combat/hits.ts";
+import {
+  clearLunarFromFallenCasters,
+  finishCombatPhase,
+  manaFromGems,
+  PET_SKILL_RULES,
+  shieldRoom,
+  usesPetSkills,
+} from "../combat/status-effects.ts";
 import {
   SIZE,
   ACTIONS,
@@ -19,6 +42,7 @@ import type { Battle, Hero, Enemy, Frame, Effect, Outcome } from "./types.ts";
 import {
   DUMMY_TIERS,
   DEFAULT_PRACTICE,
+  practiceSpecies,
   SWITCH_COOLDOWN_TURNS,
   type PracticeOptions,
 } from "../practice/settings.ts";
@@ -26,7 +50,7 @@ import {
 /** Battle reducers own refill RNG, cascade settlement and turn transitions.
  * Renderers consume snapshots only. AI receives the same simulation rules. */
 import { searchEnemyMoves } from "../ai/index.ts";
-import { equipmentCatalog, equipmentSets } from "../equipment/catalog.ts";
+import { equipmentSets } from "../equipment/catalog.ts";
 import {
   afterMatchReward,
   afterSkill,
@@ -94,14 +118,19 @@ function arrangeOneMove(board: Board): void {
   }
 }
 
-function movesForTurn(state: Battle, frames: Frame[] | null): [number, number][] {
+function movesForTurn(
+  state: Battle,
+  frames: Frame[] | null,
+): [number, number][] {
   const board = state.board;
   const moves = legalMoves(board);
   if (moves.length) return moves;
 
   // Keep the board settled throughout the shuffle. The fallback also starts
   // from a settled layout, even for very uneven inventories.
-  const ordinary = board.flatMap((gem, i) => gem?.special === "none" ? [i] : []);
+  const ordinary = board.flatMap((gem, i) =>
+    gem?.special === "none" ? [i] : [],
+  );
   for (let n = ordinary.length - 1; n > 0; n--) {
     const i = ordinary[n];
     const j = ordinary[Math.floor(random(state) * (n + 1))];
@@ -113,9 +142,20 @@ function movesForTurn(state: Battle, frames: Frame[] | null): [number, number][]
     arrangeOneMove(board);
     available = legalMoves(board);
   }
-  snapshot(frames, state, "shuffle", [], [
-    { kind: "shuffle", amount: 0, target: 0, text: "No moves left. Shuffling…" },
-  ]);
+  snapshot(
+    frames,
+    state,
+    "shuffle",
+    [],
+    [
+      {
+        kind: "shuffle",
+        amount: 0,
+        target: 0,
+        text: "No moves left. Shuffling…",
+      },
+    ],
+  );
   return available;
 }
 
@@ -185,14 +225,14 @@ export function createBattle(seed = 17011): Battle {
 export function createPractice(
   seed = 17011,
   options: PracticeOptions = DEFAULT_PRACTICE,
+  builds?: TeamBuild,
 ): Battle {
+  const species = options.pets.map(practiceSpecies);
   if (
-    !options.pets.length ||
-    options.pets.length > 3 ||
-    new Set(options.pets).size !== options.pets.length ||
-    options.pets.some(
-      (pet) => !["normal", "fire", "water", "nature"].includes(pet),
-    ) ||
+    !species.length ||
+    species.length > 3 ||
+    new Set(species).size !== species.length ||
+    species.some((pet) => !isBattleSpecies(pet)) ||
     (options.targetElement !== undefined &&
       !ELEMENTS.includes(options.targetElement)) ||
     !Object.prototype.hasOwnProperty.call(DUMMY_TIERS, options.tier) ||
@@ -200,29 +240,14 @@ export function createPractice(
     ![50, 75, 100].includes(options.hpPercent) ||
     ![0, 50, 100].includes(options.mana) ||
     (options.sparring !== undefined && typeof options.sparring !== "boolean") ||
-    Object.entries(options.equipmentSets ?? {}).some(
-      ([species, code]) =>
-        !Object.prototype.hasOwnProperty.call(SPECIES, species) ||
-        !equipmentSets.some((set) => set.code === code),
-    ) ||
     typeof options.switchCooldown !== "boolean"
   )
     throw new Error("Invalid practice options");
   const state = createBattle(seed);
-  const available = [...state.heroes, createHero("gem")];
-  state.heroes = options.pets.map((pet) => {
-    const hero = available.find((h) => h.element === pet)!;
-    const set = equipmentSets.find(
-      (entry) => entry.code === options.equipmentSets?.[hero.species],
-    );
-    if (set) {
-      const bonuses = equipmentCatalog
-        .filter((gear) => gear.set === set)
-        .map((gear) => gear.bonus);
-      Object.assign(hero, combatStats(hero.species, bonuses), {
-        equipmentSet: set.effect,
-      });
-    }
+  state.rules = PET_SKILL_RULES;
+  state.heroes = species.map((pet) => {
+    // Apply the equipped build before calculating the selected starting HP.
+    const hero = { ...createHero(pet), ...builds?.[pet] };
     return {
       ...hero,
       hp: Math.floor((hero.maxHp * options.hpPercent) / 100),
@@ -276,10 +301,11 @@ function snapshot(
         m.damage += e.amount;
         m.turnDamage += e.amount;
       }
-      if (e.kind === "heal") m.healing += e.amount;
-      if (e.kind === "guard") m.shield += e.amount;
-      if (e.kind === "mana") m.mana += e.amount;
-      m.blocked += e.blocked ?? 0;
+      if (e.kind === "heal" && e.side !== "enemy") m.healing += e.amount;
+      if (e.kind === "guard" && e.side !== "enemy") m.shield += e.amount;
+      if (e.kind === "mana" && e.side !== "enemy") m.mana += e.amount;
+      if (!usesPetSkills(state) || e.kind === "enemy")
+        m.blocked += e.blocked ?? 0;
       if (e.equipmentSet) {
         const equipment = (m.equipment ??= {
           damage: 0,
@@ -317,20 +343,24 @@ function heroDamage(
   target: Enemy,
   critical = state.story && random(state) * 10000 < hero.critRateBp,
   swordPower = power,
+  step?: SkillDamage,
 ) {
   const eclipse = eclipseBonus(hero, target, state.turn);
   const damage = (value: number) =>
     critical ? (value * hero.critDamageBp) / 10000 : value;
   const equipmentSet =
     eclipse || swordPower !== power ? hero.equipmentSet : undefined;
+  const v3 = usesPetSkills(state);
   const unboosted = equipmentSet
-    ? dealDamage(damage(power), hero.element, { ...target }).amount
+    ? (v3
+        ? playerHit(state, hero, clone(target), damage(power), step)
+        : dealDamage(damage(power), hero.element, { ...target })
+      ).amount
     : 0;
-  const hit = dealDamage(
-    damage(swordPower * (1 + eclipse / 100)),
-    hero.element,
-    target,
-  );
+  const strength = damage(swordPower * (1 + eclipse / 100));
+  const hit = v3
+    ? playerHit(state, hero, target, strength, step)
+    : { ...dealDamage(strength, hero.element, target), secondary: [] };
   if (critical) hit.matchup += " · Critical!";
   if (equipmentSet)
     hit.matchup +=
@@ -349,6 +379,7 @@ function applyEffect(
   count: number,
   critical?: boolean,
   collectedMana = false,
+  secondary: Effect[] = [],
 ): Effect {
   const hero = state.heroes[state.actor];
   let amount = 0,
@@ -370,6 +401,7 @@ function applyEffect(
       critical,
       (hero.atk * count * (multiplier + bonus / 100)) / 3,
     );
+    secondary.push(...hit.secondary);
     amount = hit.amount;
     text = `${hero.name}: ${amount} damage → ${enemy.name}${hit.matchup}`;
     text += finishDamage(state);
@@ -390,7 +422,9 @@ function applyEffect(
     text = amount ? `${hero.name}: +${amount} HP` : `${hero.name}: HP is full`;
   } else if (kind === "guard") {
     amount = Math.min(
-      Math.floor(hero.maxHp * 0.3) - hero.guard,
+      usesPetSkills(state)
+        ? shieldRoom(hero)
+        : Math.floor(hero.maxHp * 0.3) - hero.guard,
       Math.floor(hero.maxHp * count * 0.03),
     );
     hero.guard += amount;
@@ -398,7 +432,10 @@ function applyEffect(
       ? `${hero.name}: +${amount} shield`
       : `${hero.name}: Shield is full`;
   } else if (kind === "mana") {
-    amount = Math.min(100 - hero.mana, count * 6);
+    amount = Math.min(
+      100 - hero.mana,
+      usesPetSkills(state) ? manaFromGems(hero, count) : count * 6,
+    );
     hero.mana += amount;
     text = amount
       ? `${hero.name}: +${amount} mana`
@@ -421,15 +458,17 @@ function applyMatchRewards(
   critical?: boolean,
 ) {
   for (const [kind, count] of collected) {
+    const secondary: Effect[] = [];
     const reward = applyEffect(
       state,
       kind,
       count,
       critical,
       collected.has("mana"),
+      secondary,
     );
     const extra = afterMatchReward(state, kind, count, reward);
-    emit?.([reward, ...extra]);
+    emit?.([reward, ...secondary, ...extra]);
   }
 }
 function refill(state: Battle, visibleOnly: boolean): void {
@@ -440,7 +479,8 @@ function refill(state: Battle, visibleOnly: boolean): void {
       if (state.board[row * SIZE + col])
         remaining.push(state.board[row * SIZE + col]!);
     for (let row = SIZE - 1, n = 0; row >= 0; row--, n++)
-      state.board[row * SIZE + col] = remaining[n] ?? (visibleOnly ? null : tile(state));
+      state.board[row * SIZE + col] =
+        remaining[n] ?? (visibleOnly ? null : tile(state));
   }
 
   // Unknown incoming gems break runs during a visible-board simulation.
@@ -448,7 +488,9 @@ function refill(state: Battle, visibleOnly: boolean): void {
   const board = state.board;
   if (findMatches(board).length || !playableSwaps(board).next().done) return;
 
-  const incoming = board.filter((gem): gem is Tile => !!gem && gem.id >= firstNewId);
+  const incoming = board.filter(
+    (gem): gem is Tile => !!gem && gem.id >= firstNewId,
+  );
   const start = Math.floor(random(state) * incoming.length);
   const color = Math.floor(random(state) * ACTIONS.length);
   for (let i = 0; i < incoming.length; i++) {
@@ -458,7 +500,8 @@ function refill(state: Battle, visibleOnly: boolean): void {
       const candidate = ACTIONS[(color + j) % ACTIONS.length];
       if (candidate === original) continue;
       gem.kind = candidate;
-      if (!findMatches(board).length && !playableSwaps(board).next().done) return;
+      if (!findMatches(board).length && !playableSwaps(board).next().done)
+        return;
     }
     gem.kind = original;
   }
@@ -489,7 +532,8 @@ function planWave(
       // Prefer an ordinary gem so existing modifiers can be collected now.
       const at =
         [...swapped, ...group.cells].find(
-          (cell) => group.cells.includes(cell) && board[cell]?.special === "none",
+          (cell) =>
+            group.cells.includes(cell) && board[cell]?.special === "none",
         ) ?? destination;
       upgrades.add(at);
       continue;
@@ -517,7 +561,11 @@ function planWave(
   // A new double survives overlapping bursts. A same-kind Prism takes priority
   // so its board-wide sweep can collect every tile of that kind.
   for (const at of upgrades) {
-    if (bonuses.some((bonus) => bonus.special === "prism" && bonus.kind === board[at]?.kind))
+    if (
+      bonuses.some(
+        (bonus) => bonus.special === "prism" && bonus.kind === board[at]?.kind,
+      )
+    )
       upgrades.delete(at);
     else removed.delete(at);
   }
@@ -588,14 +636,21 @@ function clearWave(
   for (const at of wave.upgrades)
     state.board[at] = { ...state.board[at]!, special: "double" };
   snapshot(frames, state, "clear", wave.cells, [], counts);
-  if (frames && wave.bonuses.length) frames[frames.length - 1].bonuses = wave.bonuses;
+  if (frames && wave.bonuses.length)
+    frames[frames.length - 1].bonuses = wave.bonuses;
   wave.cells.forEach((i) => {
     state.board[i] = null;
   });
   refill(state, visibleOnly);
   snapshot(frames, state, "fall");
 }
-export function enemyIntent(enemy: Enemy, turn: number) {
+export function enemyIntent(enemy: Enemy, turn: number, rules?: number) {
+  if (enemy.kit) {
+    const cast = readyEnemySkill(enemy);
+    return cast
+      ? `Next · ${cast === "ultimate" ? "ULT" : "Skill"} · ${enemySkillKit(enemy.kit, rules)[cast].name}`
+      : "";
+  }
   if (!enemy.pattern) return "";
   const period = 3;
   const remaining = (period - (turn % period)) % period;
@@ -621,6 +676,7 @@ export function expireTurn(input: Battle): Outcome {
     };
   const state = clone(input);
   const frames: Frame[] = [];
+  finishCombatPhase(state, "player");
   enemyTurn(state, frames, 0, false);
   return { ok: true, state, frames };
 }
@@ -649,21 +705,93 @@ function enemyMatch(
   const special = state.turn % 3 === 0;
   prepareEnemyGuard(enemy, special);
   const hero = state.heroes[state.actor];
+  const rollDodge = () => random(state) * 10000 < hero.dodgeRateBp;
+  resolveEnemyPayout(
+    state,
+    enemy,
+    hero,
+    state.actor,
+    special,
+    collected,
+    rollDodge,
+    (effects, cast) => {
+      if (usesPetSkills(state)) finishDamage(state);
+      snapshot(frames, state, "enemy", [], effects);
+      if (cast) frames[frames.length - 1].enemySkill = cast;
+    },
+  );
+  delete state.enemyMoving;
+}
+
+/** Both AI and playback resolve the announced cast after cascades and deployment,
+ * before this swap awards resources. Never recheck readiness mid-payout. */
+function resolveEnemyPayout(
+  state: Battle | undefined,
+  enemy: Enemy,
+  hero: Hero,
+  actor: number,
+  special: boolean,
+  collected: GemCounts,
+  dodged: (kind: "skill" | "attack") => boolean,
+  emit: (effects: Effect[], cast?: EnemyCast) => void,
+) {
+  const cast = readyEnemySkill(enemy);
+  if (state && cast) {
+    const effects = castEnemySkill(state, enemy, cast, (power) =>
+      enemyStrike(enemy, hero, actor, power, dodged("skill"), state),
+    );
+    emit(effects, cast);
+    if (enemy.hp <= 0 || hero.hp <= 0) return;
+  }
   for (const [kind, count] of collected) {
-    const dodged =
-      kind === "attack" && random(state) * 10000 < hero.dodgeRateBp;
-    const effect = applyEnemyEffect(
+    const effects = applyEnemyEffect(
       enemy,
       hero,
-      state.actor,
+      actor,
       special,
       kind,
       count,
-      dodged,
+      kind === "attack" && dodged("attack"),
+      state,
     );
-    snapshot(frames, state, "enemy", [], [effect]);
+    emit(effects);
+    if (state && usesPetSkills(state) && (enemy.hp <= 0 || hero.hp <= 0))
+      return;
   }
-  delete state.enemyMoving;
+}
+
+function enemyStrike(
+  enemy: Enemy,
+  hero: Hero,
+  actor: number,
+  power: number,
+  dodged: boolean,
+  state?: Battle,
+): Effect[] {
+  const hit = dodged ? undefined : enemyDamage(enemy, hero, power, state);
+  return [
+    {
+      kind: "enemy",
+      target: actor,
+      amount: hit?.amount ?? 0,
+      ...(state && usesPetSkills(state) ? { side: "player" as const } : {}),
+      text: hit
+        ? enemy.name +
+          ": " +
+          hero.name +
+          " -" +
+          hit.amount +
+          " HP" +
+          hit.matchup
+        : hero.name + " dodged!",
+      ...(hit?.blocked && { blocked: hit.blocked }),
+      ...(hit?.equipmentAmount !== undefined && {
+        equipmentSet: "VERDANT_SENTINEL" as const,
+        equipmentAmount: hit.equipmentAmount,
+      }),
+    },
+    ...(hit?.secondary ?? []),
+  ];
 }
 
 function prepareEnemyGuard(enemy: Enemy, special: boolean) {
@@ -679,30 +807,21 @@ function applyEnemyEffect(
   kind: ActionKind,
   count: number,
   dodged: boolean,
-): Effect {
+  state?: Battle,
+): Effect[] {
   let amount = 0;
-  let blocked = 0;
-  let equipmentAmount: number | undefined;
   let text: string;
   if (kind === "attack") {
     let power = (enemy.atk * count) / 3;
     if (special && enemy.pattern === "heavy") power *= 1.6;
-    if ((enemy.rage ?? 0) >= 100) {
+    if (!enemy.kit && (enemy.rage ?? 0) >= 100) {
       power *= 2;
       enemy.rage = 0;
-    } else if ((enemy.mana ?? 0) >= 40) {
+    } else if (!enemy.kit && (enemy.mana ?? 0) >= 40) {
       power *= 1.4;
       enemy.mana! -= 40;
     }
-    if (dodged) text = hero.name + " dodged!";
-    else {
-      const hit = enemyDamage(enemy, hero, power);
-      amount = hit.amount;
-      blocked = hit.blocked;
-      equipmentAmount = hit.equipmentAmount;
-      text =
-        enemy.name + ": " + hero.name + " -" + amount + " HP" + hit.matchup;
-    }
+    return enemyStrike(enemy, hero, actor, power, dodged, state);
   } else if (kind === "heal") {
     amount = Math.min(
       enemy.maxHp - enemy.hp,
@@ -712,37 +831,73 @@ function applyEnemyEffect(
     text = enemy.name + ": +" + amount + " HP";
   } else if (kind === "guard") {
     amount = Math.min(
-      Math.floor(enemy.maxHp * 0.3) - (enemy.guard ?? 0),
+      state && usesPetSkills(state)
+        ? shieldRoom(enemy)
+        : Math.floor(enemy.maxHp * 0.3) - (enemy.guard ?? 0),
       Math.floor(enemy.maxHp * count * 0.03),
     );
     enemy.guard = (enemy.guard ?? 0) + amount;
     text = enemy.name + ": +" + amount + " shield";
   } else {
     const old = enemy[kind] ?? 0;
-    enemy[kind] = Math.min(100, old + count * (kind === "mana" ? 6 : 8));
+    const gain =
+      kind === "mana"
+        ? state && usesPetSkills(state)
+          ? manaFromGems(enemy, count)
+          : count * 6
+        : count * 8;
+    enemy[kind] = Math.min(100, old + gain);
     amount = enemy[kind]! - old;
     text = enemy.name + ": +" + amount + " " + kind;
   }
-  return {
-    kind: kind === "attack" ? "enemy" : kind,
-    target: kind === "attack" ? actor : 0,
-    amount,
-    text,
-    ...(blocked && { blocked }),
-    ...(equipmentAmount !== undefined && {
-      equipmentSet: "VERDANT_SENTINEL",
-      equipmentAmount,
-    }),
-  };
+  return [
+    {
+      kind,
+      target: state && usesPetSkills(state) ? state.enemies.indexOf(enemy) : 0,
+      ...(state && usesPetSkills(state) ? { side: "enemy" as const } : {}),
+      amount,
+      text,
+    },
+  ];
 }
 
 function enemyDamage(
   enemy: Enemy,
   hero: Hero,
   power: number,
-): ReturnType<typeof dealDamage> & { equipmentAmount?: number } {
+  state?: Battle,
+): ReturnType<typeof dealDamage> & {
+  equipmentAmount?: number;
+  secondary: Effect[];
+} {
   const reduction = verdantReduction(hero);
-  if (!reduction) return dealDamage(power, enemy.element, hero);
+  if (state && usesPetSkills(state)) {
+    const hadIce =
+      hero.shields?.some((layer) => layer.source === "Frostshell") ?? false;
+    const strength = incomingPower(state, enemy, hero, power);
+    const original = reduction
+      ? resolveHit(clone(hero), strength, enemy.element).amount
+      : 0;
+    const hit = resolveHit(
+      hero,
+      (strength * (100 - reduction)) / 100,
+      enemy.element,
+    );
+    const secondary = afterIncomingHit(state, enemy, hero, hit.amount, hadIce);
+    clearLunarFromFallenCasters(state);
+    return {
+      ...hit,
+      secondary,
+      ...(reduction
+        ? {
+            equipmentAmount: original - hit.amount,
+            matchup: hit.matchup + " · Verdant Sentinel",
+          }
+        : {}),
+    };
+  }
+  if (!reduction)
+    return { ...dealDamage(power, enemy.element, hero), secondary: [] };
   const original = dealDamage(power, enemy.element, { ...hero }).amount;
   const hit = dealDamage(
     (power * (100 - reduction)) / 100,
@@ -753,6 +908,7 @@ function enemyDamage(
     ...hit,
     matchup: hit.matchup + " · Verdant Sentinel",
     equipmentAmount: original - hit.amount,
+    secondary: [],
   };
 }
 
@@ -804,7 +960,8 @@ function enemyTurn(
         blocked: absorbed,
         matchup,
         equipmentAmount,
-      } = enemyDamage(enemy, hero, power);
+        secondary,
+      } = enemyDamage(enemy, hero, power, state);
       effects.push({
         kind: "enemy",
         target: state.actor,
@@ -816,7 +973,10 @@ function enemyTurn(
         }),
         text: `${enemy.name}: ${absorbed ? `shield blocked ${absorbed}, ` : ""}−${amount} HP ${hero.name}${matchup}`,
       });
+      effects.push(...secondary);
+      if (usesPetSkills(state)) finishDamage(state);
     }
+    if (state.status === "won") break;
     const hero = state.heroes[state.actor];
     if (hero.hp === 0) {
       const living = state.heroes.filter((h) => h.hp > 0);
@@ -833,6 +993,7 @@ function enemyTurn(
   }
   if (effects.length || state.practice)
     snapshot(frames, state, "enemy", [], effects);
+  finishCombatPhase(state, "enemy");
   const expired: Effect[] = [];
   state.heroes.forEach((hero, target) => {
     const temporaryGuard = hero.guard - (hero.persistentGuard ?? 0);
@@ -853,8 +1014,9 @@ function enemyTurn(
     m.turnDamage = 0;
   }
   if (
-    state.heroes.every((h) => h.hp <= 0) ||
-    (!state.practice && state.turn >= 20)
+    state.status !== "won" &&
+    (state.heroes.every((h) => h.hp <= 0) ||
+      (!state.practice && state.turn >= 20))
   )
     state.status = "lost";
   if (state.status === "active") {
@@ -912,7 +1074,7 @@ const simulationRules: SimulationRules = {
   movesForTurn,
   legalMoves,
   prepareEnemyGuard,
-  applyEnemyEffect,
+  resolveEnemyPayout,
   applyMatchRewards,
 };
 
@@ -927,7 +1089,13 @@ export function previewMatchMove(
     return null;
   const frames: Frame[] = [];
   const result = simulateMatch(simulationRules, input, move, seed, frames);
-  return result && { board: result.state.board, collected: [...result.collected], frames };
+  return (
+    result && {
+      board: result.state.board,
+      collected: [...result.collected],
+      frames,
+    }
+  );
 }
 
 /** Public diagnostics API also used by battle execution and the teaching demo. */
@@ -949,7 +1117,11 @@ export function swapTiles(input: Battle, a: number, b: number): Outcome {
   if (input.status !== "active") return reject("The battle has ended.");
   if (!adjacent(a, b))
     return reject("Choose two adjacent tiles in a row or column.");
-  if (!input.heroes[input.actor] || input.heroes[input.actor].hp <= 0)
+  if (
+    !input.heroes[input.actor] ||
+    input.heroes[input.actor].hp <= 0 ||
+    (usesPetSkills(input) && input.pendingEnemyIndex !== undefined)
+  )
     return reject("Choose a living pet.");
   const state = clone(input),
     frames: Frame[] = [];
@@ -958,6 +1130,7 @@ export function swapTiles(input: Battle, a: number, b: number): Outcome {
   applyMatchRewards(state, collected, (effects) =>
     snapshot(frames, state, "action", [], effects),
   );
+  finishCombatPhase(state, "player");
   if (state.status === "active") enemyTurn(state, frames);
   else snapshot(frames, state, "ready");
   return { ok: true, state, frames };
@@ -990,6 +1163,7 @@ export function switchHero(input: Battle, actor: number): Outcome {
   if (state.story && state.pendingEnemyIndex === undefined) {
     const frames: Frame[] = [];
     state.switchCooldown = SWITCH_COOLDOWN_TURNS;
+    finishCombatPhase(state, "player");
     enemyTurn(state, frames, 0, false, actor);
     return { ok: true, state, frames };
   }
@@ -1018,6 +1192,18 @@ export function setPracticeSwitchCooldown(
   return state;
 }
 
+/** Refills the practice gauge without resolving a move or recording a gem reward. */
+export function fillPracticeRage(input: Battle): Battle {
+  if (
+    !input.practice ||
+    input.status !== "active" ||
+    input.pendingEnemyIndex !== undefined ||
+    input.rage === 100
+  )
+    return input;
+  return { ...input, rage: 100 };
+}
+
 export function useSkill(input: Battle, actor: number): Outcome {
   return castSkill(input, actor, false);
 }
@@ -1032,7 +1218,13 @@ function castSkill(input: Battle, actor: number, ultimate: boolean): Outcome {
     frames: [],
     reason,
   });
-  if (input.status !== "active" || !hero || hero.hp <= 0)
+  if (
+    input.status !== "active" ||
+    !hero ||
+    hero.hp <= 0 ||
+    (!usesPetSkills(input) && !isLegacySpecies(hero.species)) ||
+    (usesPetSkills(input) && input.pendingEnemyIndex !== undefined)
+  )
     return reject("This pet cannot use a skill.");
   if (actor !== input.actor)
     return reject("Only the active pet can use skills.");
@@ -1048,8 +1240,22 @@ function castSkill(input: Battle, actor: number, ultimate: boolean): Outcome {
     h.mana -= 40;
     h.usedSkill = true;
   }
-  const skill = SPECIES_SKILLS[h.species][ultimate ? "ultimate" : "normal"];
   if (state.practice) state.practice.metrics.casts++;
+  if (usesPetSkills(state)) {
+    focus(state);
+    const effects = executePetSkill(state, ultimate, (enemy, power, step) =>
+      heroDamage(state, h, power, enemy, undefined, power, step),
+    );
+    finishDamage(state);
+    effects.push(...afterSkill(state, ultimate, effects));
+    snapshot(frames, state, "skill", [], effects);
+    if (ultimate) frames[0].ultimate = true;
+    return { ok: true, state, frames };
+  }
+  if (!isLegacySpecies(h.species))
+    return reject("This pet cannot use a skill.");
+  const skill = SPECIES_SKILLS[h.species][ultimate ? "ultimate" : "normal"];
+  const skillType = legacySkillType(h.species);
   const effects: Effect[] = [];
   if ("nextAttackMultiplier" in skill) {
     // guard includes both layers. Replace only this skill's persistent portion,
@@ -1064,7 +1270,7 @@ function castSkill(input: Battle, actor: number, ultimate: boolean): Outcome {
       amount,
       text: `${skill.name}: ${h.name} gains ${amount} shield; next basic attack +${Math.round((skill.nextAttackMultiplier - 1) * 100)}% (no stacking)`,
     });
-  } else if (SPECIES[h.species].skillType === "damage") {
+  } else if (skillType === "damage") {
     const target = focus(state),
       e = state.enemies[target];
     const { amount, blocked, matchup, equipmentSet, equipmentAmount } =
@@ -1080,7 +1286,7 @@ function castSkill(input: Battle, actor: number, ultimate: boolean): Outcome {
   } else
     state.heroes.forEach((ally, target) => {
       if (ally.hp <= 0) return;
-      const heal = SPECIES[h.species].skillType === "heal";
+      const heal = skillType === "heal";
       const amount = heal
         ? Math.min(ally.maxHp - ally.hp, Math.floor(ally.maxHp * skill.power))
         : Math.min(

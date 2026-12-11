@@ -84,8 +84,4 @@ for pet, filename in FILES.items():
     preview[0].save(QA / f'{pet}.gif',save_all=True,append_images=preview[1:],duration=[900,180,180,100,100,100,180,700]+[170]*7+[1100],loop=0)
     report[pet]={'frames':16,'cell':[256,256],'columns':4,'rows':4,'contact':[128,238],'scale':round(scale,4),'bytes':(OUTPUT/f'{pet}-v1.webp').stat().st_size,'alpha':atlas.getchannel('A').getextrema(),'bounds':[f.getbbox() for f in frames]}
 (QA/'sprite-set-report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
-background = ROOT/'assets/source/home-compact-v1.png'
-if not background.exists():
-    shutil.copyfile(GENERATED/'exec-a6342ff4-9620-418d-a0b5-ec72f4f0a698.png',background)
-Image.open(background).resize((900,1200),Image.Resampling.LANCZOS).save(ROOT/'apps/game-client/public/art/home/compact-v1.webp',quality=88,method=6)
 print(json.dumps({pet:{'frames':v['frames'],'bytes':v['bytes'],'alpha':v['alpha']} for pet,v in report.items()}))

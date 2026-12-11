@@ -11,7 +11,7 @@ interface HomeEvent {
   title: string;
   icon: SymbolName;
   hasReward: () => boolean;
-  mount: (container: HTMLElement) => () => void;
+  mount: (container: HTMLElement, signal: AbortSignal) => () => void;
 }
 
 // The ornamental heading retains the dialog's existing accessible name.
@@ -49,12 +49,13 @@ export function showEvents(
       title: "7-Day Check-in",
       icon: "gem",
       hasReward: () => !!getEconomy()?.checkIn?.canClaim,
-      mount: (container) =>
+      mount: (container, signal) =>
         mountCheckIn(
           container,
           getEconomy,
           wallet,
           timeUntilReset,
+          signal,
           claim,
           demoCheckIn,
         ),
@@ -66,7 +67,7 @@ export function showEvents(
       ${EventSidebar(events)}
       <section class="home-event-detail" id="home-event-content" aria-labelledby="home-event-title"><header><h3 id="home-event-title"></h3></header><div class="home-event-content"></div></section>
     </div>`,
-    (overlay) => {
+    (overlay, _close, signal) => {
       overlay.classList.toggle("event-motion", homeMotionEnabled());
       overlay.insertAdjacentHTML("afterbegin", wallet.markup());
       const shell = overlay.querySelector<HTMLElement>(".home-events")!;
@@ -94,7 +95,7 @@ export function showEvents(
           );
         }
         shell.querySelector("#home-event-title")!.textContent = event.title;
-        refreshContent = event.mount(content);
+        refreshContent = event.mount(content, signal);
         shell.querySelector(".home-event-detail")!.scrollTop = 0;
       }
       choices.forEach((button) =>
@@ -102,7 +103,7 @@ export function showEvents(
           const event = events.find(
             (event) => event.id === button.dataset.event,
           );
-          if (event) select(event);
+          if (event && selected !== event) select(event);
         }),
       );
       shell.addEventListener("economy-updated", () => {

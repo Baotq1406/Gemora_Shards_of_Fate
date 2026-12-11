@@ -34,7 +34,10 @@ npm run dev:server
 ```
 
 - `http://127.0.0.1:3000/api/v1/health`: server đang chạy.
-- `http://127.0.0.1:3000/api/v1/health/ready`: kiểm tra kết nối và bốn bảng auth; trả 503 khi chưa sẵn sàng.
+- `http://127.0.0.1:3000/api/v1/health/ready`: kiểm tra kết nối và schema trên máy chủ. Production yêu cầu kết nối trực tiếp qua loopback.
+- `/api/v1/admin/health/ready`: kiểm tra tương tự từ giao diện admin bằng cookie có quyền quản trị.
+
+Xem [hướng dẫn gateway](../../deploy/gateway/README.md) để cấu hình proxy, log request và bật giới hạn theo tài khoản.
 - Nếu máy khác cần truy cập API, đổi HOST thành `0.0.0.0`, cho phép cổng 3000 trong mạng Private của Windows Firewall, dùng IP LAN máy server. Không cần mở cổng database cho trình duyệt.
 
 Build/chạy bản đã biên dịch:

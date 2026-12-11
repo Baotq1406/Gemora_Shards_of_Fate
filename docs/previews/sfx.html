@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gemora · Nghe thử SFX</title>
+<style>
+  @font-face { font-family: Nunito; src: url("../../apps/game-client/public/fonts/nunito-variable.ttf"); }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: #0b2f36; color: #fff7df; font: 700 16px/1.4 Nunito, system-ui, sans-serif; }
+  body::before { content: ""; position: absolute; inset: 0 0 auto; height: 530px; z-index: -1;
+    background: linear-gradient(0deg, #0b2f36, transparent 87%), linear-gradient(90deg, #06222bef, #0b303758),
+      url("../../apps/game-client/public/art/home/enchanted-lagoon.webp") center 43% / cover; }
+  main { width: min(1040px, 93%); margin: auto; padding: 34px 0 55px; }
+  header { padding: 14px 0 26px; position: relative; text-shadow: 0 2px 10px #052630; }
+  header img { position: absolute; right: 4%; height: 120%; bottom: -6%; z-index: -1; filter: drop-shadow(0 8px 15px #0e212379); }
+  small { color: #ffe2a0; font-size: .8rem; letter-spacing: .17em; font-weight: 1000; }
+  h1 { margin: 3px 0 4px; font-size: clamp(2.1rem, 5vw, 3.4rem); line-height: 1.2; letter-spacing: -.035em; font-weight: 1000; }
+  p { margin: 0; }
+  button, input { font: inherit; cursor: pointer; }
+  button { background: none; border: 0; padding: 0; color: inherit; }
+  :focus-visible { outline: 3px solid #f8ac32; outline-offset: 3px; }
+  #demos, #list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  #demos button { display: flex; align-items: center; text-align: left; gap: 12px; padding: 12px;
+    background: linear-gradient(116deg, #195755, #163d42); border: 1px solid #c79c53; border-radius: 18px;
+    box-shadow: inset 0 0 0 3px #14363a, 0 4px 8px #09242c60; }
+  #demos img { width: 56px; height: 56px; object-fit: contain; }
+  #demos span { flex: 1; }
+  #demos button:hover, #demos .playing { background: #226962; border-color: #ffe295; }
+  #demos em { color: #afded2; font-size: .8rem; display: block; margin-top: 2px; }
+  .player { display: flex; align-items: center; gap: 14px; margin: 17px 0; padding: 0 5px; }
+  output { flex: 1; color: #fbeac2; }
+  label { display: flex; align-items: center; gap: 8px; font-size: .9rem; }
+  input { accent-color: #ffce72; width: 118px; }
+  #stop { border: 1px solid #91bcb6; padding: 7px 16px; border-radius: 12px; }
+  #stop:disabled { opacity: .55; cursor: default; }
+  section { background: #fff3d7; color: #4b3829; padding: 20px; border-radius: 22px; border: 2px solid #d69f4e;
+    box-shadow: inset 0 0 0 3px #ffe9b0, 0 8px 0 #523d2e, 0 21px 34px #051d2455; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 16px; }
+  nav button { flex: auto; min-height: 44px; padding: 8px 10px; border-radius: 12px; font-weight: 900; }
+  nav span { font-size: .82rem; margin-left: 6px; opacity: .82; }
+  nav button:hover { background: #f8e1ae; }
+  nav [aria-pressed=true], nav [aria-pressed=true]:hover { color: white; background: #12695f; box-shadow: inset 0 -3px #104d48; }
+  #list button { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; text-align: left; padding: 14px 12px;
+    border-radius: 13px; background: #fffcf2; border: 1px solid #e8d1a3; box-shadow: 0 2px #edd8ad; font-weight: 900; }
+  #list button:hover, #list .playing { background: #fff; border-color: #238175; box-shadow: 0 2px #238175; }
+  em { font-style: normal; font-weight: 700; }
+  #list em { display: block; color: #75614d; font-size: .78rem; margin-top: 3px; }
+  i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #156e61; color: white; }
+  i::before { content: ""; border: 6px solid transparent; border-left: 10px solid; margin-right: -8px; }
+  #demos i { color: #543a1e; background: #ffdb88; margin-right: 6px; }
+  .playing i::before { border: 0; width: 11px; height: 11px; background: currentColor; border-radius: 2px; margin: 0; }
+  footer { padding: 25px 6px 0; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; font-size: .88rem; color: #b3d4cf; }
+  a { color: #ffde9e; }
+  @media (max-width: 850px) {
+    nav { display: grid; grid-template-columns: repeat(3, 1fr); }
+    #list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #demos img { width: 40px; height: 44px; }
+    #demos i { display: none; }
+    header img { height: 115%; right: 0; }
+  }
+  @media (max-width: 660px) {
+    main { padding: 17px 0 30px; }
+    header { padding: 6px 3px 18px; }
+    header img { height: 82%; top: 0; right: -2%; }
+    h1 { max-width: 70%; font-size: 2rem; text-wrap: balance; }
+    small { font-size: .65rem; }
+    header p { font-size: .86rem; }
+    #list, #demos { grid-template-columns: 1fr; gap: 8px; }
+    #demos button { padding: 7px 12px; }
+    #demos i { display: grid; width: 30px; height: 30px; }
+    .player { flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+    output { flex-basis: 100%; }
+    section { padding: 12px; }
+    nav { gap: 3px; font-size: .87rem; padding-bottom: 10px; }
+    nav button { padding: 5px 1px; }
+    nav span { display: none; }
+    #list button { padding: 10px 13px; }
+  }
+  @media (max-width: 370px) {
+    header img { height: 71%; }
+    input { width: 90px; }
+    #stop { padding-inline: 10px; }
+    nav { font-size: .8rem; }
+  }
+</style>
+<main>
+  <header>
+    <small>GEMORA ✦ SHARDS OF FATE</small>
+    <h1>Thư viện âm thanh</h1>
+    <p id="summary"></p>
+    <img alt="" src="../../apps/game-client/public/art/gemora-baby-dragon.webp">
+  </header>
+  <div id="demos" role="group" aria-label="Nghe thử theo chuỗi"></div>
+  <div class="player">
+    <output aria-live="polite">Chọn một chuỗi hoặc từng âm để nghe thử.</output>
+    <label>Âm lượng <input type="range" min="0" max="100" value="55"></label>
+    <button id="stop" disabled>■ Dừng</button>
+  </div>
+  <section aria-label="Nghe từng hiệu ứng">
+    <nav aria-label="Nhóm âm thanh"></nav>
+    <div id="list"></div>
+  </section>
+  <footer>
+    <span>WAV mono · 32 kHz · Mẫu thử độc lập với game</span>
+    <a href="../art/SFX_PLAN.md">Nguồn âm và kế hoạch SFX ↗</a>
+  </footer>
+</main>
+<script src="../../assets/source/sfx/mixes.js"></script>
+<script>
+  const groups = { board: 'Ghép ngọc', battle: 'Chiến đấu', skills: 'Kỹ năng',
+    summon: 'Triệu hồi', ui: 'Giao diện', rewards: 'Phần thưởng' };
+  const demos = [
+    ['board', 'Combo ngọc', 'Đổi chỗ → 3 đợt ghép', 'board/tile-prism-v1', 'swap match land cascade land chain land'],
+    ['battle', 'Khiên pha lê', 'Dựng → Đỡ → Vỡ', 'board/tile-guard-v1', 'guard block break'],
+    ['summon', 'Mở thưởng', 'So sánh 3★ · 4★ · 5★', 'items/rainbow-gacha-egg', 'reveal-3 reveal-4 reveal-5'],
+    ['summon', 'Nghi thức Prism', 'Thức tỉnh → Quỹ đạo → Phóng sáng → Mở cổng', 'items/rainbow-gacha-egg', 'awaken orbit launch portal'],
+  ];
+  const root = '../../apps/game-client/public/';
+  const statusLine = document.querySelector('output');
+  const slider = document.querySelector('input');
+  const stopButton = document.querySelector('#stop');
+  const list = document.querySelector('#list');
+  const tabs = new Map();
+  let active, player, timer;
+  const count = Object.values(sfxMixes).flatMap(Object.keys).length;
+  document.querySelector('#summary').textContent = count + ' hiệu ứng · ' + Object.keys(groups).length + ' nhóm · ' + demos.length + ' chuỗi nghe thử';
+
+  // One player per run. Changing cues, leaving the page or pressing Escape
+  // cancels the remaining sequence, including callbacks from a previous run.
+  function stop() {
+    clearTimeout(timer);
+    player?.pause();
+    player = active = undefined;
+    stopButton.disabled = true;
+    document.querySelectorAll('.playing').forEach(el => el.classList.remove('playing'));
+    statusLine.textContent = 'Chọn một chuỗi hoặc từng âm để nghe thử.';
+  }
+  function show(group) {
+    tabs.forEach((button, key) => button.setAttribute('aria-pressed', key === group));
+    list.replaceChildren();
+    for (const [id, cue] of Object.entries(sfxMixes[group])) {
+      const button = document.createElement('button');
+      button.dataset.cue = id;
+      button.innerHTML = '<i></i><span>' + cue.label + '<em>' + id + '.wav · ' + cue.duration + ' ms</em></span>';
+      button.onclick = () => play(button, group, [id]);
+      list.append(button);
+    }
+  }
+  function play(button, group, ids) {
+    const toggle = active === button;
+    stop();
+    if (toggle) return;
+    if (ids.length > 1) show(group);
+    active = button;
+    button.classList.add('playing');
+    stopButton.disabled = false;
+    const audio = player = new Audio();
+    audio.volume = slider.value / 100;
+    function failed() {
+      if (audio !== player) return;
+      stop();
+      statusLine.textContent = 'Không mở được file âm thanh. Hãy mở trang từ thư mục dự án.';
+    }
+    function next(index) {
+      if (audio !== player) return;
+      if (index === ids.length) return stop();
+      const id = ids[index];
+      const prefix = ids.length > 1 ? (index + 1) + '/' + ids.length + ' · ' : '';
+      statusLine.textContent = prefix + sfxMixes[group][id].label;
+      const row = list.querySelector('[data-cue="' + id + '"]');
+      row.classList.add('playing');
+      audio.onended = () => {
+        if (audio !== player) return;
+        row.classList.remove('playing');
+        timer = setTimeout(() => next(index + 1), group === 'board' ? 15 : 140);
+      };
+      audio.src = root + 'audio/sfx/' + group + '/' + id + '.wav';
+      audio.play().catch(failed);
+    }
+    next(0);
+  }
+  for (const [group, name] of Object.entries(groups)) {
+    const button = document.createElement('button');
+    button.innerHTML = name + '<span>' + Object.keys(sfxMixes[group]).length + '</span>';
+    button.onclick = () => { stop(); show(group); };
+    tabs.set(group, button);
+    document.querySelector('nav').append(button);
+  }
+  for (const [group, name, hint, art, ids] of demos) {
+    const button = document.createElement('button');
+    button.innerHTML = '<img alt="" src="' + root + 'art/' + art + '.webp"><span>' + name + '<em>' + hint + '</em></span><i></i>';
+    button.onclick = () => play(button, group, ids.split(' '));
+    document.querySelector('#demos').append(button);
+  }
+  show('board');
+  slider.oninput = () => { if (player) player.volume = slider.value / 100; };
+  stopButton.onclick = stop;
+  window.addEventListener('pagehide', stop);
+  window.addEventListener('keydown', e => { if (e.key === 'Escape') stop(); });
+</script>
+</html>

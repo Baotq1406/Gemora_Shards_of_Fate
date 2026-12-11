@@ -1,3 +1,5 @@
+import "./app/sfx";
+
 const preview = new URLSearchParams(window.location.search).get("preview");
 if (
   import.meta.env.DEV &&
@@ -46,8 +48,8 @@ if (
     startOpeningBoard(),
   );
 } else if (preview === "board" || window.location.pathname === "/practice") {
-  void import("./battle/battle-screen").then(({ startBattleScreen }) =>
-    startBattleScreen(),
+  void import("./battle/practice-board").then(({ startPracticeBoard }) =>
+    startPracticeBoard(preview === "board"),
   );
 } else if (
   import.meta.env.DEV &&

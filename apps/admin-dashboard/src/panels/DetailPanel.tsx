@@ -1,7 +1,7 @@
 import {
   ELEMENTS,
   SPECIES,
-  SPECIES_SKILLS,
+  PET_SKILL_DESIGN,
   type Element,
 } from "@gemora/game-core";
 import { isBattleSpecies } from "@gemora/game-core/catalog";
@@ -86,7 +86,7 @@ export function PetEditor({
   const [draft, setDraft] = useState(pet);
   const battleSpecies = isBattleSpecies(pet.species) ? pet.species : null;
   const stats = battleSpecies && SPECIES[battleSpecies];
-  const skills = battleSpecies && SPECIES_SKILLS[battleSpecies];
+  const skills = battleSpecies && PET_SKILL_DESIGN[battleSpecies];
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (draft.name.trim()) onSave({ ...draft, name: draft.name.trim() });

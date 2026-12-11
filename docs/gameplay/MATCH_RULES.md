@@ -18,6 +18,10 @@
 - Nếu bàn hết nước, bộ nạp thử đổi loại một viên vừa rơi. Bàn chỉ xáo lại nếu vẫn chưa có nước đi. Các viên đặc biệt từ trạng thái cũ vẫn dùng hiệu ứng gốc.
 - Trong **Practice → Team & targets → Practice board**, chọn bài ghép 4 ngang, 4 dọc, T/L hoặc Fate Prism để thử.
 
+## Đồng hồ lượt PvE
+
+Mỗi lượt người chơi có 45 giây. Nếu hết giờ mà chưa có nước ghép hợp lệ hoặc hành động tiêu lượt, người chơi mất lượt và quái bắt đầu lượt của mình. Chọn ngọc dở dang, ghép sai và hiệu ứng trả ngọc đều tính vào thời gian lượt. Một nước ghép hợp lệ đã được chấp nhận trước hạn sẽ xử lý hết combo. Practice có thời gian không giới hạn.
+
 ## Phạm vi AI
 
 Toàn bộ quái Map Thiên Nhiên dùng cùng luật ghép với người chơi. Độ khó AI chỉ thay đổi cách chọn nước. Khi quái thu ngọc ×2 đã có trên bàn, nó nhận hai đơn vị như người chơi.

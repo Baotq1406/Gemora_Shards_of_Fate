@@ -1,0 +1,150 @@
+.b-vfx-sprite {
+  display: block;
+  aspect-ratio: 1;
+  pointer-events: none;
+  background: url("/art/skills/pet-skill-effects.webp") var(--vfx-x)
+    var(--vfx-y) / 500% 500% no-repeat;
+}
+
+.b-spell-fx {
+  width: var(--vfx-size, 84px);
+  filter: drop-shadow(0 2px 2px #392a342e);
+}
+
+.b-spell-fx[data-vfx-phase="flight"],
+.b-spell-fx[data-vfx-phase="mote"] {
+  filter: none;
+}
+
+.b-combat-number.b-skill-number {
+  font-size: clamp(17px, 2.2vw, 26px);
+}
+
+.b-combat-number.b-skill-number.b-number-skill.is-ultimate {
+  font-size: clamp(23px, 3.1vw, 38px);
+}
+
+.b-vfx-empowered {
+  filter: drop-shadow(-4px 1px 2px #4124549e) saturate(1.18);
+}
+
+.b-vfx-piercing {
+  filter: drop-shadow(4px 0 2px #f4e8ffab) drop-shadow(-3px 0 2px #9b65f59a);
+}
+
+.b-fighter-vfx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.b-vfx-ward-anchor {
+  position: absolute;
+  translate: -50% -50%;
+}
+
+.b-vfx-shield {
+  rotate: 6deg;
+  opacity: 0.88;
+  filter: drop-shadow(1px 2px 2px #32241b49);
+}
+
+.b-vfx-shield[data-vfx-sprite="ice"],
+.b-vfx-shield[data-vfx-sprite="wing"] {
+  rotate: -6deg;
+}
+
+.b-vfx-armor {
+  position: absolute;
+  top: 52%;
+  left: 20%;
+  width: 25%;
+  rotate: -10deg;
+  opacity: 0.86;
+  filter: drop-shadow(1px 2px 2px #32241b49);
+}
+
+.b-vfx-badges {
+  position: absolute;
+  display: flex;
+  left: 1px;
+  top: 1px;
+  pointer-events: none;
+}
+
+.b-vfx-badges .b-vfx-sprite {
+  width: 20px;
+  filter: drop-shadow(0 1px 2px #231815a0);
+}
+
+.b-shield-value .b-vfx-badges {
+  position: static;
+}
+
+.b-shield-value .b-vfx-sprite {
+  width: 15px;
+}
+
+.b-target-vfx {
+  position: absolute;
+  bottom: 8%;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: 3px;
+  pointer-events: none;
+}
+
+.b-target-vfx > span {
+  display: flex;
+  align-items: center;
+  padding: 0 4px 0 1px;
+  min-height: 20px;
+  border: 1px solid #e2c7a1;
+  border-radius: 6px;
+  background: #31203bea;
+  color: #fff4d9;
+  white-space: nowrap;
+  font: 700 10px/1.2 sans-serif;
+}
+
+.b-target-vfx .b-vfx-sprite {
+  width: 19px;
+}
+
+.b-vfx-field-corner {
+  position: absolute;
+  width: 44px;
+  z-index: 2;
+  top: -16px;
+  right: -13px;
+  opacity: 0.83;
+  filter: drop-shadow(0 2px 2px #22202b50);
+}
+
+.b-field-vfx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.b-frame:has(.b-field-vfx) {
+  position: relative;
+}
+
+.b-vfx-field-corner + .b-vfx-field-corner {
+  top: auto;
+  right: auto;
+  left: -13px;
+  bottom: -16px;
+  transform: scaleX(-1);
+}
+
+@media (max-width: 759px) {
+  .b-vfx-field-corner {
+    width: 34px;
+  }
+  .b-vfx-badges .b-vfx-sprite {
+    width: 16px;
+  }
+}

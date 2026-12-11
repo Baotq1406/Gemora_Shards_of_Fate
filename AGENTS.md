@@ -7,6 +7,13 @@
 - Before creating a file, identify the feature or subsystem that owns it and place it in that feature's existing folder. Keep closely related code, types and styles together, use clear names, and follow `docs/PROJECT_STRUCTURE.md`. Create a new folder only when it represents a clear responsibility. Put shared code at the narrowest common boundary used by its callers, and update imports, links and the structure guide when ownership or paths change. Optimize the layout for finding, maintaining and extending features.
 - Before making an important change with meaningful trade-offs, explain the options, strengths, weaknesses and recommendation, and ask the user to choose. Proceed with decisions the user has already approved.
 
+## Visual consistency for game assets
+
+- Use the approved, in-game art from the target screen as the primary reference before creating or revising assets. Check neighboring assets for silhouette, proportions, perspective, surface materials, palette, lighting and level of detail. Start with the matching asset notes in `docs/art/` when available.
+- Match Gemora's chibi fantasy art direction. Use readable, rounded shapes, painterly shading and highlights that suit the scene's materials. Carry established visual conventions across related assets, including rarity colors and element cues.
+- Art-direct VFX in context with the environment, sprites and HUD. Match their scale, depth, color and lighting to the scene, and make the focus of each animation clear. Keep raw debug shapes, flat neon beams and generic overlays out of final effects unless the reference calls for them.
+- Review new art and VFX alongside the existing assets at actual desktop and mobile display sizes. For animated effects, inspect the anticipation, impact and fade as part of the complete sequence before considering the asset complete.
+
 ## Required asset delivery workflow
 
 When creating, importing, replacing or optimizing a raster game asset:

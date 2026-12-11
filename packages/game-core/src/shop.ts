@@ -1,3 +1,6 @@
+import { equipmentDefinition } from "./equipment/catalog.ts";
+import { shrineEquipment } from "./equipment/shrine.ts";
+
 /** Keep the original stack code so old summon receipts and players' seals retain their value. */
 export const dragonSealCode = "MEMORY_SHARD";
 export const duplicateSeals = { 3: 5, 4: 15, 5: 50 } as const;
@@ -64,22 +67,16 @@ export const shopOffers: readonly ShopOffer[] = [
   crystal("I", 30, 15),
   crystal("II", 40, 40),
   crystal("III", 50, 80),
-  {
-    code: "FANG_CHARM",
-    name: "Fang Charm",
-    art: "fang-charm",
-    group: "Equipment",
-    use: "4★ equipment",
-    price: 60,
-    amount: 1,
-  },
-  {
-    code: "PRISM_RELIC",
-    name: "Prism Relic",
-    art: "prism-relic",
-    group: "Equipment",
-    use: "5★ equipment",
-    price: 150,
-    amount: 1,
-  },
+  // Each offer names one specific piece, so the existing exchange receipt is unambiguous.
+  ...([4, 5] as const).flatMap(stars =>
+    shrineEquipment[stars].map((code): ShopOffer => ({
+      code,
+      name: equipmentDefinition(code)!.name,
+      art: code.toLowerCase().replace(/_/g, "-"),
+      group: "Equipment",
+      use: stars + "★ equipment",
+      price: stars === 4 ? 60 : 150,
+      amount: 1,
+    })),
+  ),
 ];

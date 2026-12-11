@@ -6,6 +6,7 @@ import { errorMessage } from "../api/http";
 import type { Economy } from "../api/players";
 import type { RewardWallet } from "./reward-wallet";
 import "./check-in.css";
+import { playSfx } from "../app/sfx";
 
 /** Owns event content and returns its refresh callback to the event shell. */
 export function mountCheckIn(
@@ -13,6 +14,7 @@ export function mountCheckIn(
   getEconomy: () => Economy | undefined,
   wallet: RewardWallet,
   timeUntilReset: () => number,
+  signal: AbortSignal,
   claim?: (date: string) => Promise<void>,
   demoCheckIn = false,
 ) {
@@ -113,12 +115,14 @@ export function mountCheckIn(
       reset.disabled = true;
       const card = grid.querySelector(`[data-day="${day}"]`);
       if (card?.classList.contains("done")) {
+        if (panel.isConnected) playSfx("rewards/claim", { signal });
         card.scrollIntoView({ block: "nearest" });
         if (animate) {
-          await wallet.collect(panel, day);
+          await wallet.collect(panel, day, signal);
           const ribbon = card.querySelector(".claimed-ribbon-enter");
           ribbon?.classList.remove("claimed-ribbon-enter");
-        }
+        } else if (panel.isConnected)
+          playSfx("rewards/gold", { signal, delay: 200, gain: 0.65 });
       }
     } catch (error) {
       busy = false;

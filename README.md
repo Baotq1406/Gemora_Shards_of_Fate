@@ -1,12 +1,29 @@
 # Gemora: Shards of Fate
 
-**Bắt đầu tại đây:** [Hướng dẫn chạy dự án trên Windows](docs/RUN_PROJECT.md) — cài đặt lần đầu, cấu hình database, chạy game/API/admin và xử lý lỗi thường gặp.
+Gemora là game nhập vai Match-3 trên trình duyệt. Bạn lập đội rồng, ghép ngọc để chiến đấu theo lượt và vượt các thử thách PvE. Giữa các trận, bạn có thể vào phòng tập và tùy chỉnh trang bị cho từng rồng.
 
-Monorepo cho Gemora: Shards of Fate. Hiện dự án đã có prototype UI cho màn chào
-game, popup xác thực và Admin Dashboard. Backend đã có nền NestJS/Prisma và migration
-tài khoản và API đăng ký/đăng nhập. Popup xác thực đã kết nối API email/Google,
-khôi phục phiên khi tải lại và hỗ trợ đăng xuất, liên kết Google. Gameplay và Admin
-vẫn chưa kết nối dữ liệu game thật.
+[Hướng dẫn chạy dự án trên Windows](docs/RUN_PROJECT.md)
+
+## Video demo và ảnh trong game
+
+[Xem video demo Gemora trên YouTube](https://www.youtube.com/watch?v=V00gAa_V7xw)
+
+### Chiến đấu Match-3
+
+Ghép ngọc trên bàn 7×7 để tấn công, hồi máu, tạo giáp và tích năng lượng cho kỹ năng. Trong ảnh, rồng Gem đối đầu Sprout Drake ở Whispering Woods.
+
+![Rồng Gem đấu Sprout Drake với bàn Match-3 7×7 ở giữa](docs/previews/campaign/match-3-battle-desktop.webp)
+
+| Khám phá thế giới | Xây dựng đội rồng |
+| --- | --- |
+| **Sảnh chính**<br>Vào khu phiêu lưu PvE, phòng luyện tập và lò rèn. | **Hồ sơ rồng**<br>Xem chỉ số, kỹ năng và ba ô trang bị của từng rồng. |
+| [![Sảnh đảo nổi với cổng PvE, phòng tập và lò rèn](docs/previews/home/lobby-desktop.webp)](docs/previews/home/lobby-desktop.webp) | [![Hồ sơ rồng Gem với chỉ số, kỹ năng và trang bị](docs/previews/home/pet-profile-desktop.webp)](docs/previews/home/pet-profile-desktop.webp) |
+| **Whispering Woods**<br>Chọn thử thách trên bản đồ PvE đầu tiên. | **Prism Shrine**<br>Triệu hồi rồng và nhận trang bị cho đội hình. |
+| [![Bản đồ Whispering Woods với 10 thử thách](docs/previews/campaign/whispering-woods-desktop.webp)](docs/previews/campaign/whispering-woods-desktop.webp) | [![Màn hình triệu hồi Prism Shrine với rồng Leafwing](docs/previews/home/prism-shrine-desktop.webp)](docs/previews/home/prism-shrine-desktop.webp) |
+
+*Ảnh chụp từ giao diện game ở chế độ demo.*
+
+## Tài liệu kỹ thuật
 
 [Hướng dẫn chạy API và cấu hình Google](docs/backend/AUTH_SETUP.md) có các bước tạo OAuth client và thử đăng nhập trên localhost.
 

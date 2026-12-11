@@ -1,4 +1,5 @@
-import type { Enemy, Hero } from "../index.ts";
+import { readyEnemySkill } from "../battle/enemy-skill.ts";
+import type { Effect, Enemy, Hero } from "../index.ts";
 import type {
   EnemyAIView,
   GemCounts,
@@ -8,6 +9,7 @@ import type {
   SimulationRules,
 } from "./types.ts";
 import { simulateMatch } from "./simulation.ts";
+import { finishCombatPhase, usesPetSkills } from "../combat/status-effects.ts";
 type Resources = Pick<Hero, "hp" | "maxHp"> & {
   guard?: number;
   mana?: number;
@@ -53,24 +55,40 @@ function enemyProjection(
   counts: GemCounts,
   enemyIndex: number,
   dodged: boolean,
+  skillDodged: boolean,
 ) {
   const base = { ...input.enemies[enemyIndex] },
     original = input.heroes[input.actor];
   const special = input.turn % 3 === 0;
   engine.prepareEnemyGuard(base, special);
-  const enemy = { ...base },
-    hero = { ...original };
-  const effects = [...counts].map(([kind, count]) =>
-    engine.applyEnemyEffect(
-      enemy,
-      hero,
-      input.actor,
-      special,
-      kind,
-      count,
-      dodged,
-    ),
+  const v3 = usesPetSkills(input);
+  const enemy = v3 ? structuredClone(base) : { ...base };
+  const hero = v3 ? structuredClone(original) : { ...original };
+  const projection = v3
+    ? {
+        ...input,
+        seed: 0,
+        heroes: input.heroes.map((pet, i) =>
+          i === input.actor ? hero : structuredClone(pet),
+        ),
+        enemies: input.enemies.map((pet, i) =>
+          i === enemyIndex ? enemy : structuredClone(pet),
+        ),
+        field: structuredClone(input.field),
+      }
+    : undefined;
+  const effects: Effect[] = [];
+  engine.resolveEnemyPayout(
+    projection,
+    enemy,
+    hero,
+    input.actor,
+    special,
+    counts,
+    (kind) => (kind === "skill" ? skillDodged : dodged),
+    (entries) => effects.push(...entries),
   );
+  if (projection) finishCombatPhase(projection, "enemy");
   const hasReserve = input.heroes.some(
     (pet, index) => index !== input.actor && pet.hp > 0,
   );
@@ -81,7 +99,7 @@ function enemyProjection(
     hero,
     hasReserve ? 90 : 1500,
   );
-  return { enemy, hero, effects, score };
+  return { enemy, hero, effects, score, projection };
 }
 
 function bestPlayerReply(
@@ -91,6 +109,7 @@ function bestPlayerReply(
   hero: Hero,
   enemyIndex: number,
 ) {
+  if (usesPetSkills(input) && foe.hp <= 0) return null;
   let best: { move: MatchMove; score: number } | null = null;
   const available =
     hero.hp > 0
@@ -117,6 +136,11 @@ function bestPlayerReply(
           })),
           enemies: [{ ...foe }],
         };
+        if (usesPetSkills(input)) {
+          // Board simulation is read-only here. Copy only mutable combat data.
+          reply.heroes = structuredClone(reply.heroes);
+          reply.enemies = structuredClone(reply.enemies);
+        }
         engine.applyMatchRewards(reply, preview.collected, undefined, critical);
         const allyHealing = reply.heroes.reduce(
           (total, ally, i) =>
@@ -160,37 +184,55 @@ export function createEvaluator(
   const hero = context.heroes[context.actor];
   const dodgeChance = Math.min(1, hero.dodgeRateBp / 10000);
   return (test: SimulatedMatch, reply: boolean): MoveEvaluation => {
-    const hit = enemyProjection(
-      engine,
-      context,
-      test.collected,
-      enemyIndex,
-      false,
-    );
-    const dodge =
-      dodgeChance && test.collected.has("attack")
-        ? enemyProjection(engine, context, test.collected, enemyIndex, true)
-        : null;
-    const probability = dodge ? dodgeChance : 0;
-    const response = (result: typeof hit) =>
-      reply && context.turn < 20
-        ? bestPlayerReply(
-            engine,
-            test.state,
-            result.enemy,
-            result.hero,
-            enemyIndex,
-          )
-        : null;
-    const hitReply = probability < 1 ? response(hit) : null;
-    const dodgeReply = dodge && response(dodge);
-    return {
-      own: (1 - probability) * hit.score + probability * (dodge?.score ?? 0),
-      risk:
-        (1 - probability) * (hitReply?.score ?? 0) +
-        probability * (dodgeReply ? dodgeReply.score : 0),
-      reply: probability === 1 ? dodgeReply || null : hitReply,
-      effects: probability === 1 ? dodge!.effects : hit.effects,
+    // Independent skill and sword rolls. Skip impossible branches, and use
+    // the first possible outcome for the diagnostic effect list and reply.
+    const rolls = (attacks: boolean): [boolean, number][] =>
+      !attacks || !dodgeChance
+        ? [[false, 1]]
+        : dodgeChance === 1
+          ? [[true, 1]]
+          : [
+              [false, 1 - dodgeChance],
+              [true, dodgeChance],
+            ];
+    const result: MoveEvaluation = {
+      own: 0,
+      risk: 0,
+      reply: null,
+      effects: [],
     };
+    for (const [missSkill, p] of rolls(
+      !!readyEnemySkill(context.enemies[enemyIndex]),
+    )) {
+      for (const [missSword, q] of rolls(test.collected.has("attack"))) {
+        const hit = enemyProjection(
+          engine,
+          context,
+          test.collected,
+          enemyIndex,
+          missSword,
+          missSkill,
+        );
+        const response =
+          reply && context.turn < 20
+            ? bestPlayerReply(
+                engine,
+                hit.projection
+                  ? { ...hit.projection, board: test.state.board }
+                  : test.state,
+                hit.enemy,
+                hit.hero,
+                enemyIndex,
+              )
+            : null;
+        if (!result.effects.length) {
+          result.effects = hit.effects;
+          result.reply = response;
+        }
+        result.own += p * q * hit.score;
+        result.risk += p * q * (response?.score ?? 0);
+      }
+    }
+    return result;
   };
 }

@@ -20,7 +20,7 @@ and sign in with an `ADMIN` account. The dashboard verifies the session through
 `/api/v1/admin/me`.
 
 **Service status** checks the Game API through `/api/v1/health` and PostgreSQL
-through `/api/v1/health/ready`. Both checks run when the page opens, when you
+through the authenticated `/api/v1/admin/health/ready`. Both checks run when the page opens, when you
 select **Check again**, and every 30 seconds while the page is visible.
 
 The [player operations plan](../../docs/admin/ADMIN_PLAYER_OPERATIONS_PLAN.md)

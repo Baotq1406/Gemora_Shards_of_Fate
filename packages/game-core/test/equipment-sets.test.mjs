@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  combatStats,
   createLesson,
   createPractice,
   DEFAULT_PRACTICE,
@@ -26,12 +27,15 @@ const marked = (result, set) =>
   result.frames
     .flatMap((frame) => frame.effects)
     .filter((e) => e.equipmentSet === set);
-const setup = (species, set, options = {}) =>
-  createPractice(7021, {
-    ...DEFAULT_PRACTICE,
-    equipmentSets: { [species]: set },
-    ...options,
+function setup(species, set, options = {}) {
+  const gear = equipmentCatalog.filter((item) => item.set?.code === set);
+  return createPractice(7021, { ...DEFAULT_PRACTICE, ...options }, {
+    [species]: {
+      ...combatStats(species, gear.map((item) => item.bonus)),
+      equipmentSet: progress(setCodes(set)).active,
+    },
   });
+}
 function action(state, kind) {
   const { state: lesson, move } = createLesson(kind);
   return swapTiles(

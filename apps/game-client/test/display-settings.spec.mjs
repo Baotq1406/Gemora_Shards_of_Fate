@@ -8,6 +8,35 @@ async function openSettings(page) {
   return page.getByRole("dialog", { name: "Settings", exact: true });
 }
 
+test("SFX preferences carry from the lobby into Practice and the PvE pause menu", async ({
+  page,
+}) => {
+  await page.goto("/?preview=home");
+  await page.evaluate(() => localStorage.setItem("gemora.shrine.sound", "off"));
+  await page.reload();
+  const lobby = await openSettings(page);
+  const enabled = lobby.getByRole("checkbox", { name: "Sound effects" });
+  await expect(enabled).not.toBeChecked();
+  await enabled.check();
+  const volume = lobby.getByRole("slider", { name: "SFX volume" });
+  await volume.fill("35");
+  await page.goto("/practice?seed=1&renderer=dom");
+  const practice = await openSettings(page);
+  await expect(
+    practice.getByRole("slider", { name: "SFX volume" }),
+  ).toHaveValue("35");
+  await practice.getByRole("checkbox", { name: "Sound effects" }).uncheck();
+  await page.goto(pve);
+  await page.getByRole("button", { name: "Pause" }).click();
+  const settings = await openSettings(page);
+  await expect(
+    settings.getByRole("checkbox", { name: "Sound effects" }),
+  ).not.toBeChecked();
+  await expect(
+    settings.getByRole("slider", { name: "SFX volume" }),
+  ).toHaveValue("35");
+});
+
 test("lobby FPS and the saved battle motion preference are available in settings", async ({
   page,
 }) => {
@@ -52,9 +81,9 @@ test("lobby FPS and the saved battle motion preference are available in settings
   await expect(
     page.getByRole("button", { name: "Settings", exact: true }),
   ).toBeFocused();
-  await page.getByRole("button", { name: "Team & targets" }).click();
+  await page.getByRole("button", { name: "Practice Setup" }).click();
   await expect(
-    page.getByRole("heading", { name: "Team & targets" }),
+    page.getByRole("heading", { name: "Practice Setup" }),
   ).toBeVisible();
 });
 
@@ -84,7 +113,7 @@ for (const renderer of ["pixi", "dom"]) {
     if (renderer === "pixi") {
       const badge = await liveFps.boundingBox();
       const team = await page
-        .getByRole("button", { name: "Team & targets" })
+        .getByRole("button", { name: "Practice Setup" })
         .boundingBox();
       expect(badge.x + badge.width).toBeLessThan(team.x);
       expect(badge.y).toBeGreaterThanOrEqual(team.y);

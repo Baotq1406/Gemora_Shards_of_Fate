@@ -38,6 +38,20 @@
 .inventory-nav {
   margin-bottom: 12px;
 }
+.inventory-batch-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.inventory-batch-tools [aria-pressed="true"] {
+  border-color: var(--collection-accent);
+  background: var(--collection-emphasis);
+}
+.inventory-panel button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
 .inventory-panel :is(.inventory-nav button, .inventory-secondary) {
   min-height: 44px;
   padding: 7px 10px;
@@ -85,6 +99,12 @@
   grid-column: 1 / -1;
   margin: 8px;
   color: var(--collection-muted);
+}
+.inventory-body-review {
+  grid-template-columns: minmax(0, 1fr);
+}
+.inventory-grid[hidden] {
+  display: none;
 }
 .inventory-slot,
 .inventory-item-head {
@@ -162,6 +182,41 @@ button.inventory-slot {
   color: #bbe2d5;
   top: 3px;
   right: 3px;
+}
+.inventory-slot .inventory-batch-check {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  padding: 1px 4px;
+  border-radius: 5px;
+  background: #224c35;
+  color: #d9ffe4;
+  font-size: 0.72rem;
+  font-style: normal;
+  font-weight: 800;
+}
+.inventory-batch-list {
+  display: grid;
+  gap: 3px;
+  max-height: min(42dvh, 340px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.inventory-batch-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--collection-field);
+}
+.inventory-batch-list small {
+  color: var(--rarity);
+  white-space: nowrap;
 }
 .inventory-inspect {
   display: grid;
@@ -287,7 +342,7 @@ button.inventory-slot {
   font: inherit;
   font-weight: 800;
 }
-.inventory-panel .inventory-primary[data-confirm] {
+.inventory-panel .inventory-primary:is([data-confirm], [data-batch-confirm]) {
   background: #efb49a;
   border-color: #ffd2ba;
 }

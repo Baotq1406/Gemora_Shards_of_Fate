@@ -2,6 +2,8 @@
 
 Ngày 18/11/2026. Đã triển khai cho ba pet trên màn Practice.
 
+Cập nhật ngày 11/12/2026. Practice và PvE hiện dùng chân dung khi chờ. Script đóng gói xuất clip đánh, Skill, Ultimate và chân dung tĩnh cho pet, cùng atlas đánh của quái. Các số liệu bên dưới ghi lại bản triển khai tháng 11. [Chi tiết dọn atlas idle](UNUSED_ASSET_CLEANUP_PLAN.md).
+
 ## Bản đã triển khai
 
 Emberhorn, Coralfin và Leafwing dùng bốn pose gốc riêng cho từng pet. Công cụ đóng gói căn chân, nội suy độ nghiêng thân và đường mắt giữa các pose để xuất 16 frame idle, 12 attack, 12 skill và 20 Ultimate cho mỗi pet. Master nằm trong `assets/source/battle`. Có thể đóng gói lại bằng `node scripts/package-battle-clips.mjs` rồi chạy `npm run assets:build`.

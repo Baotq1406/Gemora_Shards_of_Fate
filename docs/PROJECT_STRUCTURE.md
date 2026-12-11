@@ -15,14 +15,17 @@ Cập nhật ngày 30/11/2026. Tài liệu này mô tả vị trí mã nguồn h
 | Chọn sự kiện, danh sách và nội dung sự kiện | `apps/game-client/src/home/events.ts`, `events.css` |
 | Lịch điểm danh, số trứng và vàng | `apps/game-client/src/home/check-in.ts`, `reward-card.ts`, `check-in-progress.ts`, `check-in.css` |
 | Bag, Forge enhancement, dismantling and PvE catalyst drops | `apps/game-client/src/home/inventory.ts`, `inventory.css`; bag limits in `packages/game-core/src/economy.ts`, transactional grants in `apps/game-server/src/players/economy.ts`. |
+| [Kế hoạch rã trang bị hàng loạt](client/FORGE_BULK_DISMANTLE_PLAN.md) | Luồng chọn trang bị tại Forge, quy tắc tính đá và giao dịch rã nhiều bản. Túi Equipment có 60 ô, Items có 30 ô. |
+| Bộ trang bị Prism Shrine v6, chuyển đổi mã cũ và quà tân thủ | `packages/game-core/src/equipment/shrine.ts`, dùng chung qua `@gemora/game-core/economy`. Xem [bảng chuyển đổi](gameplay/PRISM_SHRINE_EQUIPMENT_PLAN.md). |
 | Dragon Seal exchange, Forge supplies and pet EXP berry values | Catalog and bundle amounts in `packages/game-core/src/shop.ts`, storefront in `apps/game-client/src/home/home-shop.ts`, account purchases in `apps/game-server/src/players/economy.ts`. |
 | Shared claimed stamp for reward cards | `apps/game-client/src/app/claimed-stamp-overlay.ts`, `claimed-stamp-overlay.css` |
 | Lobby resource counters and check-in reward flights | `apps/game-client/src/home/reward-wallet.ts`, `reward-wallet.css` |
 | Cài đặt chuyển động và Show FPS | `apps/game-client/src/app/display-settings.ts` |
+| Âm thanh và cài đặt chung | `apps/game-client/src/app/audio-context.ts` mở AudioContext. `sfx.ts` phát hiệu ứng và `music.ts` quản lý nhạc theo màn. `audio-settings.ts` quản lý điều khiển âm lượng. Điểm phát SFX trong trận nằm ở `battle/battle-presenter.ts` và `battle/effects/battle-sfx.ts`. |
 | Đo nhịp khung hình trình duyệt ở sảnh và trong trận | `apps/game-client/src/app/frame-rate.ts`, nhãn trận đấu trong `src/battle/battle-screen.ts` |
 | FPS của lần ghép gần nhất | `apps/game-client/src/battle/rendering/board-frame-rate.ts` |
 | Định mức gacha và quà bảy ngày | `packages/game-core/src/economy.ts` (`@gemora/game-core/economy`) |
-| Prism Shrine, lịch sử và hiệu ứng mở thưởng | Trong `apps/game-client/src/home/`, `prism-shrine.ts` điều khiển giao diện, `shrine-summons.ts` nối API tài khoản và cung cấp chế độ quay thử, `shrine-history.ts` hiển thị từng đợt quay, `shrine-reveal.ts` phát hiệu ứng từ kết quả đã nhận. Server ghi thưởng và đọc lịch sử theo hồ sơ trong `apps/game-server/src/players/economy.ts`. |
+| Prism Shrine, lịch sử và hiệu ứng mở thưởng | Trong `apps/game-client/src/home/`, `prism-shrine.ts` điều khiển giao diện và đoạn mở đầu, với VFX trong `shrine-intro.css` và `shrine-ritual-effects.css`. `shrine-summons.ts` nối API tài khoản và cung cấp chế độ quay thử, `shrine-history.ts` hiển thị từng đợt quay, `shrine-escape.ts` xử lý phím Esc và nút nhấn giữ ở góc màn hình, `shrine-reveal.ts` phát hiệu ứng từ kết quả đã nhận, `shrine-sound.ts` đồng bộ âm thanh với hiệu ứng và dừng phát khi rời màn. Server ghi thưởng và đọc lịch sử theo hồ sơ trong `apps/game-server/src/players/economy.ts`. |
 | Icon vật phẩm chibi | Bản cắt PNG ở `assets/source/items/chibi/`, ảnh WebP của client ở `apps/game-client/public/art/items/`. |
 | Ngày điểm danh và giao dịch phát, tiêu tài sản | `apps/game-server/src/players/check-in.ts`, `economy.ts` |
 | Bố cục sảnh PC, vị trí công trình trên nền quảng trường | `apps/game-client/src/home/home-panorama-pc.css` |
@@ -33,15 +36,19 @@ Cập nhật ngày 30/11/2026. Tài liệu này mô tả vị trí mã nguồn h
 | Phát chuỗi frame và payout | `apps/game-client/src/battle/battle-presenter.ts` |
 | Vòng đời màn đã đăng nhập | `apps/game-client/src/app/game-manager.ts` |
 | Renderer DOM và PixiJS | `apps/game-client/src/battle/rendering/` |
-| Hiệu ứng chiến đấu, clip và hình pet | `apps/game-client/src/battle/effects/` |
+| Hiệu ứng chiến đấu, clip và hình pet | `apps/game-client/src/battle/effects/`. `sprite-layout.ts` căn tỷ lệ và điểm tiếp đất của clip theo ảnh đứng yên. |
+| Icon và tư thế của 22 chiêu pet | `apps/game-client/src/battle/effects/skill-art.ts`, `skill-art.css`; PNG master ở `assets/source/skills/`, WebP ở `apps/game-client/public/art/skills/`. |
+| [Hiệu ứng 22 chiêu pet](art/PET_SKILL_VFX_PLAN.md) | Hình chiêu và trạng thái trong `apps/game-client/src/battle/effects/skill-vfx.ts` và `skill-vfx.css`. Master và atlas WebP đặt cùng nhóm asset Skill. |
+| Practice và trang bị đang gắn | `apps/game-client/src/battle/practice-board.ts` đọc trang bị đã lưu khi vào buổi tập. Hộp thoại Practice Setup nằm trong `apps/game-client/src/battle/ui/`. |
 | HUD, đồng hồ, đổi pet, Victory và menu Pause PvE | `apps/game-client/src/battle/ui/` |
 | Gọi API phía client | `apps/game-client/src/api/` |
 | Điều phối lượt, refill, cascade và trả snapshot | `packages/game-core/src/battle/` |
 | Kiểu ngọc, tìm cụm ghép, tìm nước đi hợp lệ | `packages/game-core/src/board/` |
-| Tương khắc và sát thương nguyên tố | `packages/game-core/src/combat/` |
-| Danh mục pet, chỉ số và kỹ năng | `packages/game-core/src/pets/` |
+| Tương khắc, sát thương, nguồn khiên, thời hạn trạng thái và field | `packages/game-core/src/combat/` |
+| Danh mục pet, chỉ số và cấu hình 22 kỹ năng | `packages/game-core/src/pets/`, thực thi trong `packages/game-core/src/battle/skill-executor.ts` |
 | Thiết lập và chỉ số đo của phòng tập | `packages/game-core/src/practice/` |
 | Màn PvE và kiểm chứng nhật ký trận | `packages/game-core/src/campaign/` |
+| [Chỉ số và kỹ năng quái Whispering Woods](gameplay/WOODS_ENEMY_SKILLS.md) | Chỉ số trong `campaign/campaign.ts`, bộ chiêu trong `campaign/enemy-skills.ts`, xử lý chiêu trong `battle/enemy-skill.ts` thuộc `packages/game-core/src/`. Mô phỏng bằng `scripts/check-enemy-balance.mjs`. |
 | Phần thưởng Whispering Woods | Luật và tỷ lệ trong `packages/game-core/src/campaign/rewards.ts`, tiến trình và biên nhận trong `apps/game-server/src/players/campaign-rewards.ts`, hiển thị trong `apps/game-client/src/campaign/campaign-rewards.ts`. Xem [bảng phần thưởng](gameplay/NATURE_MAP_REWARDS_PLAN.md). |
 | Đánh giá, mô phỏng và chiến lược AI | `packages/game-core/src/ai/` |
 | Hợp đồng API dùng chung | `packages/shared-types/src/` |
@@ -67,17 +74,21 @@ Trong game-core, `board/rules.ts` truy vấn bàn thuần, `battle/battle.ts` s�
 
 | Thư mục | Nội dung |
 | --- | --- |
-| `docs/gameplay/` | GDD, PRD, cốt truyện, luật Match-3, pet, gacha và [cân bằng trang bị](gameplay/EQUIPMENT_STATS_AND_SET_BALANCE_PLAN.md) |
+| `docs/gameplay/` | GDD, PRD, cốt truyện, luật Match-3, pet, gacha, [cân bằng trang bị](gameplay/EQUIPMENT_STATS_AND_SET_BALANCE_PLAN.md) và [trang bị Prism Shrine v6](gameplay/PRISM_SHRINE_EQUIPMENT_PLAN.md) |
 | `docs/client/` | Kế hoạch màn hình, map và luồng UI |
 | `docs/backend/` | API, auth, database và hướng dẫn Prisma |
+| `deploy/gateway/` | NGINX, Cloudflare Tunnel và hướng dẫn vận hành gateway |
 | `docs/admin/` | Kế hoạch vận hành và quản trị |
-| `docs/art/` | Asset, animation và quy trình WebP |
+| `docs/art/` | Asset, animation, quy trình WebP và [kế hoạch SFX](art/SFX_PLAN.md) |
 | `docs/architecture/` | Thiết kế kiến trúc, [pattern đang dùng và đề xuất Game Manager](architecture/GAME_LIFECYCLE.md) |
 | `docs/diagrams/` | Sơ đồ database và công cụ dựng sơ đồ |
 | `docs/previews/` | Ảnh, video và prototype theo tính năng |
 | `docs/graduation/` | Hồ sơ đồ án và yêu cầu của trường |
 | `assets/source/` | Bản gốc, frame và master để xuất lại |
 | `apps/game-client/public/art/` | Ảnh WebP runtime và icon vector |
+| `assets/source/sfx/` | Âm gốc gồm các gói kèm giấy phép và `Click_sound_effect.mp3`. Công thức phối nằm trong `mixes.js`. Xuất lại bằng `node scripts/sfx-assets.mjs`. |
+| `apps/game-client/public/audio/sfx/` | WAV theo nhóm UI, ghép ngọc, chiến đấu, kỹ năng, Summon và phần thưởng. [Nghe thử độc lập](previews/sfx.html). |
+| `assets/source/music/` và `apps/game-client/public/audio/music/` | Tệp nhạc gốc và bản dùng trong game. Tác giả, giấy phép và vòng lặp được ghi trong [kế hoạch âm thanh](art/SFX_PLAN.md). |
 | `assets/webp-assets.json` | Manifest của quy trình xuất ảnh |
 | `scripts/` | Công cụ đóng gói và kiểm tra asset |
 | `tasks/` | Đặc tả công việc |

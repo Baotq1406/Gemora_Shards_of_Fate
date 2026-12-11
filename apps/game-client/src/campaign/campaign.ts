@@ -195,13 +195,21 @@ function regionMarkup(index: number, roster?: Roster): string {
       "",
     )}</ol></div></div></div>${woods && roster?.pendingCampaignRewards ? `<div class="d-pending-rewards"><button class="d-wood" data-action="claim-rewards">Collect saved rewards</button><p role="status"></p></div>` : ""}<div class="d-map-controls"><button class="d-wood" data-action="current" aria-label="Current challenge" title="Current challenge">${icon("target")}</button></div></section>`;
 }
+function woodsEnemySummary(foe: (typeof OPENING)[number]) {
+  const preparation =
+    foe.stage >= 8
+      ? "<p>Recommended: 3 equipped pets. Fire has an advantage against Nature.</p>"
+      : "";
+  return `<p>${foe.hp} HP · ${foe.atk} ATK · ${foe.speed} SPD</p><p>${foe.hint}</p>${preparation}`;
+}
+
 function detailMarkup(index: number, stage: number, roster?: Roster): string {
   const r = realms[index],
     kind = challengeKind(stage),
     status = statusFor(index, stage, roster);
   if (!roster && index === 0 && woodsDemoActive()) {
     const foe = woodsEncounters[stage];
-    return `<div class="d-dialog-top" style="--realm-color:${r.color};background-image:url('${art}nature.webp')"><span class="d-ribbon">${kind} ${stage + 1}/10</span>${encounter(index, stage).art}<span class="d-encounter-badge">${foe.enemy}</span></div><div class="d-dialog-body"><h2 id="d-detail-title">${foe.title}</h2><p>${foe.hp} HP · ${foe.atk} ATK</p><p>${foe.hint}</p>${rewardPreview(
+    return `<div class="d-dialog-top" style="--realm-color:${r.color};background-image:url('${art}nature.webp')"><span class="d-ribbon">${kind} ${stage + 1}/10</span>${encounter(index, stage).art}<span class="d-encounter-badge">${foe.enemy}</span></div><div class="d-dialog-body"><h2 id="d-detail-title">${foe.title}</h2>${woodsEnemySummary(foe)}${rewardPreview(
       stage + 1,
       previewWoodsRewards().progress.find((row) => row.stage === stage + 1),
     )}<div class="d-team-slots" aria-label="Your party">${previewTeam()
@@ -222,7 +230,7 @@ function detailMarkup(index: number, stage: number, roster?: Roster): string {
           : "",
       )
       .join("");
-    return `<div class="d-dialog-top" style="--realm-color:${r.color};background-image:url('${art}${r.id}.webp')"><span class="d-ribbon">${kind} ${stage + 1}/10</span>${encounter(index, stage).art}<span class="d-encounter-badge">${icon(opening.element)} ${opening.enemy}</span></div><div class="d-dialog-body"><h2 id="d-detail-title">${opening.title}</h2><p>${opening.hp} HP · ${opening.atk} ATK</p><p>${opening.hint}</p>${rewardPreview(
+    return `<div class="d-dialog-top" style="--realm-color:${r.color};background-image:url('${art}${r.id}.webp')"><span class="d-ribbon">${kind} ${stage + 1}/10</span>${encounter(index, stage).art}<span class="d-encounter-badge">${icon(opening.element)} ${opening.enemy}</span></div><div class="d-dialog-body"><h2 id="d-detail-title">${opening.title}</h2>${woodsEnemySummary(opening)}${rewardPreview(
       stage + 1,
       roster.campaignProgress?.find(
         (row) => row.realm === r.id && row.stage === stage + 1,

@@ -1,6 +1,7 @@
 import type { Economy } from "../api/players";
 import { eggQuantity } from "./home-services";
 import "./reward-wallet.css";
+import { playSfx } from "../app/sfx";
 
 const resources = ["eggs", "gold"] as const;
 type Resource = (typeof resources)[number];
@@ -66,7 +67,7 @@ export function createRewardWallet(getEconomy: () => Economy | undefined) {
     await animation.finished.catch(() => {});
     animations.delete(animation);
   }
-  async function collect(panel: HTMLElement, day: number) {
+  async function collect(panel: HTMLElement, day: number, signal: AbortSignal) {
     if (
       !held ||
       !panel.isConnected ||
@@ -137,6 +138,7 @@ export function createRewardWallet(getEconomy: () => Economy | undefined) {
         );
         if (!held || !panel.isConnected) return;
         update(resource);
+        if (resource === "gold") playSfx("rewards/gold", { signal });
         await play(
           target,
           [

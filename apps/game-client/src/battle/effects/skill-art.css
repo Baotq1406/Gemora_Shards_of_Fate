@@ -1,0 +1,58 @@
+.pet-skill-art {
+  display: inline-block;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  background: url("/art/skills/pet-skills-chibi-v3.webp") var(--skill-x)
+    var(--skill-y) / 400% 600% no-repeat;
+}
+.b-skill-pose {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+.has-skill-pose > .b-pet-art {
+  visibility: hidden;
+}
+.b-skill-icon:has(.pet-skill-art) {
+  background: none;
+}
+.b-skill-icon .pet-skill-art {
+  width: 100%;
+  height: 100%;
+}
+.pet-skill:has(.pet-skill-art) {
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+}
+.pet-skill > .pet-skill-art {
+  grid-row: span 2;
+}
+.pet-skill > b,
+.pet-skill > small {
+  min-width: 0;
+}
+.b-spell-receiver {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  border-radius: 50%;
+  background: #fff4d9;
+  border: 2px solid var(--spell-color);
+}
+.b-spell-receiver img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+#b-board[data-spell-field="burning"] {
+  box-shadow:
+    0 0 0 3px #d88b47,
+    0 0 22px #e46c364d;
+}
+#b-board[data-spell-field="radiant"] {
+  box-shadow:
+    0 0 0 3px #e9cce9,
+    0 0 22px #c9f3d65c;
+}

@@ -3,11 +3,19 @@ import type { OpeningMove } from "@gemora/game-core/opening";
 import type { BoardRenderer } from "./rendering/board-renderer";
 import type { createBattleMotion } from "./effects/battle-motion";
 import { info, image, rewardNames } from "./ui/gem-labels";
+import { playSfx, type Sfx } from "../app/sfx";
+import {
+  boardClearSfx,
+  combatSfx,
+  enemyWarning,
+  skillSfx,
+} from "./effects/battle-sfx";
 
 interface PresentationContext {
   state: Battle;
   readonly motion: boolean;
   readonly renderer: BoardRenderer;
+  signal: AbortSignal;
   root: HTMLElement;
   cells: HTMLButtonElement[];
   rewardTray: HTMLElement;
@@ -55,8 +63,23 @@ export function createBattlePresenter(
   let cascade = 0;
   let collected: NonNullable<Frame["collected"]> = [];
   let actionIndex = 0;
+  let lifetime: AbortSignal | undefined;
+  let instantFeedback = false;
   return async (frame: Frame, ticket: AbortSignal): Promise<void> => {
+    if (ticket.aborted) return;
+    const signal = (lifetime ??= AbortSignal.any([context.signal, ticket]));
+    function sound(cue: Sfx, gain = 1) {
+      if (signal.aborted || (!context.motion && instantFeedback)) return;
+      instantFeedback = true;
+      playSfx(cue, { signal, gain });
+    }
+    function combat(before: Battle) {
+      const cue = combatSfx(frame, before);
+      if (cue) sound(cue);
+      if (enemyWarning(before, frame.state)) sound("battle/warning", 0.7);
+    }
     if (frame.stage === "swap") {
+      if (context.motion) sound("board/swap", 0.7);
       prismMana = false;
       if (move?.[0] === "swap" && !frame.state.enemyMoving) {
         const first = frame.state.board[move[1]]?.kind;
@@ -82,6 +105,7 @@ export function createBattlePresenter(
       tally.replaceChildren();
       const apply = () => {
         if (context.state === frame.state || ticket.aborted) return;
+        combat(context.state);
         context.state = frame.state;
         renderHud();
         if (!effect.amount && effect.kind !== "attack")
@@ -120,9 +144,32 @@ export function createBattlePresenter(
       say("Deploying " + frame.state.heroes[frame.state.actor].name + ".");
       await battleMotion.switchPet(() => {
         if (ticket.aborted) return;
+        if (context.state !== frame.state) sound("battle/switch");
         context.state = frame.state;
         renderHud();
       });
+      return;
+    }
+    const before = context.state;
+    if (frame.stage === "skill") {
+      // Publish the playback lock during windup. The combat snapshot lands with the hit.
+      draw();
+      const apply = () => {
+        if (context.state === frame.state || ticket.aborted) return;
+        sound(skillSfx(frame));
+        const impact = combatSfx(frame, before);
+        if (impact === "battle/break" || impact === "battle/block")
+          sound(impact, 0.75);
+        context.state = frame.state;
+        draw();
+        say(frame.effects.map((effect) => effect.text).join(" · "));
+      };
+      await Promise.all([
+        battleMotion
+          .show(frame, apply, before, () => sound("skills/charge", 0.7))
+          .then(apply),
+        pause(550),
+      ]);
       return;
     }
     if (frame.stage === "shuffle") {
@@ -145,6 +192,7 @@ export function createBattlePresenter(
       return;
     }
     if (frame.stage === "clear") {
+      sound(boardClearSfx(frame, previous, cascade));
       prismMana ||=
         frame.bonuses?.some(
           (bonus) => bonus.special === "prism" && bonus.kind === "mana",
@@ -159,7 +207,8 @@ export function createBattlePresenter(
         )
         .join("");
     }
-    const effects = battleMotion.show(frame);
+    if (frame.stage === "enemy" || frame.stage === "ready") combat(before);
+    const effects = battleMotion.show(frame, undefined, before);
     if (frame.effects.length) {
       const lines = frame.effects.map((e) => e.text);
       say(lines.join(" · "));
@@ -168,6 +217,7 @@ export function createBattlePresenter(
       if (context.motion) await pause(105);
     } else if (frame.stage === "fall") {
       await animateTravel(previous, true);
+      if (context.motion) sound("board/land", 0.42);
     } else if (frame.stage === "shuffle") {
       await animateTravel(previous, false);
     } else if (frame.stage === "swap") {
@@ -181,8 +231,7 @@ export function createBattlePresenter(
     } else {
       await Promise.all([
         effects,
-        (frame.stage === "enemy" && frame.effects.length) ||
-        frame.stage === "skill"
+        frame.stage === "enemy" && frame.effects.length
           ? pause(550)
           : undefined,
       ]);

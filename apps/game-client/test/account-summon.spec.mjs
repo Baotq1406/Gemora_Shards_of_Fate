@@ -120,6 +120,7 @@ for (const [count, width, failure] of [
       await expect(page.locator("#balance")).toHaveText("0");
       expect(keys).toEqual([keys[0], keys[0]]);
       expect(original.pulls).toHaveLength(count);
+      expect(original.pulls.every(p => p.bannerVersion === "prism-shrine-v6")).toBe(true);
       const home = await read(page, "home");
       const bag = await read(page, "inventory");
       expect(
@@ -154,7 +155,7 @@ for (const [count, width, failure] of [
       );
       if (seals)
         await expect(page.locator('[data-id="MEMORY_SHARD"]')).toContainText(
-          "x" + seals,
+          "×" + seals,
         );
       expect((await post(page, "auth/logout", {})).ok()).toBe(true);
       device = await browser.newContext({

@@ -1,3 +1,4 @@
+import { shrineEquipment } from "./equipment/shrine.ts";
 import { equipmentDefinition } from "./equipment/catalog.ts";
 
 /** Item identity and amounts shared by the server and the signed-out calendar preview. */
@@ -11,15 +12,13 @@ export const shrinePool = {
   5: ["auralis","noctyra"],
 } as const;
 export const shrineRules = { fourWithin: 10, fiveWithin: 80 } as const;
-export const shrineEquipment = {
-  3: ["VITAL_SEED", "WIND_FEATHER"],
-  4: ["FANG_CHARM", "RUBY_LENS"],
-  5: ["PRISM_RELIC"],
-} as const;
+export { shrineEquipment, shrineVersion, starterGear, currentGearCode } from "./equipment/shrine.ts";
 
-export const bagCapacity = 30;
+/** Equipment counts unequipped copies. Items counts distinct positive stacks. */
+export const bagCapacity = { equipment: 60, items: 30 } as const;
 export const catalystCode = "WILD_DRAKE_SCALE";
 export const maxGearLevel = 9;
+export type DismantleSelection = { itemId: string; expectedLevel: number };
 /** Costs use the destination level. A capped copy has no next recipe. */
 export function upgradeRecipe(level: number) {
   if (!Number.isInteger(level) || level < 0 || level >= maxGearLevel) return null;
@@ -30,8 +29,8 @@ export const stoneCode = "UPGRADE_STONE";
 
 /** Worn copies live on the pet. Existing over-capacity bags can shrink or swap. */
 export function equipmentRoomError(used: number, incoming: number) {
-  if (incoming <= 0 || used + incoming <= bagCapacity) return "";
-  return `Equipment bag needs ${incoming} free slot${incoming === 1 ? "" : "s"} (${used}/${bagCapacity} used). Dismantle equipment at the Forge to make room.`;
+  if (incoming <= 0 || used + incoming <= bagCapacity.equipment) return "";
+  return `Equipment bag needs ${incoming} free slot${incoming === 1 ? "" : "s"} (${used}/${bagCapacity.equipment} used). Dismantle equipment at the Forge to make room.`;
 }
 
 export function equipmentStars(itemCode: string) {

@@ -267,7 +267,9 @@ Stage thường có Gold + Player EXP + xác suất hoặc số Hero EXP materia
 
 **Phase 2 / Core Release, không là điều kiện tốt nghiệp.** PvP 1v1 đồng bộ lượt dùng snapshot hero cân bằng và board seed do server giữ. Matchmaking tìm đối thủ trong dải MMR ±100, mở rộng 50 mỗi 10 giây đến ±300; sau 60 giây báo chưa tìm thấy. Rating ban đầu 1000, cập nhật Elo K=24 sau trận hợp lệ; không cập nhật khi trận bị hủy trước lượt đầu. Server authoritative: client chỉ gửi `swap_gem` (tọa độ A/B), `use_skill` (heroId/skillId/targetId), `surrender`; server validate session, lượt, adjacency/target/energy → chạy engine Match-3 và combat → lưu state/action sequence → broadcast state/event. Client không gửi damage, board cuối, reward hay MMR.
 
-Mỗi player turn giới hạn 30 giây; hết giờ server dùng fallback action hợp lệ xác định theo seed hoặc bỏ lượt theo luật đã công bố (quyết định cuối cần playtest trước Phase 2). Mất kết nối giữ slot 60 giây và cho reconnect bằng auth/session; hết hạn xử thua. Surrender kết thúc ngay. Tất cả action có `battleId`, `expectedSequence`, `clientActionId`; server từ chối stale/duplicate hoặc trả kết quả cũ, tránh double action. Không tin đồng hồ client. Log tối thiểu đủ replay tranh chấp. UI và transport chỉ được triển khai sau khi battle engine chứng minh deterministic trên cùng input.
+Mỗi lượt PvP có 45 giây theo `TURN_LIMIT_SECONDS.pvp`. Nếu hết giờ mà người chơi chưa kết thúc lượt bằng một nước ghép hợp lệ hay hành động tiêu lượt khác, server ghi nhận mất lượt và chuyển lượt cho đối thủ trên cùng bàn. Đổi chỗ sai và chọn ngọc dở dang tiếp tục tính giờ. Server xét hạn khi nhận lệnh, từ chối lệnh đến từ thời điểm hết giờ trở đi và chuyển lượt đúng một lần theo sequence.
+
+Mất kết nối giữ slot 60 giây và cho reconnect bằng auth/session; hết hạn xử thua. Surrender kết thúc ngay. Tất cả action có `battleId`, `expectedSequence`, `clientActionId`; server từ chối stale/duplicate hoặc trả kết quả cũ, tránh double action. Không tin đồng hồ client. Log tối thiểu đủ replay tranh chấp. UI và transport chỉ được triển khai sau khi battle engine chứng minh deterministic trên cùng input.
 
 ## 25. Leaderboard
 
@@ -596,7 +598,7 @@ Priority dùng **Must/Should/Could/Won't**; “Must” trong bảng là MVP tr�
 | FR-API-001 | REST lỗi nhất quán và giới hạn dữ liệu. | Must | Lỗi có code/requestId; danh sách có limit; không trả password/token/hash. |
 | FR-PVP-001 | Matchmaking và MMR theo luật §24. | Must, Phase 2 | Một queue/player; dải mở rộng đúng mốc; rating chỉ cập nhật ở result hợp lệ. |
 | FR-PVP-002 | Server authoritative action qua WebSocket. | Must, Phase 2 | Client gửi intent; server validate/resolve/broadcast; client gửi damage bị từ chối. |
-| FR-PVP-003 | Timeout/reconnect/surrender. | Must, Phase 2 | Deadline server quyết định; reconnect ≤60 giây tiếp tục, sau đó thua; terminal một lần. |
+| FR-PVP-003 | Timeout/reconnect/surrender. | Must, Phase 2 | Server chuyển lượt đúng một lần khi hết 45 giây. Reconnect ≤60 giây tiếp tục, sau đó thua. Trận kết thúc đúng một lần. |
 | FR-LEADER-001 | Tạo bảng xếp hạng từ result hợp lệ. | Should, Core | Top 100 đúng sort/tie-break; banned user bị ẩn; không nhận score do client gửi. |
 
 ## 45. Quy ước acceptance criteria

@@ -15,9 +15,15 @@ body .g-dialog:has(.shrine-intro) {
   pointer-events: none;
   text-shadow: 0 2px 8px #061024;
 }
+.prism-shrine {
+  --ritual-emerald: #66dea2;
+  --ritual-blue: #58aaff;
+  --ritual-violet: #b687ff;
+  --ritual-gold: #ffbe4b;
+}
 .shrine-intro {
-  --light: #58aaff;
-  --duration: 2800ms;
+  --light: var(--ritual-blue);
+  --recoil: 2px;
   position: relative;
   isolation: isolate;
   container-type: size;
@@ -25,13 +31,24 @@ body .g-dialog:has(.shrine-intro) {
   height: min(65dvh, clamp(315px, 54vw, 520px));
   background: #101929;
 }
-.shrine-intro[data-tier="4"] {
-  --light: #b687ff;
+:is(.shrine-intro, .shrine-intro-trail)[data-tier="3"] {
+  --light: var(--ritual-blue);
 }
-.shrine-intro[data-tier="5"] {
-  --light: #ffbe4b;
+:is(
+    .shrine-intro,
+    .shrine-intro-trail
+  )[data-tier="3"][data-reward-kind="gear"] {
+  --light: var(--ritual-emerald);
 }
-.shrine-intro > :not(button) {
+:is(.shrine-intro, .shrine-intro-trail)[data-tier="4"] {
+  --light: var(--ritual-violet);
+  --recoil: 3px;
+}
+:is(.shrine-intro, .shrine-intro-trail)[data-tier="5"] {
+  --light: var(--ritual-gold);
+  --recoil: 4px;
+}
+.shrine-intro > :not(.shrine-skip) {
   position: absolute;
   pointer-events: none;
 }
@@ -55,7 +72,11 @@ body .g-dialog:has(.shrine-intro) {
   height: 9%;
   translate: -50% -50%;
   color: var(--light);
-  background: radial-gradient(ellipse closest-side, transparent 24%, color-mix(in srgb, currentColor 16%, transparent) 78%, transparent);
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in srgb, currentColor 14%, transparent),
+    transparent 96%
+  );
   animation: shrine-ring-reveal var(--duration) ease-out both;
 }
 .shrine-intro-orbit i {
@@ -63,14 +84,17 @@ body .g-dialog:has(.shrine-intro) {
   inset: 0;
   border: 1px solid currentColor;
   border-radius: 50%;
-  box-shadow: 0 1px 1px #061321bb, inset 0 0 4px currentColor, 0 0 4px currentColor;
+  box-shadow:
+    inset 0 0 4px color-mix(in srgb, currentColor 27%, transparent),
+    0 0 5px color-mix(in srgb, currentColor 34%, transparent);
 }
 .shrine-intro-orbit i:nth-child(2) {
   inset: 13%;
-  opacity: 0.85;
+  opacity: 0.65;
 }
 .shrine-intro-orbit i:nth-child(3) {
   inset: 25%;
+  opacity: 0.42;
 }
 .shrine-intro-orbit::before,
 .shrine-intro-orbit::after {
@@ -93,16 +117,20 @@ body .g-dialog:has(.shrine-intro) {
 .shrine-intro[data-tier="4"] .shrine-intro-orbit i:nth-child(3) {
   display: none;
 }
-.shrine-intro-pillar {
-  position: absolute;
+.shrine-intro-halo {
   left: 50%;
-  top: 29%;
-  width: min(38%, 235px);
-  height: 45%;
-  translate: -50%;
-  background: linear-gradient(to top, var(--light), transparent 81%);
-  mask-image: radial-gradient(ellipse at 50% 100%, #000, transparent 72%);
-  animation: shrine-beam var(--duration) ease-in-out both;
+  top: 46%;
+  width: clamp(200px, 48cqw, 395px);
+  height: clamp(150px, 66cqh, 345px);
+  translate: -50% -50%;
+  background: radial-gradient(
+    ellipse closest-side at 50% 57%,
+    color-mix(in srgb, var(--light) 63%, #f8e2b6) 6%,
+    color-mix(in srgb, var(--light) 50%, transparent) 42%,
+    transparent 100%
+  );
+  mix-blend-mode: screen;
+  animation: shrine-crest-halo var(--duration) ease-in-out both;
 }
 .shrine-intro-emblem {
   z-index: 2;
@@ -110,110 +138,188 @@ body .g-dialog:has(.shrine-intro) {
   left: 50%;
   width: clamp(125px, 21vw, 217px);
   translate: -50% -50%;
-  filter: drop-shadow(0 8px 12px #061321d9);
+  filter: drop-shadow(0 8px 10px #061321dd);
   animation: shrine-crest-rise var(--duration) ease-in-out both;
+}
+.shrine-intro-fall,
+.shrine-intro-impact {
+  position: absolute;
+  left: 50%;
+  top: 72.2%;
+}
+.shrine-intro-trail {
+  --spread: min(33cqw, 225px);
+  --shard-width: clamp(5px, 1.35cqw, 10px);
+  --tail-width: clamp(13px, 4cqw, 28px);
+  --tail-length: clamp(38px, 15cqh, 86px);
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  filter: drop-shadow(
+    0 0 5px color-mix(in srgb, var(--light) 80%, transparent)
+  );
+  animation: shrine-shard-fall 630ms linear
+    calc(var(--launch-delay) + var(--stagger)) both;
+}
+.shrine-intro-trail:first-child {
+  --shard-width: clamp(9px, 2.15cqw, 16px);
+  --tail-width: clamp(20px, 6cqw, 43px);
+  --tail-length: clamp(56px, 22cqh, 122px);
+}
+.shrine-intro-trail::before,
+.shrine-intro-trail::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+}
+.shrine-intro-trail::before {
+  left: 0;
+  width: var(--tail-width);
+  height: var(--tail-length);
+  transform-origin: 0 100%;
+  transform: scaleX(var(--side));
+  clip-path: polygon(
+    100% 0,
+    70% 23%,
+    45% 49%,
+    33% 72%,
+    26% 92%,
+    8% 100%,
+    0 82%,
+    16% 59%,
+    35% 38%,
+    64% 17%
+  );
+  background: linear-gradient(
+    to bottom,
+    transparent 5%,
+    color-mix(in srgb, var(--light) 30%, transparent) 56%,
+    color-mix(in srgb, var(--light) 80%, transparent) 91%,
+    #ffefc8
+  );
+}
+.shrine-intro-trail::after {
+  left: 0;
+  width: var(--shard-width);
+  aspect-ratio: 7 / 11;
+  translate: -50% 25%;
+  clip-path: polygon(51% 0, 92% 27%, 100% 56%, 51% 100%, 12% 70%, 0 32%);
+  background: linear-gradient(
+    118deg,
+    var(--light) 15%,
+    #fff3d4 39%,
+    var(--light) 48%,
+    color-mix(in srgb, var(--light) 59%, #332a69) 89%
+  );
+}
+.shrine-intro-impact {
+  width: min(82cqw, 54%);
+  height: 16%;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse closest-side,
+    #fff3cd 4%,
+    color-mix(in srgb, var(--light) 84%, transparent) 24%,
+    transparent 94%
+  );
+  animation: shrine-altar-impact 500ms ease-out var(--impact-delay) both;
 }
 .shrine-intro-motes {
   z-index: 3;
   left: 50%;
-  top: 45%;
-  width: min(76%, 365px);
-  height: 56%;
-  translate: -50% -50%;
-  animation: shrine-mote-rise var(--duration) ease-out both;
+  top: 44%;
 }
 .shrine-intro-motes i {
+  --drift-x: calc(var(--x) * min(39cqw, 225px));
+  --drift-y: calc(var(--y) * 25cqh);
   position: absolute;
-  left: var(--x);
-  top: var(--y);
-  width: var(--size, 7px);
+  left: 0;
+  top: 0;
+  width: var(--mote-size);
   aspect-ratio: 1;
-  rotate: 45deg;
-  color: var(--light);
-  background: currentColor;
-  box-shadow: 0 0 12px currentColor;
+  border-radius: 46% 60% 48% 56%;
+  background: color-mix(in srgb, var(--light) 48%, #fff1d6);
+  box-shadow: 0 0 5px color-mix(in srgb, var(--light) 68%, transparent);
+  animation: shrine-gather-light 980ms ease-in calc(245ms + var(--mote-delay))
+    both;
 }
-.shrine-intro-motes i:nth-child(1) {
-  --x: 8%;
-  --y: 63%;
-}
-.shrine-intro-motes i:nth-child(2) {
-  --x: 92%;
-  --y: 60%;
-}
-.shrine-intro-motes i:nth-child(3) {
-  --x: 23%;
-  --y: 26%;
-  --size: 5px;
-}
-.shrine-intro-motes i:nth-child(4) {
-  --x: 76%;
-  --y: 29%;
-  --size: 5px;
-}
-.shrine-intro-motes i:nth-child(5) {
-  --x: 34%;
-  --y: 13%;
-}
-.shrine-intro-motes i:nth-child(6) {
-  --x: 67%;
-  --y: 12%;
-}
-.shrine-intro[data-tier="3"] .shrine-intro-motes i:nth-child(n + 3),
-.shrine-intro[data-tier="4"] .shrine-intro-motes i:nth-child(n + 5) {
+.shrine-intro[data-tier="3"] .shrine-intro-motes i:nth-child(n + 7),
+.shrine-intro[data-tier="4"] .shrine-intro-motes i:nth-child(n + 9) {
   display: none;
 }
-.shrine-intro-bloom {
-  z-index: 3;
-  inset: 0;
-  background: radial-gradient(
-    ellipse at 50% 56%,
-    var(--light),
-    transparent 66%
-  );
-  animation: shrine-summon-bloom var(--duration) ease-out both;
-}
-.prism-shrine .shrine-intro button {
+.shrine-intro .shrine-skip {
   position: absolute;
   z-index: 5;
   top: 12px;
   right: 12px;
-  min-height: 44px;
-  padding: 8px 16px;
-  border-radius: 9px;
-  border: 1px solid #bcaa85;
-  color: #fff0ce;
-  background: #19282eea;
 }
 @keyframes shrine-approach {
   from {
     transform: scale(1.01);
   }
+  63%,
+  77% {
+    transform: scale(1.055);
+  }
+  78% {
+    transform: translate(calc(var(--recoil) * -0.46), var(--recoil))
+      scale(1.075);
+  }
+  81% {
+    transform: translate(
+        calc(var(--recoil) * 0.53),
+        calc(var(--recoil) * -0.57)
+      )
+      scale(1.067);
+  }
+  85% {
+    transform: scale(1.073);
+  }
   to {
-    transform: scale(1.09);
+    transform: scale(1.078);
   }
 }
 @keyframes shrine-ring-reveal {
   0%,
-  25% {
+  17% {
     opacity: 0;
   }
-  46%,
-  82% {
-    opacity: 1;
+  47% {
+    opacity: 0.4;
+  }
+  64%,
+  76% {
+    opacity: 0.26;
+  }
+  80% {
+    opacity: 0.76;
   }
   to {
     opacity: 0;
   }
 }
-@keyframes shrine-beam {
+@keyframes shrine-crest-halo {
   0%,
-  30% {
+  12% {
     opacity: 0;
+    transform: scale(1.23);
   }
-  58%,
-  82% {
-    opacity: 0.46;
+  38% {
+    opacity: 0.36;
+    transform: scale(1);
+  }
+  58% {
+    opacity: 0.78;
+    transform: scale(0.76);
+  }
+  64% {
+    opacity: 0.64;
+    transform: scale(0.73);
+  }
+  72% {
+    opacity: 0.29;
+    transform: scale(1.12);
   }
   to {
     opacity: 0;
@@ -222,44 +328,111 @@ body .g-dialog:has(.shrine-intro) {
 @keyframes shrine-crest-rise {
   from {
     opacity: 0;
-    transform: translateY(32%) scale(0.86);
+    transform: translateY(16%) scale(0.92);
   }
-  33% {
+  34% {
     opacity: 1;
+    transform: translateY(-3%) scale(1);
   }
-  72% {
-    opacity: 1;
-    transform: translateY(-8%) scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-18%) scale(1.13);
-  }
-}
-@keyframes shrine-mote-rise {
-  0%,
-  32% {
-    opacity: 0;
-    transform: translateY(26%) scale(0.8);
-  }
-  62%,
-  79% {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-26%) scale(1.08);
-  }
-}
-@keyframes shrine-summon-bloom {
-  0%,
   45% {
-    opacity: 0;
+    transform: translateY(-7%) scale(1.015);
   }
-  74% {
-    opacity: 0.24;
+  49%,
+  55% {
+    transform: translate(-1.8%, -7%) rotate(-2deg) scale(1.02);
+  }
+  52%,
+  58% {
+    transform: translate(1.6%, -7%) rotate(2deg) scale(1.02);
+  }
+  61%,
+  64% {
+    transform: translateY(-7%) scale(0.972);
+  }
+  71% {
+    opacity: 1;
+    transform: translateY(-14%) scale(1.065);
+  }
+  83% {
+    opacity: 0.94;
+    transform: translateY(-11%) scale(1.025);
   }
   to {
-    opacity: 0.12;
+    opacity: 0;
+    transform: translateY(-15%) scale(1.05);
+  }
+}
+@keyframes shrine-shard-fall {
+  from {
+    opacity: 0;
+    transform: translate(calc(var(--lane) * var(--spread) * 0.19), -37cqh)
+      rotate(calc(var(--side) * 42deg)) scale(0.5, 0.35);
+  }
+  23% {
+    opacity: 0.72;
+    transform: translate(calc(var(--lane) * var(--spread) * 0.69), -40cqh)
+      rotate(calc(var(--side) * 23deg)) scale(0.8, 0.6);
+  }
+  47% {
+    opacity: 1;
+    transform: translate(calc(var(--lane) * var(--spread)), -26cqh)
+      rotate(calc(var(--side) * 9deg)) scale(1);
+  }
+  66% {
+    opacity: 0.96;
+    transform: translate(calc(var(--lane) * var(--spread) * 0.9), -11cqh)
+      rotate(calc(var(--side) * 15deg)) scale(0.97, 0.95);
+  }
+  78% {
+    opacity: 0.82;
+    transform: translate(calc(var(--lane) * var(--spread) * 0.63), 0)
+      rotate(calc(var(--side) * 24deg)) scale(0.8, 0.72);
+  }
+  to {
+    opacity: 0;
+    transform: translate(calc(var(--lane) * var(--spread) * 0.62), 0)
+      rotate(calc(var(--side) * 27deg)) scale(0.5, 0.06);
+  }
+}
+@keyframes shrine-altar-impact {
+  from {
+    opacity: 0;
+    transform: scale(0.19);
+  }
+  11% {
+    opacity: 0.93;
+  }
+  40% {
+    opacity: 0.48;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.28);
+  }
+}
+@keyframes shrine-gather-light {
+  from {
+    opacity: 0;
+    transform: translate(var(--drift-x), var(--drift-y)) scale(0.45);
+  }
+  32% {
+    opacity: 0.69;
+    transform: translate(
+        calc(var(--drift-x) * 0.82),
+        calc(var(--drift-y) * 0.62)
+      )
+      scale(1.1);
+  }
+  75% {
+    opacity: 0.81;
+    transform: translate(
+        calc(var(--drift-x) * 0.22),
+        calc(var(--drift-y) * 0.17 - 10px)
+      )
+      scale(0.66);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.26);
   }
 }

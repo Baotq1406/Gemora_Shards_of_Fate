@@ -14,6 +14,7 @@ import {
   stats,
 } from "./pet-equipment";
 import { total } from "./pet-profile";
+import { playSfx } from "../app/sfx";
 
 export interface GearAccess {
   list(): Promise<GearItem[]>;
@@ -271,6 +272,7 @@ export function chooseEquipment(
         worn(),
       );
       saved = true;
+      if (dialog.isConnected && dialog.open) playSfx("rewards/equip");
       dialog.close();
     } catch (err) {
       status.textContent = errorMessage(err);

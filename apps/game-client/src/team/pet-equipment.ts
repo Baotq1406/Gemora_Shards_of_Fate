@@ -9,8 +9,16 @@ import {
   type Species,
 } from "@gemora/game-core";
 import type { GearItem } from "../api/players";
+import { ApiError } from "../api/http";
 
-import { bagCapacity, upgradeRecipe } from "@gemora/game-core/economy";
+import {
+  bagCapacity,
+  starterGear,
+  currentGearCode,
+  salvageYield,
+  upgradeRecipe,
+  type DismantleSelection,
+} from "@gemora/game-core/economy";
 
 export function equipmentIcon(itemCode?: string) {
   const definition = itemCode && equipmentDefinition(itemCode);
@@ -60,6 +68,10 @@ export interface EquipmentStore {
   grantScale(): void;
   enhance(id: string, level: number): void;
   dismantle(id: string, amount: number): void;
+  dismantleBatch(
+    selection: DismantleSelection[],
+    usedItemSlots: number,
+  ): number;
 }
 
 export const stats = [
@@ -110,9 +122,7 @@ export function demoEquipment(): EquipmentStore {
       bonus: { ...definition.bonus },
     };
   };
-  let items = ["FANG_CHARM", "WIND_FEATHER", "RUBY_LENS", "VITAL_SEED"].map(
-    (code, i) => makeCopy(code, String(i))!,
-  );
+  let items = starterGear.map((code, i) => makeCopy(code, String(i))!);
   for (const position of (
     sessionStorage.getItem("gemora.preview.gear") ?? ""
   ).split(",")) {
@@ -128,13 +138,26 @@ export function demoEquipment(): EquipmentStore {
   let stones = 0;
   let scales = 0;
   let trialSets: string[] = [];
+  let converted = false;
   // Upgrade old sessions after restoring their equipment assignments.
   const saved = sessionStorage.getItem(key);
   if (saved) {
     try {
       const state = JSON.parse(saved);
       if (Array.isArray(state.items) && Number.isSafeInteger(state.stones)) {
-        items = state.items;
+        items = state.items.map((item: GearItem) => {
+          const code = currentGearCode(item.itemCode);
+          if (code === item.itemCode) return item;
+          converted = true;
+          const gear = equipmentDefinition(code)!;
+          return {
+            ...item,
+            itemCode: code,
+            name: gear.name,
+            baseBonus: { ...gear.bonus },
+            bonus: enhancedBonus(gear.bonus, item.level ?? 0),
+          };
+        });
         stones = state.stones;
         scales = state.scales ?? 0;
         if (Array.isArray(state.trialSets)) trialSets = state.trialSets;
@@ -143,13 +166,13 @@ export function demoEquipment(): EquipmentStore {
       /* An invalid preview save falls back to the starter set. */
     }
   }
-  const persist = () =>
+  const persist = (gear = items, stoneBalance = stones) =>
     sessionStorage.setItem(
       key,
-      JSON.stringify({ items, stones, scales, trialSets }),
+      JSON.stringify({ items: gear, stones: stoneBalance, scales, trialSets }),
     );
-  // Explicit developer preview for exercising Bag, Forge and Campaign with
-  // a set before it is in the live reward pool.
+  if (converted) persist();
+  // Developer-only fixtures never grant equipment to a signed-in account.
   if (import.meta.env.DEV) {
     const trial = new URLSearchParams(location.search).get("gearSet");
     const pieces = equipmentCatalog.filter((gear) => gear.set?.code === trial);
@@ -158,7 +181,7 @@ export function demoEquipment(): EquipmentStore {
       trial &&
       pieces.length &&
       !trialSets.includes(trial) &&
-      used + pieces.length <= bagCapacity
+      used + pieces.length <= bagCapacity.equipment
     ) {
       items.push(
         ...pieces.map((gear) => makeCopy(gear.code, crypto.randomUUID())!),
@@ -213,6 +236,47 @@ export function demoEquipment(): EquipmentStore {
       items = items.filter((item) => item.id !== id);
       stones += amount;
       persist();
+    },
+    dismantleBatch(selection, usedItemSlots) {
+      const levels = new Map(
+        selection.map(({ itemId, expectedLevel }) => [itemId, expectedLevel]),
+      );
+      if (
+        !selection.length ||
+        selection.length > bagCapacity.equipment ||
+        levels.size !== selection.length
+      )
+        throw new ApiError(400, "Choose different equipment copies.");
+      const copies = items.filter((item) => levels.has(item.id));
+      if (
+        copies.length !== levels.size ||
+        copies.some(
+          (copy) =>
+            copy.equippedSpecies ||
+            (copy.level ?? 0) !== levels.get(copy.id) ||
+            !salvageYield(copy.itemCode),
+        )
+      )
+        throw new ApiError(
+          409,
+          "Equipment changed. Review the selection again.",
+          "DISMANTLE_SELECTION_CHANGED",
+        );
+      if (!stones && usedItemSlots >= bagCapacity.items)
+        throw new ApiError(
+          409,
+          "Items bag is full. Use an item stack to free a slot.",
+          "ITEM_BAG_FULL",
+        );
+      const amount = copies.reduce(
+        (total, copy) => total + salvageYield(copy.itemCode),
+        0,
+      );
+      const remaining = items.filter((item) => !levels.has(item.id));
+      persist(remaining, stones + amount);
+      items = remaining;
+      stones += amount;
+      return amount;
     },
     replace: (next) => {
       items = next;

@@ -1,4 +1,5 @@
 import "./pause-dialog.css";
+import { settingsHeaderMarkup } from "../../app/display-settings";
 import { svg } from "../../app/icons";
 
 /** The screen owns suspension and navigation. This modal owns focus and the
@@ -23,9 +24,19 @@ export function createPauseDialog(
   let destination = actions.mapUrl;
   let returnFocus: HTMLElement | null = null;
   function render() {
+    dialog.classList.toggle("settings-panel", page === "settings");
+    dialog.classList.toggle("b-pause-dialog", page !== "settings");
+    if (page === "settings") {
+      dialog.innerHTML =
+        settingsHeaderMarkup(
+          "b-pause-title",
+          `<button type="button" class="settings-panel-action" data-pause-action="menu">${svg("arrow")}Back</button>`,
+        ) + actions.settings();
+      dialog.querySelector<HTMLElement>("h2")!.focus();
+      return;
+    }
     const titles = {
       menu: "Paused",
-      settings: "Settings",
       leave: "Return to map?",
       guide: "Match rules",
       restart: "Restart battle?",
@@ -33,13 +44,11 @@ export function createPauseDialog(
     dialog.innerHTML = `<h2 id="b-pause-title" tabindex="-1">${titles[page]}</h2>${
       page === "menu"
         ? `<div class="b-pause-actions"><button data-pause-action="resume" class="b-pause-primary">${svg("arrow")}Resume</button><button data-pause-action="settings">${svg("settings")}Settings</button>${actions.restart ? '<button data-pause-action="restart">Restart Battle</button>' : ""}<button data-pause-action="leave">${svg("map")}Back to Map</button></div>`
-        : page === "settings"
-          ? `${actions.settings()}<button data-pause-action="menu">Back</button>`
-          : page === "guide"
-            ? `<div class="b-match-rules">${actions.matchRules}</div><button data-pause-action="resume" class="b-pause-primary">Resume</button>`
-            : page === "restart"
-              ? '<p>Start this battle again from turn 1?</p><div class="b-pause-actions"><button data-pause-action="menu" class="b-pause-primary">Cancel</button><button data-pause-action="confirm-restart">Restart</button></div>'
-              : '<p>Leave this battle and return to level selection? Your progress in this battle will be lost.</p><div class="b-pause-actions"><button data-pause-action="menu" class="b-pause-primary">Stay in Battle</button><button data-pause-action="confirm">Back to Map</button></div>'
+        : page === "guide"
+          ? `<div class="b-match-rules">${actions.matchRules}</div><button data-pause-action="resume" class="b-pause-primary">Resume</button>`
+          : page === "restart"
+            ? '<p>Start this battle again from turn 1?</p><div class="b-pause-actions"><button data-pause-action="menu" class="b-pause-primary">Cancel</button><button data-pause-action="confirm-restart">Restart</button></div>'
+            : '<p>Leave this battle and return to level selection? Your progress in this battle will be lost.</p><div class="b-pause-actions"><button data-pause-action="menu" class="b-pause-primary">Stay in Battle</button><button data-pause-action="confirm">Back to Map</button></div>'
     }`;
     dialog.querySelector<HTMLElement>("h2")!.focus();
   }

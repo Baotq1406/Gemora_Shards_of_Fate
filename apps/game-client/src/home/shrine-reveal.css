@@ -10,6 +10,16 @@ body .g-dialog:has(.shrine-detail:not([hidden]) .shrine-card:only-child) {
   --result-padding: clamp(14px, 2.5vw, 28px);
   padding: var(--result-padding);
 }
+.shrine-results-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: 12px;
+}
+.prism-shrine .shrine-results-heading > h2 {
+  margin: 0 auto 0 0;
+}
 .shrine-results {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -18,7 +28,9 @@ body .g-dialog:has(.shrine-detail:not([hidden]) .shrine-card:only-child) {
 .shrine-card {
   --tint: #b6decf;
   --shade: #365751;
-  --open-time: 820ms;
+  --open-time: 940ms;
+  --rock: 5deg;
+  --burst: 1.3;
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -35,24 +47,28 @@ body .g-dialog:has(.shrine-detail:not([hidden]) .shrine-card:only-child) {
 .shrine-card[data-stars="3"] {
   --tint: #adddff;
   --shade: #2e4e68;
-  --light: #58aaff;
+  --light: var(--ritual-blue);
 }
 .shrine-card[data-stars="4"] {
   --tint: #ddbcff;
   --shade: #514360;
-  --light: #b687ff;
-  --open-time: 1000ms;
-  --chest-rock: 5deg;
+  --light: var(--ritual-violet);
+  --open-time: 1100ms;
+  --rock: 8deg;
+  --burst: 1.5;
 }
 .shrine-card[data-stars="5"] {
   --tint: #ffda82;
   --shade: #725334;
-  --light: #ffbe4b;
-  --open-time: 1260ms;
-  --chest-rock: 12deg;
+  --light: var(--ritual-gold);
+  --open-time: 1280ms;
+  --rock: 12deg;
+  --burst: 1.7;
 }
 .shrine-card[data-reward-kind="gear"][data-stars="3"] {
-  --open-time: 700ms;
+  --tint: #bbf0d3;
+  --shade: #325a4b;
+  --light: var(--ritual-emerald);
 }
 .shrine-card:only-child {
   grid-column: 1 / -1;
@@ -76,6 +92,8 @@ body .g-dialog:has(.shrine-detail:not([hidden]) .shrine-card:only-child) {
   height: 132px;
 }
 .shrine-face strong {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
   color: #fff5da;
 }
 .shrine-face small {
@@ -192,13 +210,16 @@ body .g-dialog:has(.shrine-detail:not([hidden]) .shrine-card:only-child) {
   );
   animation: shrine-drop-base var(--open-time) ease-out both;
 }
-.shrine-flash {
+.shrine-flash,
+.shrine-reward-rays {
   pointer-events: none;
   position: absolute;
+  opacity: 0;
+}
+.shrine-flash {
   width: min(90%, 185px);
   aspect-ratio: 1;
   border-radius: 50%;
-  opacity: 0;
   background: radial-gradient(
     closest-side,
     var(--tint) 4%,
@@ -212,53 +233,84 @@ body .g-dialog:has(.shrine-detail:not([hidden]) .shrine-card:only-child) {
   inset: 17%;
   border-radius: 50%;
   border: 1px solid var(--tint);
-  outline: 1px dashed var(--tint);
-  outline-offset: 5px;
+  box-shadow:
+    0 0 8px var(--light),
+    inset 0 0 5px var(--light);
+}
+.shrine-reward-rays {
+  inset: 6% 2% 14%;
+  background: conic-gradient(
+    from -5deg at 50% 71%,
+    transparent,
+    var(--light) 4deg,
+    transparent 8deg 24deg,
+    var(--light) 27deg,
+    transparent 30deg 62deg,
+    var(--tint) 65deg,
+    transparent 69deg 290deg,
+    var(--tint) 293deg,
+    transparent 297deg 330deg,
+    var(--light) 333deg,
+    transparent 337deg
+  );
+  mask-image: radial-gradient(
+    ellipse at 50% 71%,
+    #000 12%,
+    #000b 34%,
+    transparent 70%
+  );
+  transform-origin: 50% 71%;
 }
 .shrine-card[data-phase="opening"] .shrine-reveal-label {
   visibility: hidden;
 }
-.shrine-card[data-phase="opening"] .shrine-hatch {
+.shrine-card[data-phase="opening"] :is(.shrine-hatch, .shrine-chest) {
   animation: shrine-rock var(--open-time) ease-in-out both;
-}
-.shrine-card[data-phase="opening"][data-stars="5"] .shrine-hatch {
-  --egg-rock: 13deg;
 }
 .shrine-card[data-phase="opening"] .shrine-shell {
   animation: shrine-crack var(--open-time) ease-out both;
 }
-.shrine-card[data-phase="opening"]:is([data-stars="4"], [data-stars="5"])
-  .shrine-chest {
-  animation: shrine-rock-chest var(--open-time) ease-in-out both;
-}
 .shrine-card[data-phase="opening"] .shrine-flash {
   animation: shrine-reward-light var(--open-time) ease-out both;
+}
+.shrine-card[data-phase="opening"] .shrine-reward-rays {
+  animation: shrine-release-rays var(--open-time) ease-out both;
 }
 .shrine-card[data-phase="opening"] .shrine-face {
   animation: shrine-reveal-reward var(--open-time) ease-out both;
 }
 @keyframes shrine-rock {
   0%,
-  48%,
   100% {
     transform: none;
   }
-  14%,
-  35% {
-    transform: translateY(-2%) rotate(calc(-1 * var(--egg-rock, 8deg)));
+  12%,
+  29%,
+  40% {
+    transform: translate(-2%, -3%) rotate(calc(-1 * var(--rock)));
   }
-  25%,
-  43% {
-    transform: rotate(var(--egg-rock, 8deg));
+  21%,
+  35% {
+    transform: translate(2%, -3%) rotate(var(--rock));
+  }
+  45%,
+  54% {
+    transform: translateY(-4%) scale(0.94, 1.04);
+  }
+  62% {
+    transform: translateY(-7%) scale(1.08);
+  }
+  74% {
+    transform: translateY(2%) scale(0.98);
   }
 }
 @keyframes shrine-crack {
   0%,
-  45% {
+  56% {
     transform: none;
     opacity: 1;
   }
-  52% {
+  63% {
     transform: translateY(calc(var(--dy) * 0.12));
     opacity: 1;
   }
@@ -270,25 +322,46 @@ body .g-dialog:has(.shrine-detail:not([hidden]) .shrine-card:only-child) {
 }
 @keyframes shrine-reward-light {
   0%,
-  38% {
+  33% {
     opacity: 0;
     transform: scale(0.35);
   }
+  51%,
+  55% {
+    opacity: 0.48;
+    transform: scale(0.58);
+  }
   62% {
-    opacity: 0.95;
+    opacity: 0.93;
+    transform: scale(0.96);
   }
   100% {
     opacity: 0;
-    transform: scale(1.4);
+    transform: scale(var(--burst));
+  }
+}
+@keyframes shrine-release-rays {
+  0%,
+  56% {
+    opacity: 0;
+    transform: scale(0.5) rotate(-6deg);
+  }
+  66% {
+    opacity: 0.83;
+    transform: scale(1) rotate(0deg);
+  }
+  to {
+    opacity: 0;
+    transform: scale(var(--burst)) rotate(8deg);
   }
 }
 @keyframes shrine-reveal-reward {
   0%,
-  56% {
+  66% {
     opacity: 0;
     transform: translateY(12px) scale(0.73);
   }
-  82% {
+  85% {
     opacity: 1;
     transform: translateY(-2px) scale(1.04);
   }
@@ -297,28 +370,13 @@ body .g-dialog:has(.shrine-detail:not([hidden]) .shrine-card:only-child) {
     transform: none;
   }
 }
-@keyframes shrine-rock-chest {
-  0%,
-  43%,
-  100% {
-    transform: none;
-  }
-  10%,
-  27% {
-    transform: rotate(calc(-1 * var(--chest-rock)));
-  }
-  19%,
-  35% {
-    transform: rotate(var(--chest-rock));
-  }
-}
 @keyframes shrine-lift-lid {
   0%,
-  43% {
+  56% {
     transform: none;
     opacity: 1;
   }
-  65% {
+  70% {
     transform: perspective(180px) translateY(-27%) rotateX(32deg);
     opacity: 0.86;
   }
@@ -330,7 +388,7 @@ body .g-dialog:has(.shrine-detail:not([hidden]) .shrine-card:only-child) {
 }
 @keyframes shrine-drop-base {
   0%,
-  53% {
+  60% {
     transform: none;
     opacity: 1;
   }

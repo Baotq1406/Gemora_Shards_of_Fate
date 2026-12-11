@@ -3,6 +3,7 @@ import {
   equipmentRoomError,
   advanceShrineGuarantee,
   shrineRules,
+  shrineVersion,
   type SummonPayment,
 } from "@gemora/game-core/economy";
 import { spendPreviewTickets } from "../campaign/woods-demo";
@@ -61,7 +62,7 @@ function readPending(storageKey: string): PendingDraw | undefined {
 export function accountSummons(
   profileId: string,
   updateEconomy: <T>(action: () => Promise<T>) => Promise<T>,
-  guarantee: ShrineSummons["guarantee"],
+  guarantee: () => Economy["banner"] | undefined,
   refreshSession: () => Promise<void>,
 ): ShrineSummons {
   const storageKey = `gemora.summon.pending.${profileId}`;
@@ -87,6 +88,12 @@ export function accountSummons(
             throw new ApiError(
               409,
               "This request is no longer pending. Check Summon history.",
+            );
+          const version = guarantee()?.version;
+          if (!pending && version && version !== shrineVersion)
+            throw new ApiError(
+              409,
+              "The Shrine has changed. Reload before summoning.",
             );
           const draw = pending ?? {
             count,

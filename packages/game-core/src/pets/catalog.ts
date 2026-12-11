@@ -12,8 +12,8 @@ type PetDefinition = {
   growth: PetStatGrowth;
 };
 
-// Species with a complete combat implementation. All catalog pets can level up.
-export const SPECIES = {
+// Retained for the original loadouts and v1/v2 skill resolver.
+const legacySpecies = {
   gem: {
     name: "Gem",
     growth: {
@@ -83,7 +83,7 @@ export const SPECIES = {
   PetDefinition & { skillType: "damage" | "heal" | "shield" }
 >;
 
-export type Species = keyof typeof SPECIES;
+export type LegacySpecies = keyof typeof legacySpecies;
 
 const collectiblePets = {
   glimwing: {
@@ -197,14 +197,24 @@ const collectiblePets = {
   },
 } as const satisfies Record<string, PetDefinition>;
 
-export const petCatalog: Record<
-  Species | keyof typeof collectiblePets,
+export const SPECIES: Record<
+  LegacySpecies | keyof typeof collectiblePets,
   PetDefinition
 > = {
-  ...SPECIES,
+  ...legacySpecies,
   ...collectiblePets,
 };
-export type PetSpecies = keyof typeof petCatalog;
+export const petCatalog = SPECIES;
+export type Species = keyof typeof SPECIES;
+export type PetSpecies = Species;
+
+export function isLegacySpecies(species: Species): species is LegacySpecies {
+  return Object.prototype.hasOwnProperty.call(legacySpecies, species);
+}
+
+export function legacySkillType(species: LegacySpecies) {
+  return legacySpecies[species].skillType;
+}
 
 export function isBattleSpecies(species: string): species is Species {
   return Object.prototype.hasOwnProperty.call(SPECIES, species);

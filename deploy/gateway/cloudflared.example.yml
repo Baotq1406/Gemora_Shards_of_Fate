@@ -1,0 +1,13 @@
+tunnel: REPLACE_WITH_TUNNEL_UUID
+credentials-file: /etc/cloudflared/REPLACE_WITH_TUNNEL_UUID.json
+
+ingress:
+  - hostname: game.example.com
+    service: http://127.0.0.1:8088
+    originRequest:
+      httpHostHeader: game.example.com
+  - hostname: admin.example.com
+    service: http://127.0.0.1:8088
+    originRequest:
+      httpHostHeader: admin.example.com
+  - service: http_status:404

@@ -1,12 +1,16 @@
-import { CanActivate, ExecutionContext, ForbiddenException, HttpException, HttpStatus, Inject, Injectable, OnModuleDestroy, SetMetadata } from "@nestjs/common";
+import { CanActivate, ExecutionContext, ForbiddenException, Inject, Injectable, SetMetadata } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { createHash, randomBytes } from "node:crypto";
 import { AuthSettings } from "./auth.settings.js";
+import { requestIp } from "../api/request-traffic.js";
+import { TrafficControl } from "../api/traffic-control.js";
 
 export const SESSION_COOKIE = 'gemora_session';
 export const OAUTH_COOKIE = 'gemora_oauth';
 const ADMIN_ORIGIN_ALLOWED = Symbol('ADMIN_ORIGIN_ALLOWED');
 export const AllowAdminOrigin = () => SetMetadata(ADMIN_ORIGIN_ALLOWED, true);
+const AUTH_LIMIT = Symbol('AUTH_LIMIT');
+export const LimitAuth = (checkEmail = false) => SetMetadata(AUTH_LIMIT, { checkEmail });
 export const randomToken = () => randomBytes(32).toString('hex');
 export const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 
@@ -25,24 +29,12 @@ export function clearToken(res: Response, settings: AuthSettings, name: string):
 }
 
 @Injectable()
-export class AuthSecurity implements CanActivate, OnModuleDestroy {
-  private readonly buckets = new Map<string, { count: number; until: number }>();
-  private readonly timer = setInterval(() => this.prune(), 60000).unref();
-  constructor(@Inject(AuthSettings) private readonly settings: AuthSettings) {}
-  private prune(): void { for (const [key, value] of this.buckets) if (value.until <= Date.now()) this.buckets.delete(key); }
-  onModuleDestroy(): void { clearInterval(this.timer); }
+export class AuthSecurity implements CanActivate {
+  constructor(
+    @Inject(AuthSettings) private readonly settings: AuthSettings,
+    @Inject(TrafficControl) private readonly traffic: TrafficControl,
+  ) {}
 
-  limit(key: string, max: number, duration: number): void {
-    const now = Date.now();
-    let bucket = this.buckets.get(key);
-    if (!bucket || bucket.until <= now) {
-      if (this.buckets.size >= 10000) this.prune();
-      if (!this.buckets.has(key) && this.buckets.size >= 10000) throw new HttpException('Please try again later.', 429);
-      bucket = { count: 0, until: now + duration };
-      this.buckets.set(key, bucket);
-    }
-    if (++bucket.count > max) throw new HttpException('Too many requests. Please try again later.', HttpStatus.TOO_MANY_REQUESTS);
-  }
   canActivate(context: ExecutionContext): boolean {
     const req = context.switchToHttp().getRequest<Request>();
     const res = context.switchToHttp().getResponse<Response>();
@@ -58,14 +50,12 @@ export class AuthSecurity implements CanActivate, OnModuleDestroy {
         throw new ForbiddenException('Invalid request origin.');
       }
     }
-    // Do not trust arbitrary X-Forwarded-For. Configure a trusted proxy explicitly before deployment.
-    const ip = req.ip || req.socket.remoteAddress || 'unknown';
-    this.limit('all:' + ip, 180, 60000);
-    if (['login', 'register', 'link', 'start', 'callback'].includes(handler.name)) {
-      this.limit('auth:' + ip, 40, 900000);
-      if (handler.name === 'login' && typeof req.body?.email === 'string') {
+    const policy = Reflect.getMetadata(AUTH_LIMIT, handler) as { checkEmail: boolean } | undefined;
+    if (policy) {
+      this.traffic.limit('auth', requestIp(req), 40, 900_000);
+      if (policy.checkEmail && typeof req.body?.email === 'string') {
         const email = req.body.email.slice(0, 300).trim().toLowerCase();
-        this.limit('email:' + digest(email), 10, 900000);
+        this.traffic.limit('email', digest(email), 10, 900_000);
       }
     }
     return true;

@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, HttpException, Inject, Module, Post, Param, Query, Req, UseGuards } from '@nestjs/common';
 import { OPENING, replayOpeningVictory, victoryStars } from '@gemora/game-core/opening';
-import { EQUIPMENT_BATTLE_RULES } from '@gemora/game-core';
+import { bagCapacity } from '@gemora/game-core/economy';
+import { ENEMY_SKILL_RULES, EQUIPMENT_BATTLE_RULES, PET_SKILL_RULES, WOODS_BALANCE_RULES } from '@gemora/game-core';
 import { randomInt } from 'node:crypto';
 import { grantPet, lockProfile, roster } from './roster.js';
 import { isBattleSpecies, isPetSpecies } from '@gemora/game-core/catalog';
@@ -9,6 +10,7 @@ import { claimWoodsRewards, recordWoodsVictory, woodsReceipt } from './campaign-
 import { equipment, grantStarterGear, requireEquipmentRoom, equippedTeam, type BattleSnapshot } from './equipment.js';
 import { EconomyController } from './economy.controller.js';
 import { campaignClaimSchema, inventorySchema, openingBody, openingResponse, rosterSchema, gearList, gearBody, startResponse } from '../api/api-contracts.js';
+import { AccountLimit } from '../api/traffic-control.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { AuthService, publicUser } from '../auth/auth.service.js';
 import { AuthSecurity, readToken } from '../auth/auth.security.js';
@@ -38,6 +40,7 @@ function nameInput(value: unknown): string {
 class PlayersController {
   constructor(@Inject(PrismaService) private readonly db: PrismaService, @Inject(AuthService) private readonly auth: AuthService) {}
 
+  @AccountLimit('read')
   @Get('inventory')
   @ApiContract('Read both inventory tabs from one snapshot', {session:true,response:inventorySchema})
   inventory(@Req() req: AuthenticatedRequest) {
@@ -46,11 +49,12 @@ class PlayersController {
     return this.db.$transaction(async tx => {
       const gear = await equipment(tx,profile.id);
       const stacks = await inventoryStacks(tx,profile.id);
-      return {equipment:{capacity:30,used:gear.filter(g=>!g.equippedSpecies).length,entries:gear},
-        items:{capacity:30,used:stacks.length,entries:stacks}};
+      return {equipment:{capacity:bagCapacity.equipment,used:gear.filter(g=>!g.equippedSpecies).length,entries:gear},
+        items:{capacity:bagCapacity.items,used:stacks.length,entries:stacks}};
     },{isolationLevel:'RepeatableRead'});
   }
 
+  @AccountLimit('growth')
   @Post('pets/:species/feed') @HttpCode(200)
   @ApiContract('Feed EXP berries to an owned pet', {session:true,body:object({requestKey:{type:'string',format:'uuid'},quantities:{type:'array',minItems:3,maxItems:3,items:{type:'integer',minimum:0,maximum:999}}}),response:rosterSchema,errors:[400,401,403,404,409]})
   feed(@Req() req: AuthenticatedRequest, @Param('species') species: string, @Body() body: unknown) {
@@ -59,6 +63,7 @@ class PlayersController {
     return this.petGrowth(req,species,requestKey.toLowerCase(),quantities);
   }
 
+  @AccountLimit('growth')
   @Post('pets/:species/ascend') @HttpCode(200)
   @ApiContract('Open the next pet level cap', {session:true,body:object({requestKey:{type:'string',format:'uuid'},cap:{type:'integer',enum:[30,40,50]}}),response:rosterSchema,errors:[400,401,403,404,409]})
   ascend(@Req() req: AuthenticatedRequest, @Param('species') species: string, @Body() body: unknown) {
@@ -76,6 +81,7 @@ class PlayersController {
     });
   }
 
+  @AccountLimit('read')
   @Get('home')
   @ApiContract('Xem dữ liệu Home', { session: true, response: homeResponse, errors: [401, 403, 429] })
   async home(@Req() req: AuthenticatedRequest) {
@@ -139,6 +145,7 @@ class PlayersController {
     });
   }
 
+  @AccountLimit('read')
   @Get('equipment')
   @ApiQuery({ name: 'scope', enum: ['all', 'worn'], required: false })
   @ApiContract('List equipment and assigned pet slots', { session: true, response: gearList })
@@ -187,6 +194,7 @@ class PlayersController {
     });
   }
 
+  @AccountLimit('pveStart')
   @Post('opening/start') @HttpCode(200)
   @ApiContract('Start campaign with a random board and fixed team build', { session: true, body: object({stage:{type:'integer'}}), response: startResponse })
   async startOpening(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
@@ -202,11 +210,12 @@ class PlayersController {
       // Keep the seed with the immutable team snapshot so completion replays
       // exactly the issued battle, including an enemy opening turn.
       const seed = randomInt(0x100000000);
-      const start = await tx.battleStart.create({data:{profileId:profile.id, stage, rules:EQUIPMENT_BATTLE_RULES, team:{team, builds, seed}}});
-      return {battleId:start.id, seed, team, builds};
+      const start = await tx.battleStart.create({data:{profileId:profile.id, stage, rules:WOODS_BALANCE_RULES, team:{team, builds, seed}}});
+      return {battleId:start.id, rules:start.rules, seed, team, builds};
     });
   }
 
+  @AccountLimit('pveComplete')
   @Post('opening/complete') @HttpCode(200)
   @ApiContract('Complete a campaign encounter', { session: true, body: openingBody, response: openingResponse, errors: [400, 401, 403, 409] })
   async completeOpening(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
@@ -237,12 +246,11 @@ class PlayersController {
       }
       if (stage > current.openingCleared + 1) fail(409, 'ENCOUNTER_LOCKED', 'Clear the previous encounter first.');
       if (!battleId) fail(400,'START_REQUIRED','Start the encounter before submitting moves.');
-      const start = await tx.battleStart.findFirst({where:{id:battleId, profileId:profile.id, stage, rules:{in:[1, EQUIPMENT_BATTLE_RULES]}}});
+      const start = await tx.battleStart.findFirst({where:{id:battleId, profileId:profile.id, stage, rules:{in:[1, EQUIPMENT_BATTLE_RULES, PET_SKILL_RULES, ENEMY_SKILL_RULES, WOODS_BALANCE_RULES]}}});
       if (!start) fail(409,'INVALID_START','Start the encounter again.');
-      // Version 1 snapshots only contain stats. The presence of equipmentSet
-      // in a version 2 build opts that pet into the new rules.
+      // Reuse the issued rules and build, even if the player's team changed.
       const {team, builds, seed} = start.team as unknown as BattleSnapshot;
-      const battle = team.length ? replayOpeningVictory(stage, team, moves, builds, seed) : undefined;
+      const battle = team.length ? replayOpeningVictory(stage, team, moves, builds, seed, start.rules) : undefined;
       if (!battle) fail(400, 'INVALID_VICTORY', 'The submitted moves did not win this encounter.');
       const earnsLeafwing = stage === 1 && !current.pets.some(pet => pet.species === 'leafwing');
       if (stage === 1) await grantPet(tx, profile.id, 'leafwing');
@@ -254,6 +262,7 @@ class PlayersController {
     });
   }
 
+  @AccountLimit('claim')
   @Post('opening/claim-pending') @HttpCode(200)
   @ApiContract('Collect saved campaign items after making bag space', { session: true, body: object({}), response: campaignClaimSchema })
   claimOpeningRewards(@Req() req: AuthenticatedRequest) {

@@ -6,7 +6,7 @@ Each character has 16 authored keyframes: 8 idle/blink frames and 8 accent frame
 
 `scripts/package-companion-animation.py` reproduces packaging from the retained source sheets; unlike the generic composer it preserves the contact anchor instead of centering every frame independently. The original sprite design remains the reference; generated frame details show minor illustration variation, so playback uses restrained movements and holds.
 
-The portrait background master is `assets/source/home-compact-v1.png`; delivery is `apps/game-client/public/art/home/compact-v1.webp` (900×1200). Compact layouts use a bounded crop to keep the companions on grass.
+The lobby now uses `base-v3.webp` and `base-v4.webp`. The retired portrait background master and its WebP export are recoverable from the revision listed in [the asset cleanup](UNUSED_ASSET_CLEANUP_PLAN.md).
 
 ## Exact generation prompts
 

@@ -126,13 +126,6 @@ try {
         // Each knot specifies normalized clip time, drawing, forward lean and chest lift.
         // The lower body stays planted. Head and upper torso follow the eye-line
         // between adjacent keys while the attack silhouette changes on the accent.
-        const idle = [
-          [0, 0, 0, 0],
-          [0.32, 0, 1, -3],
-          [0.55, 0, 2, -4],
-          [0.82, 0, -1, -1],
-          [1, 0, 0, 0],
-        ];
         const attack = [
           [0, 0, 0, 0],
           [0.28, 1, -6, 3],
@@ -159,20 +152,19 @@ try {
         ];
         const clips = {};
         for (const [name, count, knots] of [
-          ["idle", 16, idle],
           ["attack", 12, attack],
           ["skill", 12, skill],
           ["ultimate", 20, ultimate],
-          ["still", 1, idle],
+          ["still", 1, attack],
         ]) {
-          // Gem uses the battle portrait while resting.
-          if (crystal && (name === "idle" || name === "still")) continue;
+          // The still uses pose 0, shared with the beginning of each action.
+          // Gem already has a dedicated battle portrait.
+          if (crystal && name === "still") continue;
           const columns = Math.min(4, count),
             sheet = canvas(columns * 256, Math.ceil(count / columns) * 256);
           const dest = sheet.getContext("2d");
           for (let f = 0; f < count; f++) {
-            const t =
-              count === 1 ? 0 : f / (name === "idle" ? count : count - 1);
+            const t = count === 1 ? 0 : f / (count - 1);
             const next = knots.findIndex((k) => k[0] >= t && k !== knots[0]);
             const a = knots[next - 1],
               b = knots[next];

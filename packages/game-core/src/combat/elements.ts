@@ -43,17 +43,15 @@ export function dealDamage(
     immortal?: boolean;
     element: Element;
   },
+  absorb?: (damage: number) => number,
 ) {
   const multiplier = elementMultiplier(attacker, target.element);
   const damage = Math.max(
     1,
-    Math.floor(
-      (power * (100 * multiplier)) /
-        (100 + (target.def ?? 0)),
-    ),
+    Math.floor((power * (100 * multiplier)) / (100 + (target.def ?? 0))),
   );
-  const blocked = Math.min(target.guard ?? 0, damage);
-  if (blocked) {
+  const blocked = absorb ? absorb(damage) : Math.min(target.guard ?? 0, damage);
+  if (!absorb && blocked) {
     target.guard! -= blocked;
     if (target.persistentGuard !== undefined)
       target.persistentGuard = Math.min(target.persistentGuard, target.guard!);

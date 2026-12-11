@@ -3,6 +3,7 @@ export class ApiError extends Error {
     public readonly status: number,
     message: string,
     public readonly code?: string,
+    public readonly retryAfterSeconds?: number,
   ) {
     super(message);
   }
@@ -26,18 +27,28 @@ export async function request<T>(path: string, body?: unknown): Promise<T> {
     });
     if (!response.ok) {
       const data = await response.json().catch(() => null);
+      const retry = response.headers.get("Retry-After");
+      const retryAfterSeconds =
+        response.status === 429 && retry && /^\d{1,6}$/.test(retry)
+          ? Number(retry)
+          : undefined;
       const fallback =
         response.status === 429
-          ? "Too many attempts. Please wait before trying again."
+          ? retryAfterSeconds
+            ? `Too many requests. Try again in ${retryAfterSeconds} seconds.`
+            : "Too many attempts. Please wait before trying again."
           : response.status >= 500
             ? "The server is unavailable. Please try again."
             : "Unable to complete this request.";
       throw new ApiError(
         response.status,
-        response.status < 500 && typeof data?.message === "string"
+        response.status !== 429 &&
+          response.status < 500 &&
+          typeof data?.message === "string"
           ? data.message
           : fallback,
         typeof data?.code === "string" ? data.code : undefined,
+        retryAfterSeconds,
       );
     }
     if (response.status === 204) return undefined as T;

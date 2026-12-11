@@ -1,0 +1,207 @@
+#b-settings {
+  box-sizing: border-box;
+  width: min(740px, calc(100vw - 24px));
+  max-height: 92dvh;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid #a98957;
+  border-radius: 20px;
+  background: #fff8e7;
+  color: #514730;
+  box-shadow: 0 18px 70px #132f3455;
+}
+#b-settings::backdrop {
+  background: #173e427a;
+  backdrop-filter: blur(4px);
+}
+#b-config {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(92dvh - 4px);
+}
+.b-setup-heading,
+.b-setup-footer,
+.b-setup-picker-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.b-setup-heading,
+.b-setup-footer {
+  flex: none;
+  padding: 12px clamp(10px, 2.5vw, 22px);
+}
+.b-setup-heading {
+  border-bottom: 1px solid #e0d1af;
+}
+.b-setup-heading h2 {
+  margin: 0;
+  font: clamp(21px, 4vw, 26px) var(--font-display);
+}
+.b-setup-heading h2:focus {
+  outline: none;
+}
+.b-setup-heading button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid #c2b18e;
+  border-radius: 50%;
+  background: #f4e9d1;
+  color: inherit;
+  font-size: 22px;
+  cursor: pointer;
+}
+.b-setup-scroll {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px clamp(10px, 2.5vw, 22px);
+}
+.b-setup-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "team dummy" "team board" "advanced advanced";
+  gap: 12px;
+}
+.b-setup-fields[hidden],
+.b-setup-footer[hidden] {
+  display: none;
+}
+.b-setup-team {
+  grid-area: team;
+}
+.b-setup-dummy {
+  grid-area: dummy;
+}
+.b-setup-board {
+  grid-area: board;
+}
+.b-setup-advanced {
+  grid-area: advanced;
+}
+.b-setup-fields fieldset,
+.b-setup-advanced {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid #d6c7a7;
+  border-radius: 12px;
+  background: #fffbef;
+}
+.b-setup-fields legend,
+.b-setup-advanced summary,
+.b-setup-pair label {
+  font-size: 0.83rem;
+  font-weight: 750;
+}
+.b-setup-team-slots,
+.b-setup-pet-list,
+.b-setup-pair {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.b-setup-slot {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 104px;
+  padding: 7px 2px;
+  border: 1px solid #d8c9a5;
+  border-radius: 10px;
+  background: #f6edd6;
+  color: inherit;
+  font: inherit;
+  font-size: 0.78rem;
+  text-align: center;
+  cursor: pointer;
+}
+.b-setup-slot img {
+  width: min(100%, 64px);
+  height: 56px;
+  object-fit: contain;
+}
+.b-setup-slot strong {
+  overflow-wrap: anywhere;
+}
+.b-setup-slot small {
+  font-size: 0.71rem;
+  color: #69583a;
+}
+.b-setup-slot .b-setup-lead {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #735735;
+  color: #fff7de;
+}
+.b-setup-slot > span {
+  font-size: 1.4rem;
+  line-height: 1;
+}
+.b-setup-slot[aria-pressed="true"] {
+  border-color: #5b8060;
+  background: #e5efda;
+}
+.b-setup-slot:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.b-setup-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.b-setup-pair label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.b-setup-fields select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 5px;
+  border: 1px solid #c2b18e;
+  border-radius: 8px;
+  background: #fffdf5;
+  color: #514730;
+  font: inherit;
+  font-size: 0.8rem;
+}
+.b-setup-advanced summary {
+  line-height: 32px;
+  cursor: pointer;
+}
+[data-setup-summary] {
+  margin-inline-start: 5px;
+  color: #69583a;
+  font-weight: 500;
+}
+.b-setup-footer {
+  justify-content: flex-end;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid #e0d1af;
+}
+#b-settings .b-button {
+  min-height: 44px;
+  font-size: 0.8rem;
+}
+.b-setup-picker-bar h3 {
+  margin: 0;
+  font: 1.05rem var(--font-display);
+}
+.b-setup-pet-list {
+  margin: 8px 0;
+}
+@media (max-width: 600px) {
+  .b-setup-fields {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "team" "dummy" "board" "advanced";
+  }
+}

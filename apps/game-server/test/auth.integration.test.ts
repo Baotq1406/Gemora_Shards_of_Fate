@@ -11,7 +11,8 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
 import { PrismaService } from '../src/database/prisma.service.js';
 import { AuthSettings } from '../src/auth/auth.settings.js';
-import { AuthSecurity, digest } from '../src/auth/auth.security.js';
+import { digest } from '../src/auth/auth.security.js';
+import { TrafficControl } from '../src/api/traffic-control.js';
 import { GoogleProvider, type GoogleProfile } from '../src/auth/google.provider.js';
 
 if (!process.env.TEST_DATABASE_URL || !new URL(process.env.TEST_DATABASE_URL).pathname.endsWith('_test')) {
@@ -402,6 +403,6 @@ test('secure cookies follow HTTPS settings; rate limiter remains bounded and fai
   const settings = app.get(AuthSettings); Object.defineProperty(settings, 'secure', { value: true });
   const browser = new Browser(), address = email(); await register(browser, address);
   assert.match((await login(browser, address)).headers.get('set-cookie')!, /; Secure/);
-  const limiter = app.get(AuthSecurity); limiter.limit('isolated', 1, 10000);
-  assert.throws(() => limiter.limit('isolated', 1, 10000), /Too many requests/);
+  const limiter = app.get(TrafficControl); limiter.limit('ip', 'isolated', 1, 10000);
+  assert.throws(() => limiter.limit('ip', 'isolated', 1, 10000), /Too many requests/);
 });

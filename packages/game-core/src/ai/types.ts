@@ -1,3 +1,4 @@
+import type { EnemyCast } from "../campaign/enemy-skills.ts";
 import type {
   ActionKind,
   Battle,
@@ -70,15 +71,16 @@ export type SimulationRules = {
   movesForTurn: (state: Battle, frames: Frame[] | null) => MatchMove[];
   legalMoves: (board: Board) => MatchMove[];
   prepareEnemyGuard: (enemy: Enemy, special: boolean) => void;
-  applyEnemyEffect: (
+  resolveEnemyPayout: (
+    state: Battle | undefined,
     enemy: Enemy,
     hero: Hero,
     actor: number,
     special: boolean,
-    kind: ActionKind,
-    count: number,
-    dodged: boolean,
-  ) => Effect;
+    collected: GemCounts,
+    dodged: (kind: "skill" | "attack") => boolean,
+    emit: (effects: Effect[], cast?: EnemyCast) => void,
+  ) => void;
   applyMatchRewards: (
     state: Battle,
     collected: GemCounts,

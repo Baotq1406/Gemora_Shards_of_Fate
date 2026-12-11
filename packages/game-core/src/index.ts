@@ -5,6 +5,19 @@ export * from "./board/types.ts";
 export { adjacent, findMatches, legalMoves } from "./board/rules.ts";
 export * from "./pets/stats.ts";
 export * from "./pets/skills.ts";
+export { PET_SKILL_DESIGN } from "./pets/skill-design.ts";
+export {
+  ENEMY_SKILLS,
+  enemySkillKit,
+  describeEnemySkill,
+} from "./campaign/enemy-skills.ts";
+export {
+  PET_SKILL_RULES,
+  ENEMY_SKILL_RULES,
+  WOODS_BALANCE_RULES,
+  combatStatus,
+  usesPetSkills,
+} from "./combat/status-effects.ts";
 export * from "./practice/settings.ts";
 
 export * from "./pets/growth.ts";

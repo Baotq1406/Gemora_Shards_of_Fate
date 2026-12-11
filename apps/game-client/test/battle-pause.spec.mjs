@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 const url = "/?preview=campaign&realm=nature&demo=woods&battle=1&seed=17011";
-const menu = page => page.locator(".b-pause-dialog");
+const menu = page => page.locator('dialog[aria-labelledby="b-pause-title"]');
 const snapshot = page => page.evaluate(() => ({
   tiles: [...document.querySelectorAll("[data-cell]")].map(cell => [cell.dataset.tile, cell.dataset.kind, cell.dataset.special]),
   turn: document.querySelector("#b-turn").textContent,

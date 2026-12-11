@@ -1,21 +1,22 @@
 import { berryQuote, capCrystal, ascendPet, expBerries } from '@gemora/game-core';
-import { ConflictException, NotFoundException } from '@nestjs/common';
-import { randomInt } from 'node:crypto';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { createHash, randomInt } from 'node:crypto';
 import { isPetSpecies, type PetSpecies } from '@gemora/game-core/catalog';
 import type { CurrencyCode, EconomyKind, Prisma } from '../generated/prisma/client.js';
 import { lockProfile } from './roster.js';
 import { checkInCode, checkInStatus } from './check-in.js';
 import { requireEquipmentRoom } from "./equipment.js";
-import { bagCapacity, catalystCode, upgradeRecipe, salvageYield, stoneCode, drawShrineReward, eggItemCode, eggsPerSummon, advanceShrineGuarantee, shrineRules as rules, summonTicketCode, type SummonPayment } from '@gemora/game-core/economy';
+import { shrineVersion as bannerVersion, currentGearCode, bagCapacity, catalystCode, upgradeRecipe, salvageYield, stoneCode, drawShrineReward, eggItemCode, eggsPerSummon, advanceShrineGuarantee, shrineRules as rules, summonTicketCode, type SummonPayment } from '@gemora/game-core/economy';
 
 import { dragonSealCode, duplicateSeals, shopOffers } from "@gemora/game-core/shop";
+import type { DismantleSelection } from '@gemora/game-core/economy';
 
 type Tx = Prisma.TransactionClient;
 type Asset = { currencyCode: CurrencyCode } | { itemCode: string } | { species: PetSpecies };
 const shards = { itemCode: dragonSealCode };
 const eggs = { itemCode: eggItemCode };
+// The version identifies receipts. This stable pool key carries pity across releases.
 const bannerPool = 'prism-shrine';
-const bannerVersion = 'prism-shrine-v5';
 const summonBatchSelect = {
   id: true, createdAt: true,
   pulls: { select: { position: true, bannerVersion: true, species: true, itemCode: true, stars: true, duplicate: true, shardsGranted: true }, orderBy: { position: 'asc' } },
@@ -47,7 +48,7 @@ export async function applyAsset(tx: Tx, profileId: string, transactionId: strin
       if (!result.count) throw new ConflictException({code: 'INSUFFICIENT_ITEMS', message: 'Not enough items.'});
     } else {
       const stack = await tx.inventoryStack.findUnique({ where: { profileId_itemCode: { profileId, itemCode } } });
-      if (!stack?.quantity && await tx.inventoryStack.count({ where: { profileId, quantity: { gt: 0 } } }) >= bagCapacity) {
+      if (!stack?.quantity && await tx.inventoryStack.count({ where: { profileId, quantity: { gt: 0 } } }) >= bagCapacity.items) {
         if (deferIfFull) return false;
         throw new ConflictException({ code: "ITEM_BAG_FULL", message: "Items bag is full. Use an item stack to free a slot." });
       }
@@ -110,9 +111,12 @@ async function playerAction(tx: Tx, profileId: string, kind: EconomyKind, reques
   return receipt(tx, id);
 }
 
-export function summon(tx: Tx, profileId: string, requestKey: string, count: 1 | 10, payment: SummonPayment = 'eggs') {
+export function summon(tx: Tx, profileId: string, requestKey: string, count: 1 | 10, payment: SummonPayment = 'eggs', expectedVersion?: string) {
   const argument = payment === 'tickets' ? `${count}:tickets` : String(count);
   return playerAction(tx, profileId, 'SUMMON', requestKey, argument, async id => {
+    // Check only new draws. A retry must still recover a committed v5 receipt.
+    if (expectedVersion !== undefined && expectedVersion !== bannerVersion)
+      throw new ConflictException({ code: 'BANNER_CHANGED', message: 'The Shrine has changed. Reload before summoning.' });
     // Reserve for the largest possible result before spending a balance or advancing pity.
     await requireEquipmentRoom(tx, profileId, count);
     if (payment === 'tickets') await applyAsset(tx, profileId, id, { itemCode: summonTicketCode }, -count);
@@ -128,7 +132,7 @@ export function summon(tx: Tx, profileId: string, requestKey: string, count: 1 |
       const reward = drawShrineReward(state.pullsSince4Plus, state.pullsSince5, state.fiveWithin, randomInt);
       const { stars } = reward;
       let duplicate = false;
-      if (reward.itemCode) {
+      if (reward.itemCode !== undefined) {
         const itemCode = reward.itemCode;
         await grantEquipment(tx, profileId, id, itemCode, 1);
       } else {
@@ -155,6 +159,39 @@ export function dismantle(tx: Tx, profileId: string, copyId: string) {
     await applyAsset(tx, profileId, transactionId, { itemCode: stoneCode }, amount);
     await tx.ownedEquipment.delete({ where: { id: copy.id } });
     await tx.economyEntry.create({ data: { transactionId, itemCode: copy.itemCode, delta: -1 } });
+  });
+}
+
+export function dismantleBatch(tx: Tx, profileId: string, requestKey: string, items: DismantleSelection[]) {
+  const levels = new Map(items.map(({ itemId, expectedLevel }) => [itemId, expectedLevel]));
+  if (!items.length || items.length > bagCapacity.equipment || levels.size !== items.length) {
+    throw new BadRequestException(`Choose 1 to ${bagCapacity.equipment} different equipment copies.`);
+  }
+  const ids = [...levels.keys()].sort();
+  const argument = createHash('sha256').update(JSON.stringify(ids.map(id => [id, levels.get(id)]))).digest('hex');
+  return playerAction(tx, profileId, 'DISMANTLE', 'batch/' + requestKey, argument, async transactionId => {
+    // The profile lock in playerAction also covers equip, enhance and single dismantle.
+    const where = { profileId, id: { in: ids }, equippedSpecies: null };
+    const copies = await tx.ownedEquipment.findMany({ where, select: { id: true, itemCode: true, level: true } });
+    const changed = () => new ConflictException({
+      code: 'DISMANTLE_SELECTION_CHANGED',
+      message: 'Equipment changed. Review the selection again.',
+    });
+    if (copies.length !== ids.length) throw changed();
+    let stones = 0;
+    const quantities = new Map<string, number>();
+    for (const copy of copies) {
+      if (copy.level !== levels.get(copy.id)) throw changed();
+      const amount = salvageYield(copy.itemCode);
+      if (!amount) throw changed();
+      stones += amount;
+      quantities.set(copy.itemCode, (quantities.get(copy.itemCode) ?? 0) + 1);
+    }
+    await applyAsset(tx, profileId, transactionId, { itemCode: stoneCode }, stones);
+    await tx.ownedEquipment.deleteMany({ where });
+    await tx.economyEntry.createMany({
+      data: [...quantities].map(([itemCode, quantity]) => ({ transactionId, itemCode, delta: -quantity })),
+    });
   });
 }
 
@@ -223,7 +260,7 @@ export function claimMail(tx: Tx, profileId: string, mailId: string) {
         if (itemCode === catalystCode) throw new ConflictException('Wild Drake Scales are earned in PvE.');
         const gear = await tx.equipmentDefinition.findUnique({ where: { itemCode } });
         if (gear) {
-          await grantEquipment(tx, profileId, id, itemCode, gift.quantity);
+          await grantEquipment(tx, profileId, id, currentGearCode(itemCode), gift.quantity);
         } else await applyAsset(tx, profileId, id, { itemCode }, gift.quantity);
       }
       else if (gift.species && isPetSpecies(gift.species)) await applyAsset(tx, profileId, id, { species: gift.species }, 1);
@@ -253,11 +290,19 @@ export async function summonHistory(tx: Tx, profileId: string, after?: string) {
   return { batches, nextCursor: hasMore ? batches[pageSize - 1]!.id : null };
 }
 
-export function inbox(tx: Tx, profileId: string, after?: string) {
-  return tx.playerMail.findMany({ where: { profileId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 25,
+export async function inbox(tx: Tx, profileId: string, after?: string) {
+  const messages = await tx.playerMail.findMany({ where: { profileId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 25,
     ...(after && { cursor: { id: after, profileId }, skip: 1 }), select: { id: true, subject: true, createdAt: true, expiresAt: true, readAt: true, claimedAt: true, attachments: {
       orderBy: { position: 'asc' }, select: { currencyCode: true, itemCode: true, species: true, quantity: true },
     } } });
+  // Unclaimed gifts show the same replacement that claimMail will issue.
+  for (const mail of messages) {
+    if (mail.claimedAt) continue;
+    for (const gift of mail.attachments) {
+      if (gift.itemCode) gift.itemCode = currentGearCode(gift.itemCode);
+    }
+  }
+  return messages;
 }
 
 export async function hasMailUpdates(tx: Tx, profileId: string) {

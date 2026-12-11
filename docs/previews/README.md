@@ -1,4 +1,6 @@
-# Gemora · Ảnh xem trước
+# Gemora · Xem và nghe thử
+
+[Thư viện âm thanh](sfx.html) mở trực tiếp từ repo. Nghe từng hiệu ứng hoặc ba chuỗi ghép ngọc, khiên và mở thưởng. [Kế hoạch và nguồn SFX](../art/SFX_PLAN.md).
 
 | Màn hình | Ảnh và video |
 | --- | --- |

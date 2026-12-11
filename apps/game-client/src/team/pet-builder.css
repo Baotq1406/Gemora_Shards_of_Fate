@@ -523,7 +523,8 @@
     margin-inline: auto max(24px, calc((100vw - 940px) / 2));
   }
 }
-.pet-set {
+.pet-set,
+.pet-skill {
   display: grid;
   gap: 4px;
   margin-top: 10px;
@@ -536,6 +537,7 @@
   border-color: rgb(238 193 108 / 60%);
 }
 
-.pet-set small {
+.pet-set small,
+.pet-skill small {
   line-height: 1.45;
 }

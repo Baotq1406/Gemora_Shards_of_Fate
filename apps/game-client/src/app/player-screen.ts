@@ -12,9 +12,18 @@ import {
   reducedMotionQuery,
   setBattleMotion,
   setShowFps,
+  settingsHeaderMarkup,
+  settingsSectionsMarkup,
   showFpsMarkup,
   syncBattleMotionSetting,
 } from "./display-settings";
+import { playSfx, preloadSfx } from "./sfx";
+import {
+  audioSettingsMarkup,
+  bindAudioSettings,
+  musicCreditsMarkup,
+} from "./audio-settings";
+import { setMusicScene } from "./music";
 import { companionPets } from "../team/companion-pets";
 import {
   equipmentRoomError,
@@ -89,6 +98,7 @@ export function startPlayerScreen(
   live?: PlayerUIOptions,
 ): () => void {
   const root = document.querySelector<HTMLDivElement>("#app")!;
+  preloadSfx("ui/back", "rewards");
   document.documentElement.lang = "en";
   document.body.classList.add("gemora-preview");
   let screen = initial;
@@ -341,11 +351,12 @@ export function startPlayerScreen(
       close: () => void,
       signal: AbortSignal,
     ) => void,
+    panelClass = "",
   ): void {
     const returnFocus = document.activeElement as HTMLElement;
     const overlay = document.createElement("div");
     overlay.className = "g-dialog-backdrop";
-    overlay.innerHTML = `<section class="g-dialog" role="dialog" aria-modal="true" aria-labelledby="g-dialog-title"><button class="g-icon-button g-dialog-close" data-close aria-label="Close">${svg("close")}</button>${content}</section>`;
+    overlay.innerHTML = `<section class="g-dialog ${panelClass}" role="dialog" aria-modal="true" aria-labelledby="g-dialog-title"><button class="g-icon-button g-dialog-close" data-close aria-label="Close">${svg("close")}</button>${content}</section>`;
     document.body.append(overlay);
     closeDialog?.();
     root.inert = true;
@@ -369,11 +380,11 @@ export function startPlayerScreen(
           ?.focus();
     };
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (e.key === "Escape" && !e.repeat) dismiss();
       if (e.key === "Tab") {
         const buttons = Array.from(
           overlay.querySelectorAll<HTMLElement>(
-            "button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href]",
+            "button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], summary",
           ),
         ).filter((node) => node.getClientRects().length > 0);
         if (e.shiftKey && document.activeElement === buttons[0]) {
@@ -388,11 +399,21 @@ export function startPlayerScreen(
         }
       }
     };
-    overlay
-      .querySelectorAll("[data-close]")
-      .forEach((b) => b.addEventListener("click", close));
+    // User dismissal may be locked while the owner presents a committed reward.
+    // Programmatic teardown must always remain available to the screen lifecycle.
+    const canDismiss = () => !overlay.hasAttribute("data-dismiss-locked");
+    function dismiss() {
+      if (!canDismiss()) return;
+      playSfx("ui/back");
+      close();
+    }
+    overlay.querySelectorAll("[data-close]").forEach((b) =>
+      b.addEventListener("click", () => {
+        if (canDismiss()) close();
+      }),
+    );
     overlay.addEventListener("click", (e) => {
-      if (e.target === overlay) close();
+      if (e.target === overlay) dismiss();
     });
     closeDialog = close;
     document.addEventListener("keydown", key);
@@ -604,15 +625,28 @@ export function startPlayerScreen(
       } catch {
         /* Practice also works without session storage. */
       }
-      location.assign("/practice");
+      location.assign(live ? "/practice" : "/practice?preview=board");
       return;
     }
     if (title === "Settings") {
       const reduced = matchMedia(reducedMotionQuery);
+      const display =
+        `<label class="display-setting"><span>Lobby animations<small data-lobby-motion-note></small></span><input type="checkbox" data-home-motion></label>` +
+        battleMotionMarkup(battleMotionEnabled(), reduced.matches) +
+        showFpsMarkup() +
+        fpsMarkup("Current FPS", "Measuring…");
       openDialog(
-        `<h2 id="g-dialog-title">Settings</h2><label class="display-setting"><span>Lobby animations<small data-lobby-motion-note></small></span><input type="checkbox" data-home-motion></label>${battleMotionMarkup(battleMotionEnabled(), reduced.matches)}${showFpsMarkup()}${fpsMarkup("Current FPS", "Measuring…")}<button class="g-text-button" data-settings-account>Account</button><button class="g-text-button" data-settings-preview>About this preview</button>
-        ${live ? '<button class="secondary-button" data-settings-sign-out>Sign out</button><p class="h-sign-out-status" role="status"></p>' : ""}`,
+        `${settingsHeaderMarkup("g-dialog-title")}
+        <div class="settings-panel-body">
+          ${settingsSectionsMarkup(display, audioSettingsMarkup() + musicCreditsMarkup())}
+          <footer class="settings-panel-footer">
+            <button type="button" data-settings-account>${svg("heroes")}Account</button>
+            <button type="button" data-settings-preview>About this preview</button>
+            ${live ? '<button type="button" data-settings-sign-out>Sign out</button><p class="h-sign-out-status" role="status"></p>' : ""}
+          </footer>
+        </div>`,
         (overlay, close, signal) => {
+          bindAudioSettings(overlay, signal);
           const lobbyMotion =
             overlay.querySelector<HTMLInputElement>("[data-home-motion]")!;
           const lobbyNote = overlay.querySelector("[data-lobby-motion-note]")!;
@@ -676,6 +710,7 @@ export function startPlayerScreen(
             );
           }
         },
+        "settings-panel",
       );
       return;
     }
@@ -730,6 +765,23 @@ export function startPlayerScreen(
   }
 
   function inventoryActions(): InventoryActions {
+    const demoStacks = () => {
+      const stack = (itemCode: string, name: string, quantity: number) => ({
+        itemCode,
+        item: { name },
+        quantity,
+      });
+      return [
+        ...shopOffers
+          .filter((o) => shopPreview.stacks.has(o.code))
+          .map((o) => stack(o.code, o.name, shopPreview.stacks.get(o.code)!)),
+        stack(dragonSealCode, "Dragon Seal", shopPreview.shards),
+        stack("IRON_ORE", "Iron Ore", shopPreview.materials.ore),
+        stack("CRYSTAL_SHARD", "Crystal Shard", shopPreview.materials.shard),
+        stack(catalystCode, "Wild Drake Scale", demoGear.scales()),
+        stack(stoneCode, "Upgrade Stone", demoGear.stones()),
+      ];
+    };
     return {
       load: async () => {
         if (live) {
@@ -739,30 +791,7 @@ export function startPlayerScreen(
             stacks: snapshot.items.entries,
           };
         }
-        const stack = (itemCode: string, name: string, quantity: number) => ({
-          itemCode,
-          item: { name },
-          quantity,
-        });
-        return {
-          gear: await demoGear.list(),
-          stacks: [
-            ...shopOffers
-              .filter((o) => shopPreview.stacks.has(o.code))
-              .map((o) =>
-                stack(o.code, o.name, shopPreview.stacks.get(o.code)!),
-              ),
-            stack(dragonSealCode, "Dragon Seal", shopPreview.shards),
-            stack("IRON_ORE", "Iron Ore", shopPreview.materials.ore),
-            stack(
-              "CRYSTAL_SHARD",
-              "Crystal Shard",
-              shopPreview.materials.shard,
-            ),
-            stack(catalystCode, "Wild Drake Scale", demoGear.scales()),
-            stack(stoneCode, "Upgrade Stone", demoGear.stones()),
-          ],
-        };
+        return { gear: await demoGear.list(), stacks: demoStacks() };
       },
       enhance: async (id, level) => {
         if (live) await players.enhance(id, level);
@@ -775,6 +804,25 @@ export function startPlayerScreen(
         }
         const copy = (await demoGear.list()).find((item) => item.id === id)!;
         demoGear.dismantle(id, salvageYield(copy.itemCode));
+      },
+      dismantleBatch: async (key, selection) => {
+        if (!live) {
+          const used = demoStacks().filter((item) => item.quantity > 0).length;
+          return {
+            count: selection.length,
+            stones: demoGear.dismantleBatch(selection, used),
+          };
+        }
+        const receipt = await players.dismantleBatch(key, selection);
+        return {
+          count: receipt.entries.reduce(
+            (total, entry) => total - Math.min(0, entry.delta),
+            0,
+          ),
+          stones:
+            receipt.entries.find((entry) => entry.itemCode === stoneCode)
+              ?.delta ?? 0,
+        };
       },
     };
   }
@@ -880,6 +928,7 @@ export function startPlayerScreen(
   }
 
   function render(): void {
+    setMusicScene(screen === "create-player" ? undefined : "island");
     disposeHome?.();
     disposeHome = undefined;
     disposeCampaign?.();
@@ -965,16 +1014,16 @@ export function startPlayerScreen(
       const tag = root.querySelector(".g-mode-tag");
       if (tag) tag.textContent = "MAP PREVIEW";
     }
-    root
-      .querySelectorAll<HTMLButtonElement>("[data-screen]")
-      .forEach((b) =>
-        b.addEventListener("click", () => change(b.dataset.screen as Screen)),
-      );
-    root
-      .querySelectorAll<HTMLButtonElement>("[data-info]")
-      .forEach((b) =>
-        b.addEventListener("click", () => showInfo(b.dataset.info!)),
-      );
+    root.querySelectorAll<HTMLButtonElement>("[data-screen]").forEach((b) =>
+      b.addEventListener("click", () => {
+        change(b.dataset.screen as Screen);
+      }),
+    );
+    root.querySelectorAll<HTMLButtonElement>("[data-info]").forEach((b) =>
+      b.addEventListener("click", () => {
+        showInfo(b.dataset.info!);
+      }),
+    );
     root
       .querySelector("[data-change-avatar]")
       ?.addEventListener("click", showAvatarPicker);
@@ -1049,6 +1098,7 @@ export function startPlayerScreen(
   }
   return () => {
     disposed = true;
+    setMusicScene(undefined);
     disposeHome?.();
     disposeCampaign?.();
     window.removeEventListener("popstate", restoreScreen);

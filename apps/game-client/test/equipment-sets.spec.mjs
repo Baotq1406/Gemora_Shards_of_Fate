@@ -1,6 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import {
+  combatStats,
+  enhancedBonus,
+  equipmentCatalog,
   legalMoves,
   previewMatchMove,
 } from "../../../packages/game-core/src/index.ts";
@@ -9,29 +12,72 @@ import {
   createOpeningBattle,
 } from "../../../packages/game-core/src/opening.ts";
 
-test("Practice lends eligible gear and shows its effect with a sparring target on mobile", async ({
+test("Practice uses the equipped pieces and actual set bonus on mobile", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const gear = equipmentCatalog
+    .filter((item) => item.set?.code === "PRISM_WARDEN")
+    .map((item, index) => ({
+      id: String(index),
+      itemCode: item.code,
+      name: item.name,
+      bonus: enhancedBonus(item.bonus, index === 0 ? 3 : 0),
+      equippedSpecies: "emberhorn",
+      equipSlot: index + 1,
+    }));
+  await page.route("**/players/me/equipment?scope=worn", (route) =>
+    route.fulfill({ json: gear }),
+  );
   await page.goto("/practice?seed=1&renderer=dom");
-  await page.getByRole("button", { name: "Team & targets" }).click();
+  await page.getByRole("button", { name: "Practice Setup" }).click();
   const settings = page.locator("#b-config");
-  await settings.getByText("Try an equipment set").click();
-  await settings.locator('[name="set-emberhorn"]').selectOption("PRISM_WARDEN");
-  await settings
-    .getByLabel("Sparring targets can attack and be defeated")
-    .check();
-  await settings.getByRole("button", { name: "Apply & train" }).click();
+  await settings.locator(".b-setup-advanced summary").click();
+  await expect(settings.locator(".b-setup-advanced select")).toHaveCount(2);
+  await expect(settings).not.toContainText("trial set");
+  await settings.getByRole("button", { name: "Start new session" }).click();
+
+  const stats = combatStats("emberhorn", gear.map((item) => item.bonus));
   await page.locator("#b-player-hud summary").click();
+  await expect(page.locator("#b-player-hud")).toContainText(`ATK ${stats.atk}`);
+  await expect(page.locator("#b-player-hud")).toContainText(
+    `/ ${stats.maxHp.toLocaleString("en-US")}`,
+  );
   await expect(page.locator("[data-battle-set]")).toHaveText("Prism Warden");
   await page.getByRole("button", { name: /Fire Breath/ }).click();
   await expect(page.locator("[data-battle-set]")).toHaveText(
     /Ready in 3 turns/,
   );
   await expect(page.locator("#b-player-hud")).toContainText(
-    "Shield granted 84",
+    `Shield granted ${Math.floor(stats.maxHp * 0.06)}`,
   );
   await expect(page.locator("#b-player-hud")).toContainText("Mana granted 6");
+
+  await page.getByRole("button", { name: "Reset session" }).click();
+  await expect(page.locator("[data-battle-set]")).toHaveText("Prism Warden");
+  gear[2].equippedSpecies = "coralfin";
+  await page.reload();
+  await expect(page.locator("#b-player-hud")).toContainText(
+    `ATK ${combatStats("emberhorn", gear.slice(0, 2).map((item) => item.bonus)).atk}`,
+  );
+  await expect(page.locator("[data-battle-set]")).toHaveCount(0);
+});
+
+test("Practice from the preview lobby reads the gear saved in Pets", async ({ page }) => {
+  await page.goto("/?preview=home");
+  await page.getByRole("button", { name: "Pets", exact: true }).click();
+  await page.locator('[data-pick="emberhorn"]').click();
+  await page.locator('[data-slot="1"]').click();
+  const picker = page.locator("dialog.equipment-picker");
+  await picker.getByRole("button", { name: /Frostfin Crest/ }).click();
+  await picker.getByRole("button", { name: "Equip", exact: true }).click();
+  await expect(page.locator('[data-slot="1"]')).toContainText("Frostfin Crest");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "Practice", exact: true }).click();
+  const fang = equipmentCatalog.find((item) => item.code === "FROSTFIN_CREST");
+  const stats = combatStats("emberhorn", [fang.bonus]);
+  await expect(page.locator("#b-player-hud")).toContainText(`ATK ${stats.atk}`);
 });
 
 test("the final piece previews activation, and a subsequent swap does not invalidate the issued PvE ticket", async ({
@@ -113,7 +159,7 @@ test("the final piece previews activation, and a subsequent swap does not invali
     expect(next.builds.gem.equipmentSet).toBeUndefined();
 
     const moves = [];
-    let state = createOpeningBattle(1, ticket.team, ticket.builds, ticket.seed);
+    let state = createOpeningBattle(1, ticket.team, ticket.builds, ticket.seed, ticket.rules);
     while (state.status === "active") {
       const move =
         state.rage >= 100

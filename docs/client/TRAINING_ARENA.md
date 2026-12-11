@@ -1,12 +1,14 @@
 # Training Grounds v5 — English UI, Ultimates and pet switching
 
+See the [original Practice Setup redesign plan](PRACTICE_SETUP_PLAN.md) for the team picker and mobile layout proposal.
+
 Routes are `/practice` and `/?preview=board`. Practice settings include a fixture
 for each shape. The Match rules panel summarizes the player rules. See
 [MATCH_RULES.md](../gameplay/MATCH_RULES.md) for each shape and its reward timing.
 
 ## Battle screen
 
-The active pet stands left of the 7×7 board, with training dummies on the right.
+The active pet stands left of the 7×7 board, with one training dummy on the right.
 Portraits switch the active pet. Mobile places both fighters above the board.
 All player-facing text is English, including settings, tooltips, accessibility
 labels, combat messages, number formatting and motion controls.
@@ -79,8 +81,12 @@ Neither reaction can inflict damage on the player.
 | II · Reinforced | ∞ | 30 | None |
 | III · Armored | ∞ | 60 | None |
 
-Team & targets selects 1–3 sample pets, 1–3 targets, rank, starting HP 50/75/100%
-and starting mana 0/50/100. Apply starts a new session; Cancel/Escape preserves it.
+Practice Setup selects the team, the training dummy's element and rank, the board,
+starting HP 50/75/100% and starting mana 0/50/100. Start new session applies the
+draft. Cancel and Escape preserve the current session.
+Practice loads each pet's equipped gear from Pets when you enter. Upgraded
+stats and completed set effects apply during the visit, including after a
+reset. The developer lobby preview uses its own saved equipment instead.
 Practice has no turn limit. Shields still expire at the end of a matching turn;
 because dummies never attack, practice measures shielding generated, not blocked
 incoming damage. Internal reducer metrics remain available without a dashboard.
@@ -92,9 +98,7 @@ incoming damage. Internal reducer metrics remain available without a dashboard.
   definition. Switching and Ultimate eligibility are enforced here, not only by UI.
 - `practice-ui.ts`: stable fighter nodes, English HUD, compact skills and controls.
 - `board-preview.ts`: input locking, turn playback and settings integration.
-- `battle-motion.ts`: existing idle atlases plus runtime lunge, casting, recall,
-  deployment, projectile and hit reactions. The original sleeping Emberhorn art
-  remains; bespoke attack sprite frames have not been authored.
+- `battle-motion.ts`: battle portraits while waiting and action atlases during attacks and casts, with runtime lunge, recall, deployment, projectile and hit reactions.
 - Motion stops for reduced-motion preference, offscreen/hidden views or settings.
   Cancellation cleans up particles and animations without changing game results.
 

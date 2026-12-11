@@ -190,11 +190,6 @@
       "width": 576
     },
     {
-      "source": "assets/source/battle/fire-idle.png",
-      "output": "art/companions/battle/fire-idle.webp",
-      "quality": 0.88
-    },
-    {
       "source": "assets/source/battle/fire-attack.png",
       "output": "art/companions/battle/fire-attack.webp",
       "quality": 0.88
@@ -215,11 +210,6 @@
       "quality": 0.88
     },
     {
-      "source": "assets/source/battle/water-idle.png",
-      "output": "art/companions/battle/water-idle.webp",
-      "quality": 0.88
-    },
-    {
       "source": "assets/source/battle/water-attack.png",
       "output": "art/companions/battle/water-attack.webp",
       "quality": 0.88
@@ -237,11 +227,6 @@
     {
       "source": "assets/source/battle/water-still.png",
       "output": "art/companions/battle/water-still.webp",
-      "quality": 0.88
-    },
-    {
-      "source": "assets/source/battle/leaf-idle.png",
-      "output": "art/companions/battle/leaf-idle.webp",
       "quality": 0.88
     },
     {
@@ -285,12 +270,6 @@
     {
       "source": "assets/source/enemies/nature/elderbloom-bound-woodland.png",
       "output": "art/enemies/nature/elderbloom-bound.webp",
-      "quality": 0.88,
-      "width": 512
-    },
-    {
-      "source": "assets/source/enemies/nature/elderbloom-freed-woodland.png",
-      "output": "art/enemies/nature/elderbloom-freed.webp",
       "quality": 0.88,
       "width": 512
     },
@@ -348,18 +327,8 @@
       "quality": 0.88
     },
     {
-      "source": "assets/source/runtime/art/enemies/nature/battle/acorncap-idle.png",
-      "output": "art/enemies/nature/battle/acorncap-idle.webp",
-      "quality": 0.88
-    },
-    {
       "source": "assets/source/runtime/art/enemies/nature/battle/briartusk-boar-attack.png",
       "output": "art/enemies/nature/battle/briartusk-boar-attack.webp",
-      "quality": 0.88
-    },
-    {
-      "source": "assets/source/runtime/art/enemies/nature/battle/briartusk-boar-idle.png",
-      "output": "art/enemies/nature/battle/briartusk-boar-idle.webp",
       "quality": 0.88
     },
     {
@@ -368,18 +337,8 @@
       "quality": 0.88
     },
     {
-      "source": "assets/source/runtime/art/enemies/nature/battle/brookbell-frog-idle.png",
-      "output": "art/enemies/nature/battle/brookbell-frog-idle.webp",
-      "quality": 0.88
-    },
-    {
       "source": "assets/source/runtime/art/enemies/nature/battle/elderbloom-bound-attack.png",
       "output": "art/enemies/nature/battle/elderbloom-bound-attack.webp",
-      "quality": 0.88
-    },
-    {
-      "source": "assets/source/runtime/art/enemies/nature/battle/elderbloom-bound-idle.png",
-      "output": "art/enemies/nature/battle/elderbloom-bound-idle.webp",
       "quality": 0.88
     },
     {
@@ -388,18 +347,8 @@
       "quality": 0.88
     },
     {
-      "source": "assets/source/runtime/art/enemies/nature/battle/groveheart-stag-idle.png",
-      "output": "art/enemies/nature/battle/groveheart-stag-idle.webp",
-      "quality": 0.88
-    },
-    {
       "source": "assets/source/runtime/art/enemies/nature/battle/hollow-owl-attack.png",
       "output": "art/enemies/nature/battle/hollow-owl-attack.webp",
-      "quality": 0.88
-    },
-    {
-      "source": "assets/source/runtime/art/enemies/nature/battle/hollow-owl-idle.png",
-      "output": "art/enemies/nature/battle/hollow-owl-idle.webp",
       "quality": 0.88
     },
     {
@@ -408,18 +357,8 @@
       "quality": 0.88
     },
     {
-      "source": "assets/source/runtime/art/enemies/nature/battle/lanternwing-moth-idle.png",
-      "output": "art/enemies/nature/battle/lanternwing-moth-idle.webp",
-      "quality": 0.88
-    },
-    {
       "source": "assets/source/runtime/art/enemies/nature/battle/mossback-attack.png",
       "output": "art/enemies/nature/battle/mossback-attack.webp",
-      "quality": 0.88
-    },
-    {
-      "source": "assets/source/runtime/art/enemies/nature/battle/mossback-idle.png",
-      "output": "art/enemies/nature/battle/mossback-idle.webp",
       "quality": 0.88
     },
     {
@@ -428,18 +367,8 @@
       "quality": 0.88
     },
     {
-      "source": "assets/source/runtime/art/enemies/nature/battle/rootbridge-beetle-idle.png",
-      "output": "art/enemies/nature/battle/rootbridge-beetle-idle.webp",
-      "quality": 0.88
-    },
-    {
       "source": "assets/source/runtime/art/enemies/nature/battle/sprout-drake-attack.png",
       "output": "art/enemies/nature/battle/sprout-drake-attack.webp",
-      "quality": 0.88
-    },
-    {
-      "source": "assets/source/runtime/art/enemies/nature/battle/sprout-drake-idle.png",
-      "output": "art/enemies/nature/battle/sprout-drake-idle.webp",
       "quality": 0.88
     },
     {
@@ -532,12 +461,6 @@
       "width": 640
     },
     {
-      "source": "assets/source/runtime/art/companions/shrine/auralis.png",
-      "output": "art/companions/shrine/auralis.webp",
-      "quality": 0.88,
-      "width": 640
-    },
-    {
       "source": "assets/source/runtime/art/companions/shrine/ashclaw.png",
       "output": "art/companions/shrine/ashclaw.webp",
       "quality": 0.88,
@@ -558,12 +481,6 @@
     {
       "source": "assets/source/runtime/art/companions/shrine/noctyra.png",
       "output": "art/companions/shrine/noctyra.webp",
-      "quality": 0.88,
-      "width": 640
-    },
-    {
-      "source": "assets/source/runtime/art/companions/shrine/auralis-claws.png",
-      "output": "art/companions/shrine/auralis-claws.webp",
       "quality": 0.88,
       "width": 640
     },
@@ -862,18 +779,6 @@
       "width": 512
     },
     {
-      "source": "assets/source/items/chibi/ember-blade.png",
-      "output": "art/items/ember-blade.webp",
-      "quality": 0.88,
-      "width": 256
-    },
-    {
-      "source": "assets/source/items/chibi/leafguard.png",
-      "output": "art/items/leafguard.webp",
-      "quality": 0.88,
-      "width": 256
-    },
-    {
       "source": "assets/source/items/chibi/iron-ore.png",
       "output": "art/items/iron-ore.webp",
       "quality": 0.88,
@@ -991,6 +896,29 @@
       "output": "art/items/dragon-seal.webp",
       "quality": 0.88,
       "width": 224
+    },
+    {
+      "source": "assets/source/skills/pet-skills-chibi-v3.png",
+      "output": "art/skills/pet-skills-chibi-v3.webp",
+      "quality": 0.88,
+      "width": 768
+    },
+    {
+      "source": "assets/source/skills/skill-poses-chibi-a-cutout.png",
+      "output": "art/skills/skill-poses-chibi-a.webp",
+      "quality": 0.88,
+      "width": 1536
+    },
+    {
+      "source": "assets/source/skills/skill-poses-chibi-b.png",
+      "output": "art/skills/skill-poses-chibi-b.webp",
+      "quality": 0.88,
+      "width": 1152
+    },
+    {
+      "source": "assets/source/runtime/art/skills/pet-skill-effects.png",
+      "output": "art/skills/pet-skill-effects.webp",
+      "quality": 0.88
     }
   ]
 }

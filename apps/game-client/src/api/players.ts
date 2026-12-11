@@ -11,7 +11,11 @@ import type {
   OpeningMove,
   WoodsReceipt,
 } from "@gemora/game-core/opening";
-import type { SummonPayment } from "@gemora/game-core/economy";
+import {
+  shrineVersion,
+  type DismantleSelection,
+  type SummonPayment,
+} from "@gemora/game-core/economy";
 export interface GearItem {
   level?: number;
   baseBonus?: EquipmentBonus;
@@ -134,6 +138,7 @@ export const players = {
   startOpening: (stage: number) =>
     request<{
       battleId: string;
+      rules?: number;
       seed: number;
       team: Species[];
       builds: TeamBuild;
@@ -182,12 +187,18 @@ export const players = {
     request<unknown>(`${economy}/forge/enhance`, { itemId, level }),
   dismantle: (itemId: string) =>
     request<unknown>(`${economy}/forge/dismantle`, { itemId }),
+  dismantleBatch: (requestKey: string, items: DismantleSelection[]) =>
+    request<{ entries: { itemCode: string | null; delta: number }[] }>(
+      `${economy}/forge/dismantle-batch`,
+      { requestKey, items },
+    ),
   summon: (
     count: 1 | 10,
     requestKey: string,
     payment: SummonPayment = "eggs",
   ) =>
     request<SummonBatch>(`${economy}/summon`, {
+      bannerVersion: shrineVersion,
       count,
       requestKey,
       ...(payment === "tickets" ? { payment } : {}),

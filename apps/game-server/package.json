@@ -8,6 +8,7 @@
   },
   "scripts": {
     "test:docs": "tsx --test test/api-docs.test.ts",
+    "test:traffic": "tsx --test test/traffic-control.test.ts",
     "test:admin": "tsx --test test/admin-players.integration.test.ts",
     "dev": "tsx watch src/index.ts",
     "build": "prisma generate && tsc -p tsconfig.json",

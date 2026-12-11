@@ -73,7 +73,8 @@ test("enhanced gear adds flat bonuses, and PvE honors previously issued builds",
 });
 
 test("fractional speed from levels is used for PvE initiative", () => {
-  const encounter = OPENING[3]; // Stage four defaults to 100 SPD.
+  // Isolate the 99.9/100.1 boundary from changes to the campaign stat curve.
+  const encounter = { ...OPENING[3], speed: 100 };
   for (const [level, enemyOpens] of [
     [30, true],
     [32, false],

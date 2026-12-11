@@ -1,3 +1,4 @@
+import { playSfx } from "../app/sfx";
 import {
   bagCapacity,
   catalystCode,
@@ -6,10 +7,11 @@ import {
   salvageYield,
   stoneCode,
   summonTicketCode,
+  type DismantleSelection,
 } from "@gemora/game-core/economy";
 import { enhancedBonus } from "@gemora/game-core";
 import { isPetSpecies, petCatalog } from "@gemora/game-core/catalog";
-import { errorMessage } from "../api/http";
+import { ApiError, errorMessage } from "../api/http";
 import type { GearItem, Economy } from "../api/players";
 import { bonusText, equipmentIcon, setInfo } from "../team/pet-equipment";
 import { escapeHtml as esc, type OpenHomeDialog } from "./home-services";
@@ -22,6 +24,10 @@ export interface InventoryActions {
   load(): Promise<Bag>;
   enhance(id: string, level: number): Promise<void>;
   dismantle(id: string): Promise<void>;
+  dismantleBatch(
+    requestKey: string,
+    selection: DismantleSelection[],
+  ): Promise<{ count: number; stones: number }>;
 }
 const resources: Record<string, [string, string]> = {
   RAINBOW_GACHA_EGG: [
@@ -58,6 +64,45 @@ const itemArt = (code: string) =>
     : '<span aria-hidden="true">◇</span>';
 const stoneArt = itemArt(stoneCode);
 type Screen = "Bag" | "Forge";
+
+function batchSummary(
+  copies: GearItem[],
+  used: number,
+  stones: number,
+  review: boolean,
+  retry: boolean,
+) {
+  const amount = copies.reduce(
+    (total, copy) => total + salvageYield(copy.itemCode),
+    0,
+  );
+  const groups = new Map<string, { copy: GearItem; quantity: number }>();
+  if (review) {
+    for (const copy of copies) {
+      const key = `${copy.itemCode}/${copy.level ?? 0}`;
+      const group = groups.get(key);
+      if (group) group.quantity++;
+      else groups.set(key, { copy, quantity: 1 });
+    }
+  }
+  return `<h3>${review ? "Review dismantle" : "Dismantle selection"}</h3>
+    <p>${copies.length} selected · ${copies.length} slots freed</p>
+    <p>Equipment ${used}/${bagCapacity.equipment} → ${used - copies.length}/${bagCapacity.equipment}</p>
+    <div class="inventory-yield">${stoneArt}<span>Upgrade Stones</span><strong>+${amount} · ${stones} → ${stones + amount}</strong></div>
+    ${
+      review
+        ? `<ul class="inventory-batch-list" aria-label="Equipment to consume">${[
+            ...groups.values(),
+          ]
+            .map(
+              ({ copy, quantity }) =>
+                `<li data-tier="${equipmentStars(copy.itemCode)}"><span>${esc(copy.name)} <small>${equipmentStars(copy.itemCode)}★ +${copy.level ?? 0}</small></span><b>×${quantity}</b></li>`,
+            )
+            .join("")}</ul>
+        <div class="inventory-confirm"><button class="inventory-secondary" data-batch-back ${retry ? "disabled" : ""}>Back</button><button class="inventory-primary" data-batch-confirm>${retry ? "Retry dismantle" : "Confirm dismantle"}</button></div>`
+        : `<button class="inventory-primary" data-batch-review ${copies.length ? "" : "disabled"}>Review</button>`
+    }`;
+}
 
 export function showEquipmentForge(
   parent: HTMLDialogElement,
@@ -118,20 +163,38 @@ export function showInventory(
       let mode: "dismantle" | "enhance" = forgeItem ? "enhance" : "dismantle";
       let confirming = false;
       let busy = false;
+      let multiple = false;
+      let reviewing = false;
+      let uncertain = false;
+      let requestKey: string | undefined;
+      let reviewScroll = 0;
+      const chosen = new Map<string, number>();
+      function leaveBatch() {
+        multiple = reviewing = uncertain = false;
+        requestKey = undefined;
+        chosen.clear();
+      }
       function draw(resetGrid = false) {
+        const grid = content.querySelector<HTMLElement>(".inventory-grid");
         const scrollTop = resetGrid
           ? 0
-          : (content.querySelector(".inventory-grid")?.scrollTop ?? 0);
+          : grid?.hidden
+            ? reviewScroll
+            : (grid?.scrollTop ?? reviewScroll);
         title.textContent = screen;
         const forge = screen === "Forge";
         frame.dataset.theme = forge ? "forge" : "bag";
         const loose = bag.gear.filter((item) => !item.equippedSpecies);
         const enhancing = forge && mode === "enhance";
+        const batch = forge && !enhancing && multiple;
+        const picked = batch ? loose.filter((item) => chosen.has(item.id)) : [];
+        const changing = reviewing || uncertain;
         const gear = enhancing ? bag.gear : loose;
         const stacks = bag.stacks.filter((item) => item.quantity > 0);
         const stones =
           stacks.find((item) => item.itemCode === stoneCode)?.quantity ?? 0;
         const equipment = forge || tab === "Equipment";
+        const capacity = equipment ? bagCapacity.equipment : bagCapacity.items;
         const count = equipment ? gear.length : stacks.length;
         const entries = equipment
           ? gear.map((g) => ({
@@ -194,7 +257,8 @@ export function showInventory(
         const cells = entries
           .map(
             (entry) =>
-              `<button type="button" class="inventory-slot" data-tier="${entry.stars ?? ""}" data-id="${esc(entry.id)}" aria-label="${esc(entry.name)}" aria-pressed="${entry.id === selected}">${entry.art}
+              `<button type="button" class="inventory-slot" data-tier="${entry.stars ?? ""}" data-id="${esc(entry.id)}" aria-label="${esc(entry.name)}" aria-pressed="${batch ? chosen.has(entry.id) : entry.id === selected}" ${batch && (!entry.yield || (chosen.size >= capacity && !chosen.has(entry.id))) ? "disabled" : ""}>${entry.art}
+              ${batch && chosen.has(entry.id) ? '<i class="inventory-batch-check" aria-hidden="true">✓</i>' : ""}
               ${entry.owner ? '<i class="inventory-worn" title="Equipped">◆</i>' : ""}
               ${entry.level ? `<span class="inventory-slot-level">+${entry.level}</span>` : ""}
               ${entry.stars ? `<small>${"★".repeat(entry.stars)}</small>` : entry.quantity ? `<b>×${entry.quantity}</b>` : ""}</button>`,
@@ -203,14 +267,24 @@ export function showInventory(
         const tabs = (["Equipment", "Items"] as const)
           .map(
             (name) =>
-              `<button type="button" data-tab="${name}" aria-pressed="${tab === name}">${name} <small>${name === "Equipment" ? gear.length : stacks.length}/${bagCapacity}</small></button>`,
+              `<button type="button" data-tab="${name}" aria-pressed="${tab === name}">${name} <small>${name === "Equipment" ? `${loose.length}/${bagCapacity.equipment}` : `${stacks.length}/${bagCapacity.items}`}</small></button>`,
           )
           .join("");
-        content.innerHTML = `<div class="inventory-nav">${forge ? `<button data-mode="enhance" aria-pressed="${enhancing}">Enhance</button><button data-mode="dismantle" aria-label="Dismantle mode" aria-pressed="${!enhancing}">Dismantle</button><span class="stone-balance">${stoneArt} ${stones} Upgrade Stones</span>` : tabs}</div>
-        <div class="inventory-body"><div class="inventory-grid" role="group" aria-label="${equipment ? "Equipment" : "Items"} slots">${cells}${'<span class="inventory-slot empty" aria-hidden="true"></span>'.repeat(forge ? 0 : Math.max(0, bagCapacity - count))}${forge && !count ? '<p class="inventory-grid-empty">No equipment available.</p>' : ""}</div>
+        content.innerHTML = `<div class="inventory-nav">${forge ? `<button data-mode="enhance" aria-pressed="${enhancing}" ${changing ? "disabled" : ""}>Enhance</button><button data-mode="dismantle" aria-label="Dismantle mode" aria-pressed="${!enhancing}" ${changing ? "disabled" : ""}>Dismantle</button><span class="stone-balance">${stoneArt} ${stones} Upgrade Stones</span>` : tabs}</div>
+        ${
+          forge && !enhancing && !reviewing
+            ? `<div class="inventory-batch-tools">
+          <button class="inventory-secondary" data-batch-toggle aria-pressed="${batch}">Select multiple</button>
+          ${batch ? `<button class="inventory-secondary" data-batch-quick ${chosen.size === capacity || !entries.some((entry) => entry.stars === 3 && !entry.level && entry.yield && !chosen.has(entry.id)) ? "disabled" : ""}>Select 3★ +0</button><button class="inventory-secondary" data-batch-clear ${chosen.size ? "" : "disabled"}>Clear</button>` : ""}
+        </div>`
+            : ""
+        }
+        <div class="inventory-body ${reviewing ? "inventory-body-review" : ""}"><div class="inventory-grid" role="group" aria-label="${equipment ? "Equipment" : "Items"} slots" ${reviewing ? "hidden" : ""}>${cells}${'<span class="inventory-slot empty" aria-hidden="true"></span>'.repeat(forge ? 0 : Math.max(0, capacity - count))}${forge && !count ? '<p class="inventory-grid-empty">No equipment available.</p>' : ""}</div>
         <section class="inventory-inspect" aria-label="Item details">${
-          item
-            ? `<div class="inventory-item-head" data-tier="${item.stars ?? ""}">
+          batch
+            ? batchSummary(picked, loose.length, stones, reviewing, uncertain)
+            : item
+              ? `<div class="inventory-item-head" data-tier="${item.stars ?? ""}">
         <div class="inventory-emblem">${item.art}</div><div>
         ${item.stars ? `<small class="inventory-rarity" aria-label="${item.stars} stars">${"★".repeat(item.stars)}</small>` : ""}<h3>${esc(item.name)}</h3>${location ? `<p>${esc(location)}</p>` : ""}
         ${item.quantity ? `<p>Owned <strong>×${item.quantity}</strong></p>` : ""}
@@ -228,10 +302,11 @@ export function showInventory(
                 : ""
         }
         `
-            : `<p>${equipment ? "No unequipped gear." : "No items yet."}</p>`
+              : `<p>${equipment ? "No unequipped gear." : "No items yet."}</p>`
         }</section></div>
-        ${forge ? `<footer><button class="inventory-secondary" data-bag>${forgeItem ? "Back to equipment" : "Back to Bag"}</button><small>Equipment ${loose.length}/${bagCapacity}</small></footer>` : ""}`;
-        content.querySelector(".inventory-grid")!.scrollTop = scrollTop;
+        ${forge && !reviewing ? `<footer><button class="inventory-secondary" data-bag>${forgeItem ? "Back to equipment" : "Back to Bag"}</button><small>Equipment ${loose.length}/${bagCapacity.equipment}</small></footer>` : ""}`;
+        if (!reviewing)
+          content.querySelector(".inventory-grid")!.scrollTop = scrollTop;
       }
       async function load(note = "") {
         title.textContent = screen;
@@ -240,6 +315,22 @@ export function showInventory(
         try {
           bag = await actions.load();
           if (signal.aborted) return;
+          if (chosen.size && !uncertain) {
+            const loose = new Map(
+              bag.gear
+                .filter((copy) => !copy.equippedSpecies)
+                .map((copy) => [copy.id, copy]),
+            );
+            for (const [id, level] of chosen) {
+              const copy = loose.get(id);
+              if (
+                !copy ||
+                (copy.level ?? 0) !== level ||
+                !salvageYield(copy.itemCode)
+              )
+                chosen.delete(id);
+            }
+          }
           draw();
           status.textContent = note;
         } catch (error) {
@@ -251,6 +342,58 @@ export function showInventory(
           busy = false;
         }
       }
+      function focus(selector: string) {
+        content
+          .querySelector<HTMLElement>(selector)
+          ?.focus({ preventScroll: true });
+      }
+      async function confirmBatch() {
+        const selection = [...chosen].map(([itemId, expectedLevel]) => ({
+          itemId,
+          expectedLevel,
+        }));
+        requestKey ??= crypto.randomUUID();
+        busy = true;
+        content.inert = true;
+        try {
+          const result = await actions.dismantleBatch(requestKey, selection);
+          if (signal.aborted) return;
+          playSfx("rewards/forge", { signal });
+          leaveBatch();
+          await load(
+            `${result.count} equipment ${result.count === 1 ? "copy" : "copies"} dismantled. +${result.stones} Upgrade Stones.`,
+          );
+        } catch (error) {
+          if (signal.aborted) return;
+          uncertain =
+            error instanceof ApiError &&
+            (error.status === 0 ||
+              error.status >= 500 ||
+              (uncertain && error.status !== 409));
+          if (
+            error instanceof ApiError &&
+            error.code === "DISMANTLE_SELECTION_CHANGED"
+          ) {
+            reviewing = false;
+            requestKey = undefined;
+            await load(error.message);
+          } else {
+            draw();
+            status.textContent = errorMessage(error);
+          }
+        } finally {
+          busy = false;
+          content.inert = false;
+          if (!signal.aborted)
+            focus(
+              reviewing
+                ? "[data-batch-confirm]"
+                : multiple && chosen.size
+                  ? "[data-batch-review]"
+                  : "[data-batch-toggle]",
+            );
+        }
+      }
       content.addEventListener("click", async (event) => {
         const button = (event.target as Element).closest<HTMLButtonElement>(
           "button",
@@ -259,6 +402,47 @@ export function showInventory(
         const d = button.dataset;
         status.textContent = "";
         if ("retry" in d) return void load();
+        if ("batchConfirm" in d && reviewing) return void confirmBatch();
+        if ("batchToggle" in d) {
+          if (multiple) leaveBatch();
+          else multiple = true;
+          confirming = false;
+          draw();
+          return focus("[data-batch-toggle]");
+        }
+        if ("batchReview" in d) {
+          reviewScroll = content.querySelector(".inventory-grid")!.scrollTop;
+          reviewing = true;
+          draw();
+          return focus("[data-batch-back]");
+        }
+        if ("batchBack" in d) {
+          reviewing = false;
+          requestKey = undefined;
+          draw();
+          return focus("[data-batch-review]");
+        }
+        if (multiple && (d.id || "batchClear" in d || "batchQuick" in d)) {
+          if ("batchClear" in d) chosen.clear();
+          else if ("batchQuick" in d) {
+            for (const copy of bag.gear) {
+              if (chosen.size >= bagCapacity.equipment) break;
+              if (
+                !copy.equippedSpecies &&
+                !copy.level &&
+                equipmentStars(copy.itemCode) === 3
+              )
+                chosen.set(copy.id, 0);
+            }
+          } else if (d.id) {
+            const copy = bag.gear.find((item) => item.id === d.id)!;
+            if (!chosen.delete(d.id)) chosen.set(d.id, copy.level ?? 0);
+          }
+          draw();
+          return focus(
+            d.id ? `[data-id="${CSS.escape(d.id)}"]` : "[data-batch-toggle]",
+          );
+        }
         if ("enhance" in d && selected && mode === "enhance") {
           const copy = bag.gear.find((g) => g.id === selected)!;
           const level = copy.level ?? 0;
@@ -266,6 +450,7 @@ export function showInventory(
           content.inert = true;
           try {
             await actions.enhance(copy.id, level);
+            playSfx("rewards/forge", { signal });
             if (!signal.aborted)
               await load(`${copy.name} enhanced to +${level + 1}.`);
           } catch (error) {
@@ -283,6 +468,7 @@ export function showInventory(
           content.inert = true;
           try {
             await actions.dismantle(copy.id);
+            playSfx("rewards/forge", { signal });
             selected = undefined;
             if (!signal.aborted)
               await load(
@@ -296,6 +482,7 @@ export function showInventory(
           }
           return;
         }
+        if (d.mode || d.tab || "bag" in d || "forge" in d) leaveBatch();
         confirming = "dismantle" in d;
         if (d.mode === "enhance" || d.mode === "dismantle") mode = d.mode;
         if (d.id) selected = d.id;
@@ -310,7 +497,7 @@ export function showInventory(
           tab = "Equipment";
         }
         draw(Boolean(d.tab || d.mode || "bag" in d || "forge" in d));
-        const focus = d.id
+        const focusTarget = d.id
           ? `[data-id="${CSS.escape(d.id)}"]`
           : d.tab
             ? `[data-tab="${d.tab}"]`
@@ -319,9 +506,7 @@ export function showInventory(
               : screen === "Forge"
                 ? "[data-dismantle]"
                 : "[data-forge]";
-        content
-          .querySelector<HTMLElement>(focus)
-          ?.focus({ preventScroll: true });
+        focus(focusTarget);
       });
       void load();
     },

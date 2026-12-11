@@ -6,18 +6,12 @@ import {
   type TeamBuild,
 } from "@gemora/game-core";
 import { ConflictException } from "@nestjs/common";
-import { bagCapacity, equipmentRoomError, equipmentStars } from "@gemora/game-core/economy";
+import { starterGear, bagCapacity, equipmentRoomError, equipmentStars } from "@gemora/game-core/economy";
 import { equippedSpecies } from "@gemora/game-core/catalog";
 import type { Prisma } from "../generated/prisma/client.js";
 import { roster } from "./roster.js";
 
 type Tx = Prisma.TransactionClient;
-export const starterGear = [
-  "FANG_CHARM",
-  "WIND_FEATHER",
-  "RUBY_LENS",
-  "VITAL_SEED",
-];
 
 /** The profile lock serializes capacity checks with equipment and economy writes. */
 export async function requireEquipmentRoom(tx: Tx, profileId: string, incoming: number) {
@@ -32,7 +26,7 @@ export async function grantStarterGear(tx: Tx, profileId: string) {
   if (claimed) return;
   // Defer an old profile's missing grant until space opens. It must still be able to open Bag.
   const used = await tx.ownedEquipment.count({ where: { profileId, equippedSpecies: null } });
-  if (used + starterGear.length > bagCapacity) return;
+  if (used + starterGear.length > bagCapacity.equipment) return;
   const grant = await tx.playerGrant.createMany({
     data: { profileId, reward: "starter-equipment" },
     skipDuplicates: true,

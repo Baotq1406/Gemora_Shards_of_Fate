@@ -59,6 +59,7 @@
             type="button"
             class="pet-arc previous"
             data-action="previous-pet"
+            data-sfx-click="off"
             aria-label="Previous pet"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -69,6 +70,7 @@
             type="button"
             class="pet-arc next"
             data-action="next-pet"
+            data-sfx-click="off"
             aria-label="Next pet"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -107,7 +109,8 @@
       <nav class="more" aria-label="Summon information">
         <button class="text-btn" data-action="rates">Rates</button
         ><button class="text-btn" data-action="history">History</button
-        ><button class="text-btn" data-action="exchange">Seal Exchange</button>
+        ><button class="text-btn" data-action="exchange">Seal Exchange</button
+      ><button type="button" class="text-btn" data-action="sound" aria-label="Game sound effects" aria-pressed="true">Sound on</button>
       </nav>
       <div class="hint" role="status"></div>
     </div>

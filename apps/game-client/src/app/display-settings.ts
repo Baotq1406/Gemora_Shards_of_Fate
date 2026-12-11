@@ -1,5 +1,27 @@
 import "./display-settings.css";
 import { measureBrowserFps } from "./frame-rate";
+import { svg } from "./icons";
+
+export function settingsHeaderMarkup(titleId: string, action = "") {
+  return `<header class="settings-panel-header">
+    <span class="settings-panel-emblem">${svg("settings")}</span>
+    <h2 id="${titleId}" tabindex="-1">Settings</h2>
+    ${action}
+  </header>`;
+}
+
+export function settingsSectionsMarkup(display: string, audio: string) {
+  return `<div class="settings-panel-grid">
+    <section class="settings-panel-section">
+      <h3>${svg("sun")}Display</h3>
+      ${display}
+    </section>
+    <section class="settings-panel-section">
+      <h3>${svg("sound")}Audio</h3>
+      ${audio}
+    </section>
+  </div>`;
+}
 
 const battleMotionKey = "gemora.battle.motion";
 const showFpsKey = "gemora.battle.show-fps";
